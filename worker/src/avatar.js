@@ -99,6 +99,7 @@ export async function claudeWeb(cfg, sistema, domanda, maxUses = 5) { // 5 ricer
 
 async function faseRicerca(env, cfg, A) {
   const { out, fonti } = await claudeWeb(cfg, `Sei Sofia, ricercatrice di AGENZIA MOMENTO AI. Ti documenti su un argomento per i reel del profilo Instagram di Johnny (video in cui parla il suo avatar).
+OBIETTIVO: far crescere i follower della pagina. I reel danno consigli pratici che risolvono problemi veri che le persone hanno su questo argomento: cerca quindi studi e report di settore, e i posti dove la gente racconta i suoi problemi (forum, domande frequenti, ricerche più comuni).
 Cerca sul web fonti affidabili e recenti (in italiano e in inglese). Usa SOLO quello che trovi: niente numeri o fatti inventati; se un dato non è verificabile non metterlo.
 
 ===== SKILL: content-research-and-sourcing =====
