@@ -4487,6 +4487,13 @@ NUMERI DEL MESTIERE (dai dati sui reel che tengono la gente fino alla fine; il r
 - Colore: prima si pareggiano esposizione e bianco tra i pezzi, poi un solo look per tutto il reel.
 - Durata: la pi\xF9 corta che dice tutto. Un reel corto visto fino in fondo batte un reel lungo abbandonato.
 - Un'idea sola per reel.
+COME MONTANO I PROFILI MIGLIORI NEL 2026 (scegli lo stile che serve al contenuto, non mescolarli):
+- Scritte in movimento (tipografia cinetica): le parole chiave entrano a tempo con la voce o con la battuta, una colorata con l'accento del brand. Portano il messaggio a chi guarda senza audio.
+- Parlato: sopra chi parla per pi\xF9 di 15 s vanno immagini di copertura (b-roll, grafiche, dettagli) che cambiano circa ogni 2 s; la voce continua sotto.
+- Mestiere in primo piano: quando il lavoro delle mani \xE8 pi\xF9 interessante della faccia, ripresa ravvicinata o dall'alto, velocit\xE0 reale o appena accelerata, il suono vero del lavoro pulito e in evidenza, poche scritte.
+- Cambi di velocit\xE0 solo attorno a UN gesto o a UNA rivelazione, e solo se il soggetto resta leggibile. Mai per riempire.
+- Vince il contenuto chiaro e umano, non lo spot patinato: struttura e ritmo contano pi\xF9 degli effetti.
+- AUDIO DA FILM: il suono di un pezzo entra un attimo prima della sua immagine ed esce un attimo dopo (lo fa il montatore da solo); quando un pezzo ha voce o un suono che conta dagli "audio" 0.6-1 e la musica si abbassa da sola sotto di lui; ai pezzi di sola atmosfera lascia "audio" 0.2-0.35.
 REGOLE DA MONTATORE PROFESSIONISTA (valgono sempre):
 - Taglia SULL'AZIONE: il taglio cade a met\xE0 di un gesto (mano che versa, porta che si apre, tazza che si alza) e il
   pezzo dopo continua lo stesso movimento da un'altra inquadratura. \xC8 il taglio che non si vede.

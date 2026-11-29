@@ -850,16 +850,34 @@ class Montatore:
                         f"volume={float(mus.get('volume', 0.9)):.2f},afade=t=in:d=0.2,afade=t=out:st={max(0, totale - 1.2):.2f}:d=1.2[mus]")
             mix.append("[mus]")
             k += 1
+        voci = []  # pezzi il cui suono conta (voce, suono voluto): sotto di loro la musica si abbassa da sola
         for j, (s, t0) in enumerate(zip(segmenti, inizi)):
             vol = float(s.get("audio", 0.8 if not mus.get("file") else 0.35))
             if vol <= 0 or not s["_info"]["audio"] or abs(s["_vel"] - 1) > 0.01:
                 continue
-            args += ["-ss", f"{s['_in']:.3f}", "-t", f"{s['durata']:.3f}", "-i", s["file"]]
-            ms = int(t0 * 1000)
-            filt.append(f"[{k}:a]aformat=sample_rates=48000:channel_layouts=stereo,volume={vol:.2f},afade=t=in:d=0.04,"
-                        f"afade=t=out:st={max(0, s['durata'] - 0.08):.3f}:d=0.08,adelay={ms}|{ms}[amb{j}]")
+            # TAGLIO A J E A L (come al cinema): il suono del pezzo entra un attimo prima della sua immagine ed esce un attimo dopo,
+            # sfumando sopra il pezzo vicino. Il taglio si vede ma non si sente: niente scalini d'audio a ogni cambio.
+            pre = max(0.0, min(0.15, float(s["_in"]), float(t0)))
+            post = max(0.0, min(0.25, float(s["_info"].get("dur") or 0) - float(s["_in"]) - float(s["durata"]), totale - t0 - float(s["durata"])))
+            dur_a = float(s["durata"]) + pre + post
+            args += ["-ss", f"{s['_in'] - pre:.3f}", "-t", f"{dur_a:.3f}", "-i", s["file"]]
+            ms = int(max(0.0, t0 - pre) * 1000)
+            f_in, f_out = max(0.04, pre), max(0.08, post)
+            base = (f"[{k}:a]aformat=sample_rates=48000:channel_layouts=stereo,volume={vol:.2f},afade=t=in:d={f_in:.2f},"
+                    f"afade=t=out:st={max(0, dur_a - f_out):.3f}:d={f_out:.2f},adelay={ms}|{ms}")
+            if mus.get("file") and vol >= 0.5:
+                filt.append(base + f",asplit=2[amb{j}][chiave{j}]")
+                voci.append(j)
+            else:
+                filt.append(base + f"[amb{j}]")
             mix.append(f"[amb{j}]")
             k += 1
+        if voci:
+            # MUSICA SOTTO LA VOCE (ducking): quando un pezzo parla o ha un suono che conta, la musica scende e poi risale morbida.
+            filt[0] = filt[0][:-len("[mus]")] + "[mus0]"
+            chiavi = "".join(f"[chiave{j}]" for j in voci)
+            filt.append(f"{chiavi}amix=inputs={len(voci)}:normalize=0:duration=longest,apad[chiave]")
+            filt.append("[mus0][chiave]sidechaincompress=threshold=0.02:ratio=8:attack=20:release=450:makeup=1[mus]")
         if P.get("sfx", True):
             eventi = [("whoosh", t - 0.22) for t, tr in tagli if tr not in ("taglio_netto", "dissolvenza", "fadenero")][:14]
             eventi += [("impatto", t) for t in punch[:8]]
