@@ -5,7 +5,7 @@
 //  3. Nora scrive i copioni GANCIO → PROBLEMA → TENSIONE → SOLUZIONE → CTA, con i cartelli. Johnny li approva.
 //  4. Ava genera i video con l'avatar HeyGen (serve la chiave API; senza chiave li genera Claude dalla chat).
 //  5. Il comparto Reel li monta con lo stile "Talking head educativo con grafiche".
-import { all, one, run, J, ora, configurazione, log, intermedie } from './db.js';
+import { all, one, run, J, ora, configurazione, log, intermedie, riferimentiCliente } from './db.js';
 import * as S from './servizi.js';
 import { SKILL } from './skill_testi.js';
 import { MANUALE_COPIONI } from './manuali.js';
@@ -265,8 +265,9 @@ Argomento del piano (per la palette): ${A.argomento}
 Titolo: ${c.titolo}. Gancio: ${c.gancio}. Soluzione finale: ${c.soluzione}.
 Testo detto: ${c.testo}${A.cartella ? '\nJohnny ha caricato su pCloud delle clip SUE da usare (b-roll, foto, schermate): usale nei punti giusti del discorso, il parlato resta quello dell\'avatar.' : ''}
 Idee per le grafiche (concetto → parola su cui entra): ${(c.cartelli || []).map((k) => `${k.testo} → ${k.sulla_parola}`).join('; ')}`;
-    const r = await one(env, "INSERT INTO lavori (prompt, pcloud, link_rif, fonte, stile, creato, aggiornato) VALUES (?,?,'[]','url',?,?,?) RETURNING id",
-      prompt, JSON.stringify([{ nome: `avatar_${A.id}_${v.n}.mp4`, url: v.url, durata: v.durata }, ...(A.cartella ? [{ cartella: A.cartella }] : [])]), JSON.stringify({ genere: formato === 'parole_dietro' ? 'dietro' : 'split', mood: [], avatar: true }), ora(), ora());
+    const rifFissi = await riferimentiCliente(env, (await configurazione(env)).IG_CLIENTE_ID); // i reel modello scelti da Johnny per il suo profilo
+    const r = await one(env, "INSERT INTO lavori (prompt, link_rif, pcloud, fonte, stile, creato, aggiornato) VALUES (?,?,?,'url',?,?,?) RETURNING id",
+      prompt, JSON.stringify(rifFissi), JSON.stringify([{ nome: `avatar_${A.id}_${v.n}.mp4`, url: v.url, durata: v.durata }, ...(A.cartella ? [{ cartella: A.cartella }] : [])]), JSON.stringify({ genere: formato === 'parole_dietro' ? 'dietro' : 'split', mood: [], avatar: true }), ora(), ora());
     lavori.push({ n: v.n, lavoro: r.id });
     await log(env, r.id, 'regia', `🎬 reel ${v.n} "${c.titolo}" (avatar): parte il montaggio`);
   }

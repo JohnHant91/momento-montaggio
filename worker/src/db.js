@@ -68,6 +68,13 @@ export async function configurazione(env) {
 
 // Johnny approva SOLO il risultato finale: copioni e testi passano da soli alla produzione.
 // Per rimettere le approvazioni intermedie: impostazione APPROVAZIONI_INTERMEDIE = si
+// REEL DI RIFERIMENTO FISSI di un cliente: i link che Johnny indica come "il livello da raggiungere". Entrano in ogni suo reel
+// come riferimenti diretti: il motore li guarda (una volta, poi restano in memoria) e il montaggio prende ritmo e stile da lì.
+export async function riferimentiCliente(env, id) {
+  if (!id) return [];
+  const r = await one(env, 'SELECT riferimenti FROM clienti WHERE id=?', id).catch(() => null);
+  return (J(r?.riferimenti, []) || []).filter((l) => /^https?:\/\//.test(l)).slice(0, 5);
+}
 export async function intermedie(env) {
   return (await one(env, "SELECT valore FROM impostazioni WHERE chiave='APPROVAZIONI_INTERMEDIE'").catch(() => null))?.valore === 'si';
 }

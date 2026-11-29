@@ -2,7 +2,7 @@
 // Ogni agente ha il suo metodo (le skill in ./skills, licenza MIT) e lavora sugli "incarichi".
 // Il cron fa partire insieme gli incarichi di agenti diversi: nessuno aspetta il collega, salvo quando
 // un incarico dipende dal lavoro di un altro (es. il copy aspetta la strategia).
-import { all, one, run, J, ora, configurazione, log } from './db.js';
+import { all, one, run, J, ora, configurazione, log, riferimentiCliente } from './db.js';
 import * as S from './servizi.js';
 import { SKILL } from './skill_testi.js';
 import { nuovoPianoAvatar, instagram } from './avatar.js';
@@ -354,8 +354,8 @@ export async function eseguiPiano(env, out, testo, clienteId, origine = '') {
   if (out.reel?.prompt) {
     const C2 = await cliente(env, cid);
     const pc = /code=/.test(out.reel.pcloud || '') ? out.reel.pcloud : null;
-    const r = await one(env, "INSERT INTO lavori (prompt, pcloud, link_rif, fonte, creato, aggiornato) VALUES (?,?,'[]',?,?,?) RETURNING id",
-      (C2 ? `Cliente: ${C2.nome}. ` : '') + out.reel.prompt, pc || arch, !pc && arch ? 'archivio' : 'pcloud', ora(), ora());
+    const r = await one(env, "INSERT INTO lavori (prompt, pcloud, link_rif, fonte, creato, aggiornato) VALUES (?,?,?,?,?,?) RETURNING id",
+      (C2 ? `Cliente: ${C2.nome}. ` : '') + out.reel.prompt, pc || arch, JSON.stringify(await riferimentiCliente(env, cid)), !pc && arch ? 'archivio' : 'pcloud', ora(), ora());
     reel = r.id;
     if (!pc && arch) await log(env, r.id, 'regia', `🗂️ clip dall'archivio: ${arch}`);
     await log(env, r.id, 'regia', '🎬 nuovo reel deciso in riunione: il Direttore creativo parte entro un minuto');
