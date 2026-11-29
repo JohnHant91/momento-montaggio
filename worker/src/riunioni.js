@@ -3,7 +3,7 @@ import { inviaPush } from './notifiche.js';
 // 1) Ogni sua richiesta: Alba convoca i capireparto in SALA MEETING, discutono e preparano 2-3 proposte.
 //    Johnny ne sceglie una (o la modifica) e solo allora partono gli uffici.
 // 2) Ogni lunedì mattina: riunione operativa in DIREZIONE sull'andamento dell'agenzia, con report per Johnny.
-import { all, one, run, J, ora, configurazione, log } from './db.js';
+import { all, one, run, J, ora, configurazione, log, intermedie } from './db.js';
 import * as S from './servizi.js';
 import { SQUADRA, DELEGABILI, agId, cliente, eseguiPiano } from './agenzia.js';
 import { GENERI } from './stili.js';
@@ -87,7 +87,7 @@ export async function chiediDirettrice(env, testo, clienteId) {
   }
   const r = await one(env, `INSERT INTO riunioni (tipo, stato, richiesta, cliente_id, partecipanti, titolo, creato, aggiornato) VALUES ('richiesta','in_corso',?,?,?,?,?,?) RETURNING id`,
     testo, clienteId || null, JSON.stringify(PER_RICHIESTA), testo.split('\n')[0].slice(0, 80), ora(), ora());
-  const risposta = 'Ricevuto. Faccio la riunione operativa: tra un paio di minuti ti porto le 10 proposte e scegli tu.';
+  const risposta = (await intermedie(env)) ? 'Ricevuto. Faccio la riunione operativa: tra un paio di minuti ti porto le 10 proposte e scegli tu.' : 'Ricevuto. Faccio la riunione con i capireparto, scelgo la proposta migliore e faccio partire gli uffici: ti avviso solo quando il lavoro è pronto da approvare.';
   await run(env, 'INSERT INTO chat (canale, ruolo, testo, quando) VALUES (?,?,?,?)', 'capo', 'assistant', risposta, ora());
   await log(env, null, 'capo', `📨 richiesta #${r.id} ai reparti: ${testo.slice(0, 80)}`);
   return { risposta, riunione: r.id, incarichi: [] };
@@ -149,6 +149,18 @@ Rispondi SOLO JSON:
   if (proposte.length < 2) throw new Error('la riunione non ha prodotto abbastanza proposte');
   await run(env, `UPDATE riunioni SET stato='proposte', titolo=?, verbale=?, proposte=?, consigliata=?, messaggio=?, cliente_id=COALESCE(cliente_id, ?), errore=NULL, blocco_fino=NULL, fine_visiva=?, aggiornato=? WHERE id=?`,
     String(out.titolo || R.titolo).slice(0, 120), '[]', JSON.stringify(proposte), Number(out.consigliata) || 0, String(out.messaggio || ''), Number(out.cliente_id) || null, ora(), ora(), R.id);
+  // Johnny approva SOLO il finale: Alba sceglie da sola la proposta che consiglia e fa partire gli uffici.
+  // Se la partenza non riesce, le proposte restano lì e sceglie lui (come prima). Con APPROVAZIONI_INTERMEDIE = si torna la scelta a mano.
+  if (!(await intermedie(env))) {
+    const k = proposte[Number(out.consigliata) || 0] ? Number(out.consigliata) || 0 : 0;
+    try {
+      const Rn = await one(env, 'SELECT * FROM riunioni WHERE id=?', R.id);
+      await scegli(env, Rn, k, '');
+      await log(env, null, 'capo', `🚀 riunione #${R.id} finita: Alba è partita da sola con "${String(proposte[k].titolo || '').slice(0, 80)}". Johnny approva solo il risultato finale`);
+      await inviaPush(env, '🚀 Lavoro partito', `"${String(proposte[k].titolo || out.titolo || R.richiesta).slice(0, 70)}": ti avviso quando è pronto da approvare`, `#/riunione/${R.id}`).catch(() => {});
+      return;
+    } catch (e) { await log(env, null, 'capo', `⚠️ riunione #${R.id}: non sono riuscita a partire da sola (${String(e?.message || e).slice(0, 160)}): scegli tu la proposta`, 'warn'); }
+  }
   await run(env, 'INSERT INTO chat (canale, ruolo, testo, quando) VALUES (?,?,?,?)', 'capo', 'assistant', `${out.messaggio || 'Riunione finita.'} Le ${proposte.length} proposte sono qui: #/riunione/${R.id}`, ora());
   await log(env, null, 'capo', `📋 riunione #${R.id} finita: ${proposte.length} proposte, scegli tu`);
   await inviaPush(env, '📋 Proposte pronte', `${proposte.length} idee per "${String(out.titolo || R.richiesta).slice(0, 60)}": scegline una`, `#/riunione/${R.id}`).catch(() => {});
