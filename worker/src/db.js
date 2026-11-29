@@ -61,7 +61,7 @@ export async function configurazione(env) {
     APIFY_INSTAGRAM_ACTOR: v('APIFY_INSTAGRAM_ACTOR', 'apify/instagram-scraper'),
     NUM_RIFERIMENTI: Number(v('NUM_RIFERIMENTI', 9)), DURATA_MAX: Number(v('DURATA_MAX', 90)),
     MESI_RICERCA: Number(v('MESI_RICERCA', 18)), FPS_ANALISI: Number(v('FPS_ANALISI', 4)),
-    HEYGEN_DOLLARI_MINUTO: v('HEYGEN_DOLLARI_MINUTO', '1'), COSTI_FISSI: v('COSTI_FISSI', 'Cloudflare Workers Paid:5,Apify (piano gratuito):0'), CAMBIO_USD_EUR: v('CAMBIO_USD_EUR', '0.86'), IG_CLIENTE_ID: v('IG_CLIENTE_ID', '3'), FORMATO_FEED: v('FORMATO_FEED', '4:5'),
+    HEYGEN_DOLLARI_MINUTO: v('HEYGEN_DOLLARI_MINUTO', '1'), COSTI_FISSI: v('COSTI_FISSI', 'Cloudflare Workers Paid:5,Apify (piano gratuito):0'), CAMBIO_USD_EUR: v('CAMBIO_USD_EUR', '0.86'), IG_CLIENTE_ID: v('IG_CLIENTE_ID', '3'), FORMATO_FEED: v('FORMATO_FEED', '4:5'), AUTO_PROGRAMMA: v('AUTO_PROGRAMMA', 'si'),
     _rec: env, _salvate: salvate, _env: Object.fromEntries(CHIAVI_SEGRETE.map((k) => [k, !!env[k]])),
   };
 }

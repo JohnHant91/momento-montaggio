@@ -363,7 +363,18 @@ export async function apiPost(req, env, p, m, json) {
     const restano = (Ct.post || []).some((y) => y.stato === 'approvato' && !y.finale); // quando hai deciso tutto il lavoro è chiuso: niente più "da guardare"
     await run(env, 'UPDATE post_lavori SET contenuti=?, stato=CASE WHEN ? = 0 AND stato=\'da_vedere\' THEN \'fatto\' ELSE stato END, aggiornato=? WHERE id=?', JSON.stringify(Ct), restano ? 1 : 0, ora(), P.id);
     await log(env, null, 'caroselli', `${x.finale === 'approvato' ? '✅' : '🗑'} post #${P.id}.${x.n} ${x.finale} da Johnny`);
-    return json({ ok: true });
+    // DECISIONE DI JOHNNY: l'approvazione basta. Chiara programma subito l'uscita su Instagram alla data che ha scelto (storie comprese).
+    // Se Instagram non è collegato o qualcosa va storto, il contenuto resta in Pronti da programmare a mano.
+    let programmato = null;
+    if (x.finale === 'approvato' && !x.ig_id && x.data_proposta && new Date(x.data_proposta) > new Date() && (await configurazione(env)).AUTO_PROGRAMMA !== 'no') {
+      try {
+        const r = await apiPost(new Request(req.url.replace(/\/finale(\?.*)?$/, '/pubblica'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ n: [x.n], subito: false, quando: { [x.n]: x.data_proposta } }) }), env, p.replace(/\/finale$/, '/pubblica'), 'POST', json);
+        const o = r ? await r.json().catch(() => ({})) : {}, ko = (o.fatti || []).find((f) => f.errore)?.errore || o.errore;
+        if (ko) await log(env, null, 'smm', `⚠️ Chiara non ha potuto programmare il post #${P.id}.${x.n}: ${String(ko).slice(0, 140)}. Resta in Pronti`, 'warn');
+        else { programmato = x.data_proposta; await log(env, null, 'smm', `🗓 Chiara ha programmato il post #${P.id}.${x.n} per ${new Date(x.data_proposta).toLocaleString('it-IT', { timeZone: 'Europe/Rome', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}`); }
+      } catch (e) { await log(env, null, 'smm', `⚠️ Chiara non ha potuto programmare il post #${P.id}.${x.n}: ${String(e.message || e).slice(0, 140)}. Resta in Pronti`, 'warn'); }
+    }
+    return json({ ok: true, programmato });
   }
   if (m === 'POST' && mm[2] === 'canva') { // {post:[{n, design_id, link, png:[url…]}]} le slide fatte su Canva
     const d = await corpo();

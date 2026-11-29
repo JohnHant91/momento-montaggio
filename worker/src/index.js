@@ -343,9 +343,24 @@ async function api(req, env, url) {
       await run(env, "UPDATE lavori SET approvato=?, aggiornato=? WHERE id=? AND stato='pronto'", ora(), ora(), id);
       await log(env, id, 'regia', '✅ reel approvato da Johnny');
       // Chiara gli assegna il primo posto libero del calendario (dagli insight del profilo): in Pronti Johnny conferma o cambia
-      try { await schemaChiara(env); const La = await one(env, 'SELECT id, prompt, stile, data_proposta FROM lavori WHERE id=?', id), Cq = La && !La.data_proposta ? await clienteDelReel(env, La) : null, q = Cq ? await prossimoSlot(env, Cq, 'reel') : null;
-        if (q) { await run(env, 'UPDATE lavori SET data_proposta=? WHERE id=?', q, id); await log(env, id, 'smm', `🗓 Chiara propone l'uscita per ${new Date(q).toLocaleString('it-IT', { timeZone: 'Europe/Rome', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}`); } } catch (e) { console.log('slot reel', e.message); }
-      return json({ ok: true });
+      // DECISIONE DI JOHNNY: l'approvazione basta. Chiara sceglie il posto e programma subito l'uscita su Instagram; se non riesce, il reel resta in Pronti.
+      let programmato = null;
+      try { await schemaChiara(env); const La = await one(env, "SELECT id, prompt, stile, data_proposta, pubblicazione, approvato FROM lavori WHERE id=? AND stato='pronto'", id);
+        if (La?.approvato && !J(La.pubblicazione, null)?.ig_id) {
+          const Cq = await clienteDelReel(env, La), q = La.data_proposta && new Date(La.data_proposta) > new Date() ? La.data_proposta : (Cq ? await prossimoSlot(env, Cq, 'reel') : null);
+          if (q) {
+            await run(env, 'UPDATE lavori SET data_proposta=? WHERE id=?', q, id);
+            const quando = new Date(q).toLocaleString('it-IT', { timeZone: 'Europe/Rome', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+            if ((await configurazione(env)).AUTO_PROGRAMMA === 'no') await log(env, id, 'smm', `🗓 Chiara propone l'uscita per ${quando}`);
+            else {
+              const r = await APP.gestisci(new Request(req.url.replace(/\/approva(\?.*)?$/, '/pubblica'), { method: 'POST', headers: { 'content-type': 'application/json', cookie: req.headers.get('cookie') || '', authorization: req.headers.get('authorization') || '' }, body: JSON.stringify({ subito: false, quando: q }) }), env);
+              const o = await r.json().catch(() => ({}));
+              if (o.errore) await log(env, id, 'smm', `⚠️ Chiara non ha potuto programmare il reel: ${String(o.errore).slice(0, 140)}. Resta in Pronti`, 'warn');
+              else { programmato = q; await log(env, id, 'smm', `🗓 Chiara ha programmato il reel per ${quando}`); }
+            }
+          }
+        } } catch (e) { await log(env, id, 'smm', `⚠️ Chiara non ha potuto programmare il reel: ${String(e.message || e).slice(0, 140)}. Resta in Pronti`, 'warn'); }
+      return json({ ok: true, programmato });
     }
     // aggiungere il girato a un lavoro che non lo aveva (o cambiarlo): riparte dall'analisi delle clip
     if (mm[2] === 'girato' && m === 'POST') {
