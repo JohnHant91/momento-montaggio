@@ -84,7 +84,7 @@ export async function chiediDirettrice(env, testo, clienteId) {
   }
   if (prof) {
     const id = await nuovoPianoAvatar(env, prof.argomento, prof.numero, testo);
-    const risposta = `Ricevuto: ${prof.numero} reel per il tuo profilo su "${prof.argomento}". Parte subito la catena: Sofia si documenta, Zoe studia i video simili e i virali, Nora scrive i copioni (gancio → problema → tensione → soluzione). Quando sono pronti te li porto in "Tocca a te" da approvare; poi Ava genera i video col tuo avatar, il comparto Reel li monta e tu decidi quando pubblicarli.`;
+    const risposta = `Ricevuto: ${prof.numero} reel per il tuo profilo su "${prof.argomento}". Parte subito la catena: Sofia si documenta, Zoe studia i video simili e i virali, Nora scrive i copioni (gancio → sviluppo → problema → sviluppo → risoluzione). Quando sono pronti te li porto in "Tocca a te" da approvare; poi Ava genera i video col tuo avatar, il comparto Reel li monta e tu decidi quando pubblicarli.`;
     await run(env, 'INSERT INTO chat (canale, ruolo, testo, quando) VALUES (?,?,?,?)', 'capo', 'assistant', risposta, ora());
     await log(env, null, 'capo', `📱 profilo IG di Johnny: piano #${id}, ${prof.numero} reel su "${prof.argomento.slice(0, 60)}"`);
     return { risposta, avatar: id, incarichi: [] };

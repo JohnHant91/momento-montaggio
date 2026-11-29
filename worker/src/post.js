@@ -10,6 +10,7 @@ import { SKILL } from './skill_testi.js';
 import { chi } from './consumi.js';
 import { cliente } from './agenzia.js';
 import { instagram, firmaPubblica, annullaInstagram } from './avatar.js';
+import { prossimoSlot } from './calendario_chiara.js';
 import { MODELLI, descriviTemi, svegliaImpagina } from './impagina.js';
 import { fileSotto } from './archivio.js';
 import { clientePerNome, lineaCliente, testoLinea, ripassoChiara } from './chiara.js';
@@ -341,7 +342,9 @@ export async function apiPost(req, env, p, m, json) {
     const Ct = J(P.contenuti, {});
     const x = (Ct.post || []).find((y) => Number(y.n) === Number(d.n));
     if (!x) return json({ errore: 'post non trovato' }, 404);
-    if (d.azione === 'approva') { x.finale = 'approvato'; x.approvato_il = ora(); }
+    if (d.azione === 'approva') { x.finale = 'approvato'; x.approvato_il = ora();
+      // Chiara gli assegna il primo posto libero del calendario; se c'era già una data futura (dal piano) resta quella
+      if (!(x.data_proposta && new Date(x.data_proposta) > new Date())) { try { const Cq = P.cliente_id ? await one(env, 'SELECT * FROM clienti WHERE id=?', P.cliente_id) : null; if (Cq) { await run(env, 'UPDATE post_lavori SET contenuti=? WHERE id=?', JSON.stringify(Ct), P.id); const q = await prossimoSlot(env, Cq, x.tipo === 'post' ? 'post' : 'carosello'); if (q) x.data_proposta = q; } } catch (e) { console.log('slot post', e.message); } } }
     else if (d.azione === 'scarta') x.finale = 'scartato';
     else if (d.azione === 'rifai') {
       const nota = String(d.nota || '').trim().slice(0, 1500);

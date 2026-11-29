@@ -13,7 +13,8 @@ async function _schemaChiara(env) {
   await env.DB.prepare('ALTER TABLE clienti ADD COLUMN linea TEXT').run().catch(() => {});
   await env.DB.prepare('ALTER TABLE clienti ADD COLUMN colori TEXT').run().catch(() => {});
   await env.DB.prepare('ALTER TABLE clienti ADD COLUMN domande TEXT').run().catch(() => {});
-  await env.DB.prepare('ALTER TABLE clienti ADD COLUMN riferimenti TEXT').run().catch(() => {}); // reel di riferimento fissi del cliente (link)
+  await env.DB.prepare('ALTER TABLE clienti ADD COLUMN riferimenti TEXT').run().catch(() => {});
+  await env.DB.prepare('ALTER TABLE clienti ADD COLUMN insight TEXT').run().catch(() => {}); // i numeri del profilo letti da Chiara (orari, formati, contenuti migliori) // reel di riferimento fissi del cliente (link)
   await env.DB.prepare('ALTER TABLE clienti ADD COLUMN ig_user_id TEXT').run().catch(() => {});
   await env.DB.prepare('ALTER TABLE clienti ADD COLUMN ig_username TEXT').run().catch(() => {});
 }

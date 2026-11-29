@@ -215,6 +215,32 @@ export default {
       return json(out);
     }
 
+    // INSIGHT: gli ultimi contenuti con i loro numeri veri e le ore in cui i follower sono online. Solo lettura.
+    if (url.pathname === "/insight" && request.method === "GET") {
+      const io = conto(env, url.searchParams.get("ig_user_id"));
+      const out = { ig_user_id: io, media: [], orari: [], follower: null, nota: null };
+      try { out.follower = (await graph(env, "GET", io, { fields: "followers_count" }, io)).followers_count ?? null; } catch (e) {}
+      const lista = await graph(env, "GET", `${io}/media`, { fields: "id,media_type,media_product_type,timestamp,caption,like_count,comments_count", limit: 30 }, io);
+      for (const m of lista.data || []) {
+        const tipo = m.media_product_type === "REELS" ? "reel" : m.media_type === "CAROUSEL_ALBUM" ? "carosello" : m.media_type === "VIDEO" ? "reel" : "post";
+        const x = { tipo, quando: m.timestamp, testo: String(m.caption || "").slice(0, 80), mi_piace: m.like_count ?? 0, commenti: m.comments_count ?? 0, copertura: null, salvati: null, condivisioni: null, interazioni: (m.like_count ?? 0) + (m.comments_count ?? 0) };
+        try {
+          const ins = await graph(env, "GET", `${m.id}/insights`, { metric: "reach,saved,shares,total_interactions" }, io);
+          for (const v of ins.data || []) { const n = v.values?.[0]?.value ?? v.total_value?.value ?? null; if (v.name === "reach") x.copertura = n; if (v.name === "saved") x.salvati = n; if (v.name === "shares") x.condivisioni = n; if (v.name === "total_interactions" && n != null) x.interazioni = n; }
+        } catch (e) { x.errore = String(e.message).slice(0, 80); }
+        out.media.push(x);
+      }
+      try {
+        const of = await graph(env, "GET", `${io}/insights`, { metric: "online_followers", period: "lifetime" }, io);
+        const somma = {};
+        for (const g of of.data?.[0]?.values || []) for (const [h, n] of Object.entries(g.value || {})) somma[h] = (somma[h] || 0) + Number(n || 0);
+        // Instagram dà le ore in orario del Pacifico (UTC-8): le porto in ora italiana
+        const rif = new Date(), diff = Math.round((new Date(rif.toLocaleString("en-US", { timeZone: "Europe/Rome" })) - new Date(rif.toLocaleString("en-US", { timeZone: "America/Los_Angeles" }))) / 3600e3);
+        out.orari = Object.entries(somma).map(([h, n]) => ({ ora: (Number(h) + diff + 24) % 24, n })).filter((x) => x.n > 0);
+        if (!out.orari.length) out.nota = "Instagram non ha restituito gli orari dei follower";
+      } catch (e) { out.nota = "orari dei follower non disponibili: " + String(e.message).slice(0, 100); }
+      return json(out);
+    }
     if (url.pathname === "/conti" && request.method === "GET") {
       try {
         return json({ conti: await conti(env) });

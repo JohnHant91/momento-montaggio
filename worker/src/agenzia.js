@@ -8,6 +8,9 @@ import { SKILL } from './skill_testi.js';
 import { nuovoPianoAvatar, instagram } from './avatar.js';
 import { nuovoLavoroPost } from './post.js';
 import { pulisci, trovaCartella } from './archivio.js';
+import { GENERI, rilevaStile } from './stili.js';
+// STILI CHE RUOTANO: dodici modi diversi di montare un reel. Un cliente non ha mai due reel di fila con lo stesso stile.
+const ROTAZIONE = ['spot', 'racconto', 'dietro_le_quinte', 'broll', 'tutorial', 'prima_dopo', 'intervista', 'musicale', 'vlog', 'ugc', 'timelapse', 'street'].filter((k) => GENERI[k]);
 // Johnny dice di avere clip sue (in Archivio o su pCloud): solo allora un reel del suo profilo si monta dal girato invece che con l'avatar
 export const HA_CLIP = /\b(mie|mio|miei)\s+(clip|video|girato|riprese)|\bho\s+(gi[aà]\s+)?girato|clip\s+girate\s+da\s+me|archivio:/i;
 import { registra, daUsage, chi } from './consumi.js';
@@ -354,8 +357,19 @@ export async function eseguiPiano(env, out, testo, clienteId, origine = '') {
   if (out.reel?.prompt) {
     const C2 = await cliente(env, cid);
     const pc = /code=/.test(out.reel.pcloud || '') ? out.reel.pcloud : null;
-    const r = await one(env, "INSERT INTO lavori (prompt, pcloud, link_rif, fonte, creato, aggiornato) VALUES (?,?,?,?,?,?) RETURNING id",
-      (C2 ? `Cliente: ${C2.nome}. ` : '') + out.reel.prompt, pc || arch, JSON.stringify(await riferimentiCliente(env, cid)), !pc && arch ? 'archivio' : 'pcloud', ora(), ora());
+    // lo stile: quello chiesto, purché non sia uno degli ultimi due usati per questo cliente; altrimenti il primo della rotazione non ancora usato
+    let stileR = rilevaStile(out.reel.prompt + ' ' + String(testo));
+    if (C2 && ROTAZIONE.length) {
+      const fatti = (await all(env, "SELECT stile FROM lavori WHERE prompt LIKE ? ORDER BY id DESC LIMIT 11", `Cliente: ${C2.nome}.%`).catch(() => [])).map((x) => J(x.stile, null)?.genere).filter(Boolean);
+      const chiestoDaJohnny = !!rilevaStile(String(testo))?.genere;
+      if (!chiestoDaJohnny && (!stileR?.genere || GENERI[stileR.genere]?.settore || fatti.slice(0, 2).includes(stileR.genere))) {
+        const nuovo = ROTAZIONE.find((k) => !fatti.includes(k)) || ROTAZIONE.find((k) => !fatti.slice(0, 2).includes(k)) || ROTAZIONE[0];
+        stileR = { genere: nuovo, mood: stileR?.mood || [] };
+        await log(env, null, 'capo', `🎨 ${C2.nome}: stile di montaggio "${GENERI[nuovo].nome}" (ruota: ultimi usati ${fatti.slice(0, 3).map((k) => GENERI[k]?.nome || k).join(', ') || 'nessuno'})`);
+      }
+    }
+    const r = await one(env, "INSERT INTO lavori (prompt, pcloud, link_rif, fonte, stile, creato, aggiornato) VALUES (?,?,?,?,?,?,?) RETURNING id",
+      (C2 ? `Cliente: ${C2.nome}. ` : '') + (stileR?.genere && !/Stile:/i.test(out.reel.prompt) ? `Stile: ${GENERI[stileR.genere].nome}. ` : '') + out.reel.prompt, pc || arch, JSON.stringify(await riferimentiCliente(env, cid)), !pc && arch ? 'archivio' : 'pcloud', stileR ? JSON.stringify(stileR) : null, ora(), ora());
     reel = r.id;
     if (!pc && arch) await log(env, r.id, 'regia', `🗂️ clip dall'archivio: ${arch}`);
     await log(env, r.id, 'regia', '🎬 nuovo reel deciso in riunione: il Direttore creativo parte entro un minuto');

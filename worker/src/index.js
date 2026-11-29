@@ -8,7 +8,8 @@ import { apiPiani, avanzaPiani, schemaPiani } from './copioni.js';
 import { apiAgenzia, avanzaUffici, schemaAgenzia } from './agenzia.js';
 import { apiRiunioni, avanzaRiunioni } from './riunioni.js';
 import { apiAvatar, avanzaAvatar, firmaPubblica, instagram, annullaInstagram } from './avatar.js';
-import { clientePerNome } from './chiara.js';
+import { clientePerNome, schemaChiara } from './chiara.js';
+import { prossimoSlot, clienteDelReel, aggiornaInsight } from './calendario_chiara.js';
 import { apiConsumi } from './consumi.js';
 import { diagnosiGemini, youtube } from './servizi.js';
 import { apiPost, avanzaPost } from './post.js';
@@ -209,7 +210,7 @@ async function api(req, env, url) {
   }
 
   if (p === '/api/lavori' && m === 'GET') {
-    const r = await all(env, "SELECT id, prompt, stato, fase, errore, creato, aggiornato, approvato, pubblicazione, json_extract(piano, '$.caption') AS caption, json_extract(scheda, '$.titolo_lavoro') AS titolo, json_extract(montaggio, '$.stato') AS mstato, json_extract(montaggio, '$.copertina') AS copertina, json_extract(stile, '$.avatar') AS avatar, json_extract(montaggio, '$.nota_chiara.nota') AS nota_chiara, json_extract(montaggio, '$.nota_chiara.voto') AS voto_chiara FROM lavori ORDER BY id DESC LIMIT 100");
+    const r = await all(env, "SELECT id, prompt, stato, fase, errore, creato, aggiornato, approvato, pubblicazione, data_proposta, json_extract(piano, '$.caption') AS caption, json_extract(scheda, '$.titolo_lavoro') AS titolo, json_extract(montaggio, '$.stato') AS mstato, json_extract(montaggio, '$.copertina') AS copertina, json_extract(stile, '$.avatar') AS avatar, json_extract(montaggio, '$.nota_chiara.nota') AS nota_chiara, json_extract(montaggio, '$.nota_chiara.voto') AS voto_chiara FROM lavori ORDER BY id DESC LIMIT 100");
     return json(r);
   }
   if (p === '/api/lavori' && m === 'POST') {
@@ -341,6 +342,9 @@ async function api(req, env, url) {
     if (mm[2] === 'approva' && m === 'POST') {
       await run(env, "UPDATE lavori SET approvato=?, aggiornato=? WHERE id=? AND stato='pronto'", ora(), ora(), id);
       await log(env, id, 'regia', '✅ reel approvato da Johnny');
+      // Chiara gli assegna il primo posto libero del calendario (dagli insight del profilo): in Pronti Johnny conferma o cambia
+      try { await schemaChiara(env); const La = await one(env, 'SELECT id, prompt, stile, data_proposta FROM lavori WHERE id=?', id), Cq = La && !La.data_proposta ? await clienteDelReel(env, La) : null, q = Cq ? await prossimoSlot(env, Cq, 'reel') : null;
+        if (q) { await run(env, 'UPDATE lavori SET data_proposta=? WHERE id=?', q, id); await log(env, id, 'smm', `🗓 Chiara propone l'uscita per ${new Date(q).toLocaleString('it-IT', { timeZone: 'Europe/Rome', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}`); } } catch (e) { console.log('slot reel', e.message); }
       return json({ ok: true });
     }
     // aggiungere il girato a un lavoro che non lo aveva (o cambiarlo): riparte dall'analisi delle clip
@@ -552,7 +556,7 @@ const APP = {
     await schemaPiani(env);
     await schemaAgenzia(env);
     await schemaNotifiche(env);
-    ctx.waitUntil(Promise.all([avanza(env), avanzaPiani(env), avanzaUffici(env), avanzaRiunioni(env), avanzaAvatar(env), avanzaPost(env), avanzaSchede(env).catch((e) => console.log('schede', e.message)), diagnosiUnaVolta(env), controllaApprovazioni(env).catch((e) => console.log('notifiche', e.message))]));
+    ctx.waitUntil(Promise.all([avanza(env), avanzaPiani(env), avanzaUffici(env), avanzaRiunioni(env), avanzaAvatar(env), avanzaPost(env), schemaChiara(env).then(() => aggiornaInsight(env)).catch((e) => console.log('insight', e.message)), avanzaSchede(env).catch((e) => console.log('schede', e.message)), diagnosiUnaVolta(env), controllaApprovazioni(env).catch((e) => console.log('notifiche', e.message))]));
   },
 };
 export default APP;
