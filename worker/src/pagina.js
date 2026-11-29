@@ -1154,7 +1154,7 @@ function vistaContenuto(c, conElimina) {
     '<div class="mut">' + (c.cliente ? e(c.cliente) + ' · ' : '') + (c.data ? '📅 ' + e(c.data) + (c.ora ? ' ' + e(c.ora) : '') : 'senza data') + ' · ' + e(AGENTI[c.agente]?.n || '') + '</div>' +
     '<div style="white-space:pre-wrap;margin:8px 0">' + e(c.testo || '') + (h.length ? '\\n\\n' + e(h.join(' ')) : '') + '</div>' +
     (c.visual ? '<div class="mut" style="white-space:pre-wrap">🖼️ ' + e(c.visual) + '</div>' : '') +
-    '<div class="riga" style="margin-top:8px">' + az + '<button class="sec" data-copia="' + c.id + '">Copia testo</button>' + (conElimina === true ? btnDel('/api/contenuti/' + c.id, 'il post “' + (c.titolo || '') + '”') : '') + '</div></div>';
+    '<div class="riga" style="margin-top:8px">' + az + '<button class="sec" data-copia="' + c.id + '">Copia testo</button>' + (conElimina === true ? btnDel('/api/contenuti/' + c.id, 'il post “' + (c.titolo || '') + '”') : conElimina === 'prog' ? '<button class="rosso cn_del" data-id="' + c.id + '" style="width:auto">🗑 Cancella</button>' : '') + '</div></div>';
 }
 function agganciaContenuti(lista, dopo) {
   const trova = (id) => lista.find((x) => String(x.id) === String(id));
@@ -1512,8 +1512,11 @@ async function approvazioni() {
     (totale ? '' : '<div class="vuoto">Niente da approvare: quando qualcosa è pronto ti arriva la notifica sul telefono.</div>') +
     sez('🎬', 'Reel da guardare', reel.length, bReel, 'video') + sez('✍️', 'Copioni del tuo profilo', avD.filter(Boolean).length, bAv, 'copioni') + sez('📝', 'Copioni per i clienti', piD.filter(Boolean).length, bPi, 'copioni') +
     (bPo ? '<h2 class="ap-h apsez" data-cat="post caroselli">🗂️ Post e caroselli</h2>' + bPo : '') + bCont + sez('🤝', 'Proposte delle riunioni da scegliere', riD.filter(Boolean).length, bRi, 'altro') + sez('📄', 'Documenti degli agenti da leggere', Doc.length, bDoc, 'altro') +
-    (prog.length ? '<div class="apsez" data-cat="post"><h2 class="ap-h">🗓️ In programmazione <span class="pill">' + prog.length + '</span></h2>' + prog.slice(0, 15).map(vistaContenuto).join('') + '</div>' : '');
+    (prog.length ? '<div class="apsez" data-cat="post"><h2 class="ap-h">🗓️ In calendario <span class="pill">' + prog.length + '</span></h2><div class="card"><div class="riga" style="gap:10px;flex-wrap:wrap"><span class="mut" style="flex:1;min-width:200px">Testi che hai approvato, in attesa della loro data. Non escono da soli su Instagram: alla data ti arriva solo il promemoria.</span><button class="rosso" id="cn_svuota" style="width:auto">🗑 Cancella tutto il calendario (' + prog.length + ')</button></div></div>' + prog.slice(0, 15).map((c) => vistaContenuto(c, 'prog')).join('') + (prog.length > 15 ? '<p class="mut">…e altri ' + (prog.length - 15) + ' più avanti nel calendario.</p>' : '') + '</div>' : '');
   agganciaContenuti(L, rotta);
+  document.querySelectorAll('.cn_del').forEach((b) => b.onclick = async () => { if (!confirm('Cancello questo contenuto dal calendario? Non si può annullare.')) return; b.disabled = true; try { await chiama('/api/contenuti/' + b.dataset.id, { method: 'DELETE' }); rotta(); } catch (x) { b.disabled = false; alert(x.message); } });
+  if ($('#cn_svuota')) $('#cn_svuota').onclick = async () => { const b = $('#cn_svuota'); if (!confirm('Cancello TUTTI i ' + prog.length + ' contenuti in calendario (approvati e non ancora pubblicati)? Non si può annullare. I contenuti già pubblicati restano.')) return;
+    b.disabled = true; b.textContent = 'Cancello…'; try { await chiama('/api/contenuti/programmati', { method: 'DELETE' }); rotta(); } catch (x) { b.disabled = false; alert(x.message); } };
   // gli elementi da eliminare visibili col filtro scelto (una sola volta ciascuno: un lavoro di caroselli ha un solo pulsante che conta)
   const visibili = () => [...new Set([...document.querySelectorAll('.apsez .ap_del')].filter((b) => [...document.querySelectorAll('.apsez')].every((x) => !x.contains(b) || x.style.display !== 'none')).map((b) => b.dataset.url))];
   const filtra = (f) => { try { sessionStorage.apf = f; } catch (_) {} let n = 0;

@@ -445,6 +445,12 @@ export async function apiAgenzia(req, env, p, m, json) {
       WHERE c.stato != 'scartato' ORDER BY CASE c.stato WHEN 'da_pubblicare' THEN 0 WHEN 'da_approvare' THEN 1 ELSE 2 END, COALESCE(c.data,'9999'), c.ora, c.id LIMIT 300`);
     return json(r);
   }
+  // Johnny svuota il calendario: via tutto quello che è approvato e non ancora pubblicato (i pubblicati restano come storico)
+  if (p === '/api/contenuti/programmati' && m === 'DELETE') {
+    const r = await run(env, "DELETE FROM contenuti WHERE stato IN ('programmato','approvato','da_pubblicare')");
+    await log(env, null, 'capo', `🗑 calendario svuotato da Johnny: ${r.meta?.changes ?? 0} contenuti programmati cancellati`);
+    return json({ ok: true, cancellati: r.meta?.changes ?? 0 });
+  }
   const cc = p.match(/^\/api\/contenuti\/(\d+)$/);
   if (cc && m === 'DELETE') { await run(env, 'DELETE FROM contenuti WHERE id=?', cc[1]); return json({ ok: true }); }
   if (cc && m === 'POST') {
