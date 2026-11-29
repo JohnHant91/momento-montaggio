@@ -157,7 +157,7 @@ async function svolgiRichiesta(env, cfg, R) {
       return new Set((a.toLowerCase().match(/[a-zàèéìòù]{5,}/g) || []).filter((w) => !['cliente', 'profilo', 'caroselli', 'carosello', 'storie', 'giorno', 'dobbiamo', 'contenuti', 'obiettivo', 'dicembre', 'gennaio'].includes(w))); };
     const mio = tema(R.richiesta);
     const prec = await all(env, 'SELECT id, richiesta, ricerca, creato FROM riunioni WHERE id<>? AND ricerca IS NOT NULL AND cliente_id IS ? AND creato > ? ORDER BY id DESC LIMIT 12', R.id, R.cliente_id || null, new Date(Date.now() - 30 * 86400e3).toISOString()).catch(() => []);
-    const simile = mio.size >= 3 ? prec.find((x) => { const b = tema(x.richiesta), comuni = [...mio].filter((w) => b.has(w)).length; return comuni >= 3 && comuni / Math.min(mio.size, b.size || 1) >= 0.6; }) : null;
+    const simile = mio.size >= 3 && !/CAMPIONE BOCCIATO/.test(R.richiesta || '') ? prec.find((x) => { const b = tema(x.richiesta), comuni = [...mio].filter((w) => b.has(w)).length; return comuni >= 3 && comuni / Math.min(mio.size, b.size || 1) >= 0.6; }) : null;
     if (simile) {
       await run(env, 'UPDATE riunioni SET ricerca=?, blocco_fino=NULL, tentativi=0, aggiornato=? WHERE id=?', simile.ricerca, ora(), R.id);
       await log(env, null, 'ricerca', `♻️ riunione #${R.id}: stesso tema della riunione #${simile.id} del ${String(simile.creato).slice(0, 10)}, riuso quello studio (nessuna nuova ricerca web)`);
@@ -170,6 +170,7 @@ Studia l'argomento A TUTTO CAMPO, non solo i problemi: novità e notizie recenti
 Se la richiesta ha un obiettivo preciso (far prenotare, vendere, promuovere un evento o un servizio), l'obiettivo dello studio è QUELLO, non solo i follower.
 Poi studia COME lo comunicano i migliori: cerca le TIPOLOGIE di contenuto e gli STILI che profili e attività dello stesso settore usano per questo tipo di lavoro (per esempio: conto alla rovescia, dietro le quinte, prima e dopo, testimonianze, carosello che spiega, locandina informativa, domande e risposte, scena emotiva, offerta a tempo, serie a puntate). Per ognuna: com'è fatta (grafica e testo), dove l'hai vista, perché funziona, quando non funziona.
 Cerca sul web (italiano e inglese) fonti affidabili e recenti.
+Se nell'argomento c'è "CAMPIONE BOCCIATO DA JOHNNY", un primo tentativo non gli è piaciuto: rifai lo studio da capo cercando tipologie, stili ed esempi DIVERSI da quelli bocciati, e tieni conto delle sue note.
 Usa SOLO quello che trovi: niente numeri o fatti inventati. Un dato senza fonte non lo scrivi.`,
     `OGGI: ${new Date().toISOString().slice(0, 10)}
 ${C ? `PAGINA: ${C.nome}${C.nicchia ? ' (' + C.nicchia + ')' : ''}\n${(C.scheda || '').slice(0, 1500)}\n` : ''}ARGOMENTO DATO DA JOHNNY: ${R.richiesta}
@@ -192,6 +193,7 @@ Fai la riunione operativa con i capireparto su QUEL cliente e prepara le ${nProp
 OBIETTIVO: far crescere i follower della pagina. Ogni proposta nasce da uno SPUNTO della RICERCA qui sotto e lascia a chi guarda qualcosa di utile o sorprendente, così segue la pagina per averne altri.
 Usa TUTTA la ricerca, non solo i problemi: le ${nProp} proposte partono da tipi di spunto diversi (novità, tendenze, studi, come funziona, strumenti, tecniche, confronti, errori, miti, curiosità, casi reali, problemi).
 Ogni proposta indica lo spunto da cui nasce e la fonte (url della ricerca). Vietate le proposte che non partono dalla ricerca.
+Se nella richiesta c'è "CAMPIONE BOCCIATO DA JOHNNY": lo stile indicato lì è VIETATO, così come le idee dei contenuti scartati. Scegli uno stile diverso e correggi ciò che lui ha scritto nelle note.
 SCELTA DELLO STILE: la ricerca porta le TIPOLOGIE di contenuto che si usano per questo tipo di lavoro. In riunione le confrontate TUTTE (nel confronto entrano tutte le tipologie trovate, anche quelle che non diventano una proposta): le ${nProp} proposte usano ${nProp} tipologie diverse (campo "tipologia") e ognuna dice perché quella tipologia serve all'obiettivo. "consigliata" è la proposta con lo stile MIGLIORE per l'obiettivo della richiesta (prenotazioni, vendite, crescita…), per questo cliente e per i mezzi che ha; in "stile_scelto" scrivi quale tipologia ha vinto, perché ha battuto le altre e come si applica. Se servono più contenuti, lo stile scelto può combinare 2-3 tipologie con un ruolo ciascuna.` : ' Sceglie lui: tu non fai partire niente.'}
 REGOLA N.1: ogni proposta è un'idea DAVVERO diversa dalle altre (angolo, gancio, formato, struttura) e diversa da tutto ciò che l'agenzia ha già fatto, per questo cliente e per gli altri. Vietate le varianti della stessa idea.
 REGOLA N.3: se il lavoro è per il PROFILO PERSONALE DI JOHNNY, lui non gira mai niente: nei reel parla il suo avatar. Nessuna proposta può chiedergli riprese, set o girato. Solo se nella richiesta dice di avere già clip sue, le proposte si costruiscono su quelle clip.
@@ -356,7 +358,7 @@ async function scegli(env, R, indice, modifica) {
     piano = out.piano || piano; messaggio = out.messaggio || messaggio;
   }
   const origine = `Deciso nella riunione #${R.id} dei capireparto (proposta "${P.titolo}")${modifica ? '. Modifiche di Johnny: ' + modifica : ''}.`;
-  const esito = await eseguiPiano(env, piano, R.richiesta, R.cliente_id, origine);
+  const esito = await eseguiPiano(env, piano, R.richiesta, R.cliente_id, origine, R.id);
   await run(env, "UPDATE riunioni SET stato='decisa', scelta=?, modifica=?, esito=?, aggiornato=? WHERE id=?", indice, modifica || null, JSON.stringify({ ...esito, piano }), ora(), R.id);
   await run(env, 'INSERT INTO chat (canale, ruolo, testo, quando) VALUES (?,?,?,?)', 'capo', 'assistant', messaggio, ora());
   if (piano.note_gestionale) await log(env, null, 'gestionale', '🗄️ dalla riunione: ' + String(piano.note_gestionale).slice(0, 200), 'warn');
@@ -400,4 +402,32 @@ export async function apiRiunioni(req, env, p, m, json) {
   }
   if (m === 'DELETE') { await run(env, 'DELETE FROM riunioni WHERE id=?', R.id); return json({ ok: true }); }
   return null;
+}
+
+// CAMPIONE BOCCIATO → SI RIPARTE DA SOLI. Johnny ha scartato tutti i contenuti di prova: nuova ricerca (stili diversi), nuova riunione, nuovo campione.
+// Lui non deve rilanciare niente. Dopo 3 stili bocciati di fila ci si ferma e gli si chiede cosa non va: oltre sarebbe solo spesa.
+export async function ripartiDaCampioneBocciato(env, P, Ct) {
+  const Rv = P.riunione_id ? await one(env, 'SELECT * FROM riunioni WHERE id=?', P.riunione_id).catch(() => null) : null;
+  const base = String(Rv?.richiesta || String(P.brief || '').replace(/^CAMPIONE DI STILE:[^.]*\.[^.]*\.[^.]*\.\s*/, '')).trim();
+  const giri = (base.match(/CAMPIONE BOCCIATO DA JOHNNY/g) || []).length + 1;
+  const attesa = await all(env, "SELECT id FROM post_lavori WHERE campione_di=? AND stato='attesa'", P.id).catch(() => []);
+  if (giri > 3) {
+    await log(env, null, 'capo', `🛑 campione #${P.id}: terzo stile bocciato di fila. Mi fermo: serve una tua indicazione su cosa non va (scrivila in Nuovo insieme alla richiesta)`, 'warn');
+    await inviaPush(env, '🛑 Tre stili bocciati', 'Mi fermo qui: dimmi cosa non va e riparto con le tue indicazioni', '#/lavorazione').catch(() => {});
+    return null;
+  }
+  const C = P.cliente_id ? await cliente(env, P.cliente_id) : null, sv = J(C?.stile_vincente, null);
+  const scartati = (Ct.post || []).map((y) => `«${String(y.titolo || '').slice(0, 70)}»`).join(', ');
+  const note = [...(Ct.correzioni || []), ...(Ct.post || []).map((y) => y.nota_scarto).filter(Boolean)].map((x) => String(x).replace(/[\[\]\n]/g, ' ').slice(0, 300));
+  // la nota va PRIMA dei blocchi tra parentesi (calendario, stile): così restano interi in fondo alla richiesta
+  const nota = `\nCAMPIONE BOCCIATO DA JOHNNY (tentativo ${giri}): ha scartato tutti i contenuti di prova${sv?.tipologia ? `, fatti con lo stile «${String(sv.tipologia).replace(/[\[\]\n]/g, ' ').slice(0, 160)}»` : ''}. Idee scartate: ${scartati || 'tutte'}.${note.length ? ` Sue note: ${note.join(' / ')}.` : ''} Serve un'altra strada: nuova ricerca, stile diverso, idee diverse.`;
+  const k = base.indexOf('\n['), richiesta = k >= 0 ? base.slice(0, k) + nota + base.slice(k) : base + nota;
+  const r = await one(env, `INSERT INTO riunioni (tipo, stato, richiesta, cliente_id, partecipanti, titolo, creato, aggiornato) VALUES ('richiesta','in_corso',?,?,?,?,?,?) RETURNING id`,
+    richiesta, P.cliente_id || Rv?.cliente_id || null, JSON.stringify(PER_RICHIESTA), ('Nuovo tentativo: ' + String(Rv?.titolo || base.split('\n')[0])).slice(0, 80), ora(), ora());
+  // i blocchi fermi del vecchio tentativo non servono più: la nuova riunione ricrea campione e resto della serie
+  for (const a of attesa) await run(env, 'DELETE FROM post_lavori WHERE id=? AND stato=\'attesa\' AND contenuti IS NULL', a.id);
+  if (C?.id) await run(env, 'UPDATE clienti SET stile_vincente=NULL WHERE id=?', C.id).catch(() => {});
+  await log(env, null, 'capo', `🔁 campione #${P.id} bocciato: riparto da sola con una nuova ricerca e un altro stile (riunione #${r.id}, tentativo ${giri} di 3)`);
+  await inviaPush(env, '🔁 Riparto da capo', 'Campione scartato: nuova ricerca e nuovo stile, ti porto altri 3 contenuti di prova', '#/lavorazione').catch(() => {});
+  return r.id;
 }

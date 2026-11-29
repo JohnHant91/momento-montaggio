@@ -256,7 +256,20 @@ r = await chiama('/api/capo', { method: 'POST', body: { testo: 'per il mio profi
   await chiama('/api/post/' + ids[0] + '/finale', { method: 'POST', body: { n: 2, azione: 'scarta' } });
   const dopo = env.DB._db.prepare('SELECT stato, brief FROM post_lavori WHERE id=?').get(ids[2]);
   ok(dopo.stato === 'in_corso' && /CAMPIONE APPROVATO DA JOHNNY/.test(dopo.brief) && /Batterie al freddo/.test(dopo.brief) && /SCARTATI DA JOHNNY[^.]*Nebbia/.test(dopo.brief), 'campione deciso: il resto parte con lo stile approvato e sa cosa è stato scartato');
-  env.DB._db.prepare('DELETE FROM post_lavori WHERE id IN (' + ids.join(',') + ')').run(); }
+  const rimp = env.DB._db.prepare("SELECT id, numero, stato, brief FROM post_lavori WHERE brief LIKE 'RIMPIAZZO (giro 1)%'").all();
+  ok(rimp.length === 1 && rimp[0].numero === 1 && rimp[0].stato === 'in_corso' && /Nebbia/.test(rimp[0].brief) && !/CAMPIONE DI STILE/.test(rimp[0].brief), 'il contenuto scartato si rifà da solo: il totale non cala');
+  env.DB._db.prepare('DELETE FROM post_lavori WHERE id IN (' + [...ids, ...rimp.map((x) => x.id)].join(',') + ')').run(); }
+// campione scartato per intero: riparte da sola con nuova ricerca (nuova riunione), senza che Johnny rilanci
+r = await chiama('/api/capo', { method: 'POST', body: { testo: 'per il mio profilo personale fammi 12 post sulle luci di Natale\n[CALENDARIO: dal 2026-12-01 al 2026-12-12; post 1 al giorno]' } });
+{ const ids = r.j.post_tutti || [], prima = env.DB._db.prepare('SELECT count(*) n FROM riunioni').get().n;
+  env.DB._db.prepare("UPDATE post_lavori SET stato='da_vedere', fase='fatto', contenuti=? WHERE id=?").run(JSON.stringify({ post: [{ n: 1, stato: 'approvato', tipo: 'post', titolo: 'Lucine' }, { n: 2, stato: 'approvato', tipo: 'post', titolo: 'Bokeh' }] }), ids[0]);
+  await chiama('/api/post/' + ids[0] + '/finale', { method: 'POST', body: { n: 1, azione: 'scarta' } });
+  await chiama('/api/post/' + ids[0] + '/finale', { method: 'POST', body: { n: 2, azione: 'scarta' } });
+  const nuova = env.DB._db.prepare('SELECT * FROM riunioni ORDER BY id DESC LIMIT 1').get(), dopo = env.DB._db.prepare('SELECT count(*) n FROM riunioni').get().n;
+  ok(dopo === prima + 1 && nuova.stato === 'in_corso' && !nuova.ricerca && /CAMPIONE BOCCIATO DA JOHNNY \(tentativo 1\)/.test(nuova.richiesta) && /Lucine/.test(nuova.richiesta) && /\[CALENDARIO:[^\]]*\]\s*$/.test(nuova.richiesta) && nuova.cliente_id === 3, 'campione bocciato: nuova riunione con nuova ricerca, da sola');
+  ok(env.DB._db.prepare("SELECT count(*) n FROM post_lavori WHERE campione_di=?").get(ids[0]).n === 0, 'i blocchi fermi del tentativo bocciato spariscono');
+  ok(env.DB._db.prepare("SELECT count(*) n FROM post_lavori WHERE brief LIKE 'RIMPIAZZO%'").get().n === 0, 'niente rimpiazzi quando si riparte da capo');
+  env.DB._db.prepare('DELETE FROM riunioni WHERE id=?').run(nuova.id); env.DB._db.prepare('DELETE FROM post_lavori WHERE id=?').run(ids[0]); }
 r = await chiama('/api/capo', { method: 'POST', body: { testo: 'per il mio profilo personale fammi 2 caroselli sugli errori nei preventivi delle agenzie' } });
 ok(r.j.post && !r.j.avatar && !r.j.riunione, 'Alba: "caroselli per il mio profilo" parte nel comparto Post (#' + r.j.post + ')');
 P = (await chiama('/api/post/' + r.j.post)).j; ok(P.numero === 2 && P.tipo === 'carosello' && P.cliente_id === 3, 'due caroselli sul tuo profilo ' + JSON.stringify([P.numero, P.tipo, P.cliente_id]));

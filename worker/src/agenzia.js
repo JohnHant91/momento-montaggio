@@ -351,7 +351,7 @@ export function stileDelLavoro(testo) {
   const c = (k) => (b.match(new RegExp(k + ' (#[0-9A-Fa-f]{6})')) || [])[1] || null;
   return { blocco: b, tema: (b.match(/Tema grafico: ([a-z_]+)/) || [])[1] || null, chiaro: c('chiaro'), scuro: c('scuro'), accento: c('accento'), secondario: c('secondario') };
 }
-export async function eseguiPiano(env, out, testo, clienteId, origine = '') {
+export async function eseguiPiano(env, out, testo, clienteId, origine = '', riunioneId = null) {
   let cid = Number(out.cliente_id) || clienteId || null;
   if (!cid && out.nuovo_cliente?.nome) {
     const r = await one(env, 'INSERT INTO clienti (nome, nicchia, creato, aggiornato) VALUES (?,?,?,?) RETURNING id', String(out.nuovo_cliente.nome).slice(0, 120), String(out.nuovo_cliente.nicchia || ''), ora(), ora());
@@ -432,7 +432,7 @@ export async function eseguiPiano(env, out, testo, clienteId, origine = '') {
   let post = null; const postTutti = [];
   if (out.post?.brief) {
     const nomeC = (cid ? (await cliente(env, cid))?.nome : '') || 'Cliente';
-    postTutti.push(...await nuovaSeriePost(env, { ...out.post, cliente_id: cid || null, cliente: nomeC, pcloud: /code=/.test(out.post.pcloud || '') ? out.post.pcloud : null }));
+    postTutti.push(...await nuovaSeriePost(env, { ...out.post, riunione: riunioneId, cliente_id: cid || null, cliente: nomeC, pcloud: /code=/.test(out.post.pcloud || '') ? out.post.pcloud : null }));
     post = postTutti[0];
   }
   await log(env, null, 'capo', `🧭 ${creati.length} incarichi assegnati${reel ? ', 1 reel' : ''}${piano ? ', 1 piano copioni' : ''}${avatarTutti.length ? `, reel con avatar in ${avatarTutti.length} ${avatarTutti.length === 1 ? 'lavoro' : 'lavori'}` : ''}${postTutti.length ? `, post e caroselli in ${postTutti.length} ${postTutti.length === 1 ? 'lavoro' : 'lavori'}` : ''}: ${String(testo).slice(0, 80)}`);

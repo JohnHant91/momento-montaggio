@@ -403,7 +403,19 @@ export async function apiPost(req, env, p, m, json) {
           const nota = `\nCAMPIONE APPROVATO DA JOHNNY: questo è lo stile giusto (stesso tono, stessa cura, stessa ricchezza grafica). Idee già usate, da NON ripetere: ${si.map((y) => `«${String(y.titolo || '').slice(0, 80)}» (${y.tipo || 'post'})`).join('; ')}.${no.length ? ` SCARTATI DA JOHNNY, non fare contenuti così: ${no.map((y) => `«${String(y.titolo || '').slice(0, 80)}»`).join('; ')}.` : ''}${(Ct.correzioni || []).length ? ` CORREZIONI CHE JOHNNY HA CHIESTO SUL CAMPIONE, da applicare a tutti: ${Ct.correzioni.map((c) => String(c).replace(/[\[\]\n]/g, ' ')).join(' / ')}.` : ''}`;
           for (const a of att) await run(env, "UPDATE post_lavori SET stato='in_corso', brief=brief || ?, aggiornato=? WHERE id=?", nota, ora(), a.id);
           await log(env, null, 'caroselli', `▶️ campione #${P.id} approvato (${si.length} su ${(Ct.post || []).length}): parte il resto della serie, ${att.reduce((s, a) => s + (a.numero || 0), 0)} contenuti in ${att.length} ${att.length === 1 ? 'lavoro' : 'lavori'}`);
-        } else await log(env, null, 'caroselli', `⏸ campione #${P.id} scartato per intero: il resto della serie (${att.length} lavori) resta fermo. Rilancia la richiesta o elimina i lavori in attesa`, 'warn');
+        } else await (await import('./riunioni.js')).ripartiDaCampioneBocciato(env, P, Ct); // tutto scartato: nuova ricerca, nuovo stile, nuovo campione, senza che Johnny rilanci niente
+      }
+      if (!(att.length && !(Ct.post || []).some((y) => y.finale === 'approvato')) && (Ct.post || []).some((y) => y.finale === 'scartato' && !y.rimpiazzato)) {
+        // Johnny ha chiesto un numero preciso di contenuti: quelli che scarta si rifanno da soli (idea nuova), così il totale non cala
+        const buchi = (Ct.post || []).filter((y) => y.finale === 'scartato' && !y.rimpiazzato), giro = (String(P.brief || '').match(/RIMPIAZZO \(giro (\d)\)/) || [])[1] || 0;
+        if (Number(giro) < 2) {
+          const pulito = String(P.brief || '').replace(/^(?:RIMPIAZZO \(giro \d\)[^\n]*\n)/, '').replace(/^CAMPIONE DI STILE:[^.]*\.[^.]*\.[^.]*\.\s*/, '');
+          const idn = await nuovoLavoroPost(env, { cliente_id: P.cliente_id, cliente: P.cliente, nicchia: P.nicchia, tipo: buchi.every((y) => y.tipo === 'post') ? 'post' : buchi.every((y) => y.tipo !== 'post') ? 'carosello' : 'misto', numero: buchi.length, slide: P.slide, pcloud: P.pcloud, riunione: P.riunione_id,
+            brief: `RIMPIAZZO (giro ${Number(giro) + 1}): ${buchi.length} contenuti al posto di quelli che Johnny ha scartato (${buchi.map((y) => `«${String(y.titolo || '').slice(0, 60)}», ${y.tipo || 'post'}`).join('; ')}). Stesso tipo, idee DIVERSE da quelle scartate e da quelle già approvate (${(Ct.post || []).filter((y) => y.finale === 'approvato').map((y) => `«${String(y.titolo || '').slice(0, 50)}»`).join(', ') || 'nessuna'}).\n` + pulito });
+          for (const y of buchi) y.rimpiazzato = idn;
+          await run(env, 'UPDATE post_lavori SET contenuti=? WHERE id=?', JSON.stringify(Ct), P.id);
+          await log(env, null, 'caroselli', `♻️ post #${P.id}: ${buchi.length} ${buchi.length === 1 ? 'contenuto scartato, lo rifaccio' : 'contenuti scartati, li rifaccio'} con idee nuove (lavoro #${idn})`);
+        }
       }
     }
     // DECISIONE DI JOHNNY: l'approvazione basta. Chiara programma subito l'uscita su Instagram alla data che ha scelto (storie comprese).
