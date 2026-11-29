@@ -327,6 +327,28 @@ export async function chatGestionale(env, canale, testo) {
 
 // ------------------------------------------------------------------ Capo: smista le richieste agli uffici
 // esegue un piano già deciso (dalla riunione e dalla scelta di Johnny): crea cliente se serve, incarichi in parallelo, reel, copioni
+// Claude guarda UNA volta un'immagine d'esempio e ne ricava le regole grafiche (per un cliente o per un singolo lavoro)
+async function leggiStileImmagine(env, mt, C, usaColori) {
+  const cfg = await configurazione(env);
+  const out = await S.claudeVisione(cfg, cfg.CLAUDE_MODEL, `Sei l'art director di AGENZIA MOMENTO AI. Johnny ti dà UN'IMMAGINE DI ESEMPIO (spesso la copertina di un lavoro): è lo stile che vuole per i contenuti. Ricavi regole pratiche che copy, impaginatore e montatore possono seguire. Descrivi lo stile, non copiare loghi, personaggi o testi dell'immagine.`,
+    `${C ? `CLIENTE: ${C.nome}${C.nicchia ? ' (' + C.nicchia + ')' : ''}\n` : ''}TEMI GRAFICI CHE L'IMPAGINATORE SA FARE (scegli il più vicino all'immagine):
+${Object.entries(TEMI).map(([k, v]) => '- ' + k + ': ' + v[0]).join('\n')}
+Rispondi SOLO JSON:
+{"descrizione": "3-4 frasi: che stile è (atmosfera, luce, composizione, tipografia, uso di foto o illustrazioni)",
+ "direttive": ["6-8 regole concrete: quanto testo, com'è il titolo, tono delle frasi, uso di numeri/icone/foto, spazi vuoti, per i video che look e che tipo di scritte, cosa NON fare"],
+ "palette": {"chiaro": "#esadecimale del fondo chiaro", "scuro": "#esadecimale del colore più scuro", "accento": "#esadecimale del colore che spicca", "secondario": "#esadecimale del secondo colore"},
+ "tema": "una chiave della lista", "perche_tema": "1 frase"}`, [{ cosa: 'immagine di stile scelta da Johnny', tipo: mt[1], jpeg: mt[2] }], 1500);
+  if (!out?.descrizione) return null;
+  const esa = (x) => (/^#[0-9a-f]{6}$/i.test(String(x || '')) ? String(x).toUpperCase() : null), pal = { chiaro: esa(out.palette?.chiaro), scuro: esa(out.palette?.scuro), accento: esa(out.palette?.accento), secondario: esa(out.palette?.secondario) };
+  return { descrizione: String(out.descrizione).slice(0, 700), direttive: (out.direttive || []).map((x) => String(x).slice(0, 220)).slice(0, 8), palette: pal, tema: TEMI[out.tema] ? out.tema : null, perche_tema: String(out.perche_tema || '').slice(0, 200), usa_colori: usaColori, quando: ora() };
+}
+// lo STILE DI UN LAVORO viaggia dentro la richiesta come blocco di testo: lo leggono il copy, l'impaginatore e il regista
+export const BLOCCO_STILE = /\[STILE DEL LAVORO[^\]]*\]/;
+export function stileDelLavoro(testo) {
+  const b = (String(testo || '').match(BLOCCO_STILE) || [])[0]; if (!b) return null;
+  const c = (k) => (b.match(new RegExp(k + ' (#[0-9A-Fa-f]{6})')) || [])[1] || null;
+  return { blocco: b, tema: (b.match(/Tema grafico: ([a-z_]+)/) || [])[1] || null, chiaro: c('chiaro'), scuro: c('scuro'), accento: c('accento'), secondario: c('secondario') };
+}
 export async function eseguiPiano(env, out, testo, clienteId, origine = '') {
   let cid = Number(out.cliente_id) || clienteId || null;
   if (!cid && out.nuovo_cliente?.nome) {
@@ -354,6 +376,9 @@ export async function eseguiPiano(env, out, testo, clienteId, origine = '') {
     out.reel = null;
     await log(env, null, 'capo', '🎭 profilo di Johnny: il reel si fa con l’avatar, non con riprese sue');
   }
+  // la copertina caricata per QUESTO lavoro: il suo stile va a tutti i contenuti che nascono dalla richiesta
+  const stL = stileDelLavoro(testo);
+  if (stL) { for (const k of [['reel', 'prompt'], ['post', 'brief'], ['avatar', 'note']]) if (out[k[0]] && !BLOCCO_STILE.test(String(out[k[0]][k[1]] || ''))) out[k[0]][k[1]] = String(out[k[0]][k[1]] || '') + '\n' + stL.blocco; }
   let reel = null, piano = null;
   if (out.reel?.prompt) {
     const C2 = await cliente(env, cid);
@@ -547,6 +572,15 @@ export async function apiAgenzia(req, env, p, m, json) {
   // BIANCA FA LE DOMANDE prima di scrivere la scheda: solo quello che manca davvero, poi scrive con le risposte di Johnny
   // IMMAGINE DI STILE: Johnny carica un'immagine d'esempio (anche fatta altrove) e da lì nascono le direttive grafiche dei post del cliente.
   // L'immagine la guarda Claude una volta sola; restano salvate le regole (e una copia dell'immagine, per rivederla nella scheda).
+  if (p === '/api/stile-immagine' && m === 'POST') { // la copertina di UN lavoro: restituisce il blocco di stile da allegare alla richiesta
+    const d = await req.json().catch(() => ({})), mt = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(d.immagine || ''));
+    if (!mt) return json({ errore: 'carica un\'immagine JPG, PNG o WEBP' }, 400);
+    if (mt[2].length > 6e6) return json({ errore: 'immagine troppo pesante: massimo 4 MB' }, 400);
+    const stile = await leggiStileImmagine(env, mt, null, true); if (!stile) return json({ errore: 'non sono riuscita a leggere l\'immagine: riprova' }, 500);
+    const P = stile.palette, blocco = `[STILE DEL LAVORO, dalla copertina caricata da Johnny: ${stile.descrizione.replace(/[\[\]\n]/g, ' ')} Direttive: ${stile.direttive.join('; ').replace(/[\[\]\n]/g, ' ')}.${stile.tema ? ' Tema grafico: ' + stile.tema + '.' : ''} Colori:${P.chiaro ? ' chiaro ' + P.chiaro : ''}${P.scuro ? ' scuro ' + P.scuro : ''}${P.accento ? ' accento ' + P.accento : ''}${P.secondario ? ' secondario ' + P.secondario : ''}]`;
+    await log(env, null, 'smm', `🖼 copertina di un lavoro letta: ${stile.descrizione.slice(0, 110)}`);
+    return json({ ok: true, stile, blocco });
+  }
   const ki = p.match(/^\/api\/clienti\/(\d+)\/stile-immagine$/);
   if (ki) {
     await schemaChiara(env);
@@ -558,19 +592,8 @@ export async function apiAgenzia(req, env, p, m, json) {
       const d = await req.json().catch(() => ({})), mt = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(d.immagine || ''));
       if (!mt) return json({ errore: 'carica un\'immagine JPG, PNG o WEBP' }, 400);
       if (mt[2].length > 6e6) return json({ errore: 'immagine troppo pesante: massimo 4 MB' }, 400);
-      const cfg = await configurazione(env);
-      const out = await S.claudeVisione(cfg, cfg.CLAUDE_MODEL, `Sei l'art director di AGENZIA MOMENTO AI. Johnny ti dà UN'IMMAGINE DI ESEMPIO: è lo stile che vuole per i post e i caroselli del cliente. Ricavi regole pratiche che il copy e l'impaginatore possono seguire. Descrivi lo stile, non copiare loghi, personaggi o testi dell'immagine.`,
-        `CLIENTE: ${C.nome}${C.nicchia ? ' (' + C.nicchia + ')' : ''}
-TEMI GRAFICI CHE L'IMPAGINATORE SA FARE (scegli il più vicino all'immagine):
-${Object.entries(TEMI).map(([k, v]) => '- ' + k + ': ' + v[0]).join('\n')}
-Rispondi SOLO JSON:
-{"descrizione": "3-4 frasi: che stile è (atmosfera, composizione, tipografia, uso di foto o illustrazioni)",
- "direttive": ["6-8 regole concrete per i post: quanto testo per slide, com'è il titolo, tono delle frasi, uso di numeri/icone/foto, spazi vuoti, cosa NON fare"],
- "palette": {"chiaro": "#esadecimale del fondo chiaro", "scuro": "#esadecimale del colore più scuro", "accento": "#esadecimale del colore che spicca", "secondario": "#esadecimale del secondo colore"},
- "tema": "una chiave della lista", "perche_tema": "1 frase"}`, [{ cosa: 'immagine di stile scelta da Johnny', tipo: mt[1], jpeg: mt[2] }], 1500);
-      if (!out?.descrizione) return json({ errore: 'non sono riuscita a leggere l\'immagine: riprova' }, 500);
-      const esa = (x) => (/^#[0-9a-f]{6}$/i.test(String(x || '')) ? String(x).toUpperCase() : null), pal = { chiaro: esa(out.palette?.chiaro), scuro: esa(out.palette?.scuro), accento: esa(out.palette?.accento), secondario: esa(out.palette?.secondario) };
-      const stile = { descrizione: String(out.descrizione).slice(0, 700), direttive: (out.direttive || []).map((x) => String(x).slice(0, 220)).slice(0, 8), palette: pal, tema: TEMI[out.tema] ? out.tema : null, perche_tema: String(out.perche_tema || '').slice(0, 200), usa_colori: !!d.usa_colori, quando: ora() };
+      const stile = await leggiStileImmagine(env, mt, C, !!d.usa_colori); if (!stile) return json({ errore: 'non sono riuscita a leggere l\'immagine: riprova' }, 500);
+      const pal = stile.palette;
       const bin = Uint8Array.from(atob(mt[2]), (c) => c.charCodeAt(0)); await env.VIDEO.put(chiave, bin);
       await run(env, 'UPDATE clienti SET stile_post=?, aggiornato=? WHERE id=?', JSON.stringify(stile), ora(), idc);
       if (d.usa_colori && pal.accento) await run(env, 'UPDATE clienti SET colori=? WHERE id=?', JSON.stringify({ chiaro: pal.chiaro, scuro: pal.scuro, accento: pal.accento, secondario: pal.secondario, fissati: 'johnny' }), idc);

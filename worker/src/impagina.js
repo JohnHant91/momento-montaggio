@@ -232,6 +232,10 @@ export async function preparaImpaginazione(env, P) {
     C = P.cliente_id ? await one(env, 'SELECT * FROM clienti WHERE id=?', P.cliente_id) : mio && cfg.IG_CLIENTE_ID ? await one(env, 'SELECT * FROM clienti WHERE id=?', cfg.IG_CLIENTE_ID) : await clientePerNome(env, P.cliente).catch(() => null);
     const K = await coloriCliente(env, C, { nicchia: P.nicchia || '', richiesta: (P.brief || '') + ' ' + (P.note || '') });
     st.palette = [K.chiaro, K.scuro, K.accento]; st.accento = K.accento;
+    // la copertina caricata per QUESTO lavoro (blocco di stile nella richiesta) vince sui colori fissi del cliente
+    const bs = (String(P.brief || '').match(/\[STILE DEL LAVORO[^\]]*\]/) || [])[0];
+    if (bs) { const c = (k) => (bs.match(new RegExp(k + ' (#[0-9A-Fa-f]{6})')) || [])[1]; const ch = c('chiaro'), sc = c('scuro'), ac = c('accento');
+      if (ac) { st.palette = [ch || K.chiaro, sc || K.scuro, ac]; st.accento = ac; } st.tema_lavoro = (bs.match(/Tema grafico: ([a-z_]+)/) || [])[1] || null; }
     if (K.origine === 'nuova') await log(env, null, 'caroselli', `🎨 ${P.cliente}: nessun colore di marca, fisso la palette "${K.nome}" per tutti i suoi contenuti (cambiala nella scheda cliente)`).catch(() => {});
   }
   if (!profilo && C?.ig_username) profilo = C.ig_username; // l'account Instagram collegato al cliente: firma e chiusura
@@ -243,7 +247,7 @@ export async function preparaImpaginazione(env, P) {
   const fotoF = (J(P.foto, {})?.foto || []);
   const slide = [];
   for (const x of (Ct.post || []).filter((y) => y.stato === 'approvato')) {
-    const temaStile = (() => { try { return JSON.parse(C?.stile_post || 'null')?.tema || null; } catch { return null; } })(); // lo stile fissato da Johnny con un'immagine d'esempio vince sulla rotazione
+    const temaStile = st.tema_lavoro || (() => { try { return JSON.parse(C?.stile_post || 'null')?.tema || null; } catch { return null; } })(); // lo stile fissato da Johnny con un'immagine d'esempio vince sulla rotazione
     const tema = scegliTema(temaStile || x.tema, temaStile || x.tema_fisso ? [] : usati, { ...st, nicchia: P.nicchia }, P.id * 5 + Number(x.n || 0) * 3);
     if (x.tema !== tema || !x.tema_fisso) { x.tema = tema; x.tema_fisso = true; cambiato = true; }
     usati.push(tema);

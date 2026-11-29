@@ -76,7 +76,7 @@ async function _schemaAvatar(env) {
 export async function nuovoPianoAvatar(env, argomento, numero = 1, note = '', riunione = null) {
   await schemaAvatar(env);
   const r = await one(env, 'INSERT INTO avatar_piani (argomento, numero, note, riunione_id, creato, aggiornato) VALUES (?,?,?,?,?,?) RETURNING id',
-    String(argomento).slice(0, 300), Math.min(10, Math.max(1, Number(numero) || 5)), String(note || '').slice(0, 2000), riunione, ora(), ora());
+    String(argomento).slice(0, 300), Math.min(10, Math.max(1, Number(numero) || 5)), String(note || '').slice(0, 6000), riunione, ora(), ora());
   await log(env, null, 'ricerca', `🔎 nuovo argomento per il profilo di Johnny: "${String(argomento).slice(0, 80)}" (${numero} reel): mi documento`);
   return r.id;
 }
@@ -264,7 +264,7 @@ async function faseMontaggio(env, cfg, A) {
 Argomento del piano (per la palette): ${A.argomento}
 Titolo: ${c.titolo}. Gancio: ${c.gancio}. Soluzione finale: ${c.soluzione}.
 Testo detto: ${c.testo}${A.cartella ? '\nJohnny ha caricato su pCloud delle clip SUE da usare (b-roll, foto, schermate): usale nei punti giusti del discorso, il parlato resta quello dell\'avatar.' : ''}
-Idee per le grafiche (concetto → parola su cui entra): ${(c.cartelli || []).map((k) => `${k.testo} → ${k.sulla_parola}`).join('; ')}`;
+Idee per le grafiche (concetto → parola su cui entra): ${(c.cartelli || []).map((k) => `${k.testo} → ${k.sulla_parola}`).join('; ')}${(String(A.note || '').match(/\[STILE DEL LAVORO[^\]]*\]/) || [''])[0] ? '\n' + String(A.note).match(/\[STILE DEL LAVORO[^\]]*\]/)[0] : ''}`;
     const rifFissi = await riferimentiCliente(env, (await configurazione(env)).IG_CLIENTE_ID); // i reel modello scelti da Johnny per il suo profilo
     const r = await one(env, "INSERT INTO lavori (prompt, link_rif, pcloud, fonte, stile, creato, aggiornato) VALUES (?,?,?,'url',?,?,?) RETURNING id",
       prompt, JSON.stringify(rifFissi), JSON.stringify([{ nome: `avatar_${A.id}_${v.n}.mp4`, url: v.url, durata: v.durata }, ...(A.cartella ? [{ cartella: A.cartella }] : [])]), JSON.stringify({ genere: formato === 'parole_dietro' ? 'dietro' : 'split', mood: [], avatar: true }), ora(), ora());

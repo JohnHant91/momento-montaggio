@@ -328,7 +328,7 @@ export async function apiRiunioni(req, env, p, m, json) {
   if (p === '/api/capo' && m === 'POST') {
     const d = await corpo();
     if (String(d.testo || '').trim().length < 3) return json({ errore: 'scrivi la richiesta' }, 400);
-    return json(await chiediDirettrice(env, String(d.testo).trim().slice(0, 4000), Number(d.cliente_id) || null));
+    return json(await chiediDirettrice(env, String(d.testo).trim().slice(0, 8000), Number(d.cliente_id) || null));
   }
   if (p === '/api/riunioni' && m === 'GET') {
     const adesso = ora();

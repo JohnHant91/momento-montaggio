@@ -1349,6 +1349,7 @@ async function nuovoArgomento() {
     '<div style="flex:1;min-width:120px"><label>Cosa</label><select id="na_f"><option value="reel">Reel</option><option value="carosello">Carosello</option><option value="post">Post</option></select></div>' +
     '<div style="flex:0 0 90px"><label>Quanti</label><select id="na_n">' + [1, 2, 3, 4, 5, 7, 10].map((n) => '<option>' + n + '</option>').join('') + '</select></div></div>' +
     '<details style="margin-top:10px"><summary>Ho clip girate da me</summary><p class="mut" style="margin:6px 0">Di norma nei reel del tuo profilo parla l’avatar. Se invece hai girato tu, carica le clip in <a href="#/archivio">Archivio</a> e scegli qui la cartella: il reel si monta da quelle.</p><label>Cartella in Archivio</label><select id="na_p"><option value="">Nessuna: fa tutto l’agenzia</option>' + Ar.map((x) => '<option>' + e(x.percorso) + '</option>').join('') + '</select></details>' +
+    '<details style="margin-top:10px"><summary>Ho una copertina o un’immagine di stile per questo lavoro</summary><p class="mut" style="margin:6px 0">Caricala: i post, i caroselli, le storie e i reel che nascono da questa richiesta prendono quello stile (colori, atmosfera, tipo di scritte). Vale solo per questo lavoro.</p><input type="file" id="na_i" accept="image/*"></details>' +
     '<button id="na_go" style="margin-top:14px">🚀 Avvia</button><div id="na_r" style="margin-top:10px"></div></div>' +
     '<div class="riga" style="gap:10px;flex-wrap:wrap;margin-top:14px;align-items:stretch">' + cas(K.lavorazione, 'In lavorazione', '#/lavorazione', 'cosa sta facendo l’agenzia') + cas(K.approvare, 'Da approvare', '#/approvazioni', 'contenuti finiti da guardare') + cas('→', 'Pronti', '#/approvati', 'pubblica, programma o annulla') + '</div>';
   $('#na_go').onclick = async () => {
@@ -1360,7 +1361,17 @@ async function nuovoArgomento() {
       : 'Cliente: ' + (clienti.find((x) => String(x.id) === c) || {}).nome + '. ' + n + ' ' + nome + clip + ' su ' + arg;
     $('#na_go').disabled = true; $('#na_r').innerHTML = '<p class="mut">Avvio il lavoro…</p>';
     try {
-      const r = await chiama('/api/capo', { method: 'POST', body: { testo, cliente_id: c === 'mio' ? null : Number(c) } });
+      let stile = '';
+      const fi = $('#na_i').files[0];
+      if (fi) { // la copertina del lavoro: la rimpicciolisco, l'agenzia la legge e ne ricava lo stile da dare a tutti i contenuti
+        $('#na_r').innerHTML = '<p class="mut">Leggo la copertina e ne ricavo lo stile… (circa 20 secondi)</p>';
+        const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('non riesco ad aprire questa immagine')); i.src = URL.createObjectURL(fi); });
+        const k = Math.min(1, 1400 / Math.max(img.width, img.height)), cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        stile = (await chiama('/api/stile-immagine', { method: 'POST', body: { immagine: cv.toDataURL('image/jpeg', 0.86) } })).blocco || '';
+        $('#na_r').innerHTML = '<p class="mut">Stile letto. Avvio il lavoro…</p>';
+      }
+      const r = await chiama('/api/capo', { method: 'POST', body: { testo: testo + (stile ? '\\n' + stile : ''), cliente_id: c === 'mio' ? null : Number(c) } });
+      $('#na_i').value = '';
       $('#na_t').value = '';
       $('#na_r').innerHTML = '<div class="card" style="margin:0"><b>Partito.</b> ' + e(r.risposta || '') + '<div style="margin-top:8px"><a class="btn" href="#/lavorazione">Guarda a che punto è ▸</a></div></div>';
     } catch (x) { $('#na_r').innerHTML = '<div class="err">' + e(x.message) + '</div>'; }
