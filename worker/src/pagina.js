@@ -1353,11 +1353,10 @@ async function nuovoArgomento() {
   const [Cl, K, Ar] = await Promise.all([chiama('/api/clienti').catch(() => []), chiama('/api/conteggi').catch(() => ({})), chiama('/api/archivio/cartelle').catch(() => [])]);
   const clienti = Cl.filter((c) => !/profilo instagram/i.test(c.nome || ''));
   const cas = (n, t, link, d) => '<a class="card" href="' + link + '" style="flex:1;min-width:150px;text-decoration:none;color:inherit;margin:0"><div style="font-size:28px;font-weight:700">' + (n || 0) + '</div><b>' + t + '</b><div class="mut">' + d + '</div></a>';
-  $('#app').innerHTML = '<h1>Di cosa parliamo?</h1><p class="mut">Dai l’argomento. L’agenzia studia il tema sul web, sceglie l’idea migliore e produce il contenuto. Tu lo rivedi solo quando è finito.</p>' +
+  $('#app').innerHTML = '<h1>Di cosa parliamo?</h1><p class="mut">Dai l’argomento o l’obiettivo e scegli quanti contenuti vuoi. Il come lo decide l’agenzia: studia il tema, sceglie idee e taglio di ogni contenuto e li produce. Tu li rivedi solo quando sono finiti.</p>' +
     '<div class="card"><label>Argomento o obiettivo</label><textarea id="na_t" style="min-height:110px" placeholder="es. promuovere lo shooting di Natale dal 1 al 23 dicembre e far prenotare i posti liberi"></textarea>' +
     '<div class="riga" style="gap:10px;flex-wrap:wrap;align-items:flex-end"><div style="flex:2;min-width:180px"><label>Per chi</label><select id="na_c"><option value="mio">Il mio profilo Instagram</option>' + clienti.map((c) => '<option value="' + c.id + '">' + e(c.nome) + '</option>').join('') + '</select></div>' +
     '</div><label style="margin-top:12px">Cosa deve produrre</label><div class="riga" style="gap:8px;flex-wrap:wrap">' +
-    '<label style="display:flex;gap:8px;align-items:center;margin:0;font-weight:400;border:1px solid #0002;border-radius:10px;padding:8px 10px;flex:1 1 100%"><input type="checkbox" id="na_auto" checked style="width:auto"><span><b>Decide l’agenzia</b>: io do l’obiettivo, la squadra sceglie tipo e numero dei contenuti</span></label>' +
     [['reel', 'Reel', true], ['carosello', 'Carosello', false], ['post', 'Post', false]].map(([k, t, on]) => '<label class="na_riga" style="display:flex;gap:8px;align-items:center;margin:0;font-weight:400;border:1px solid #0002;border-radius:10px;padding:8px 10px;flex:1;min-width:230px"><input type="checkbox" class="na_k" data-k="' + k + '"' + (on ? ' checked' : '') + ' style="width:auto"><span style="flex:1">' + t + '</span><input type="number" class="na_q" data-k="' + k + '" min="1" max="93" value="1" inputmode="numeric" style="width:64px" aria-label="Quanti ' + t + '"><select class="na_f" data-k="' + k + '" style="width:auto" aria-label="' + t + ': in tutto o al giorno"><option value="tutto">in tutto</option><option value="giorno">al giorno</option></select></label>').join('') +
     '<label style="display:flex;gap:8px;align-items:center;margin:0;font-weight:400;border:1px solid #0002;border-radius:10px;padding:8px 10px;flex:1;min-width:230px"><input type="checkbox" id="na_s" checked style="width:auto"><span style="flex:1">Storie (accompagnano post e caroselli)</span><select id="na_sn" style="width:auto" aria-label="Quante storie per ogni contenuto"><option value="">decide l’agenzia</option>' + [1, 2, 3, 4, 5].map((n) => '<option value="' + n + '">' + n + ' per contenuto</option>').join('') + '</select></label></div>' +
     '<label style="margin-top:12px">Periodo di uscita (facoltativo; serve se chiedi contenuti «al giorno»)</label><div class="riga" style="gap:8px;flex-wrap:wrap;align-items:center"><span class="mut">dal</span><input type="date" id="na_d1" style="width:auto;flex:1;min-width:140px"><span class="mut">al</span><input type="date" id="na_d2" style="width:auto;flex:1;min-width:140px"></div>' +
@@ -1375,7 +1374,7 @@ async function nuovoArgomento() {
     return { d1, d2, giorni, scelti, sn, feed, storie: $('#na_s').checked && feed.length };
   };
   const mostraConti = () => {
-    const K = conti(), manca = K.scelti.some((x) => x.f === 'giorno') && !K.giorni, auto = $('#na_auto').checked;
+    const K = conti(), manca = K.scelti.some((x) => x.f === 'giorno') && !K.giorni, auto = false;
     document.querySelectorAll('.na_riga').forEach((x) => { x.style.display = auto ? 'none' : 'flex'; });
     if (auto) { $('#na_tot').innerHTML = 'La squadra studia l’obiettivo e decide quanti post, caroselli, reel e storie fare' + (K.giorni ? ' nei <b>' + K.giorni + ' giorni</b> del periodo' : ' (senza periodo: due settimane da domani)') + '. Tutti diversi, tutti verso lo stesso obiettivo.'; return; }
     if (!K.scelti.length) { $('#na_tot').innerHTML = ''; return; }
@@ -1407,14 +1406,14 @@ async function nuovoArgomento() {
   ['#na_d1', '#na_d2'].forEach((q) => $(q).addEventListener('change', () => { toccati.date = 1; mostraConti(); }));
   document.querySelectorAll('.na_f').forEach((s) => s.addEventListener('change', () => { toccati.freq = 1; mostraConti(); }));
   $('#na_sn').addEventListener('change', () => { toccati.storie = 1; mostraConti(); });
-  document.querySelectorAll('.na_k,.na_q,#na_s,#na_auto').forEach((x) => { x.addEventListener('change', mostraConti); x.addEventListener('input', mostraConti); });
+  document.querySelectorAll('.na_k,.na_q,#na_s').forEach((x) => { x.addEventListener('change', mostraConti); x.addEventListener('input', mostraConti); });
   mostraConti();
   // EVENTI E PROMOZIONI: prima di partire l'agenzia chiede i dati pratici che servono (quelli letti dalla copertina sono già scritti: Johnny controlla e completa)
   let copLetta = null, datiEv = null;
   $('#na_go').onclick = async () => {
     // se nel campo è finita una richiesta già composta (copiata da un lavoro), tengo solo l'argomento vero
     const arg = $('#na_t').value.trim().replace(/^brief\\s*\\n+/i, '').replace(/^per il mio profilo \\d+ \\w+ su /i, '').trim(), c = $('#na_c').value, pc = ($('#na_p').value || '').trim(), conStorie = $('#na_s').checked;
-    const K = conti(), auto = $('#na_auto').checked, scelti = auto ? [] : K.scelti;
+    const K = conti(), auto = false, scelti = auto ? [] : K.scelti;
     if (auto && arg.length >= 3) { // richiesta generica: una sola richiesta, la riunione decide tipo e numero dei contenuti
       const chi = c === 'mio' ? 'Per il mio profilo. ' : 'Cliente: ' + (clienti.find((x) => String(x.id) === c) || {}).nome + '. ';
       const calA = [K.giorni ? 'dal ' + K.d1 + ' al ' + K.d2 : '', conStorie && K.sn ? 'storie ' + K.sn + ' per contenuto' : ''].filter(Boolean);
