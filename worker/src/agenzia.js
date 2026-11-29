@@ -39,7 +39,8 @@ const MAX_FIGLI = 2, MAX_PROFONDITA = 2, IN_PARALLELO = 6, BLOCCO_MIN = 15;
 
 // lo schema si controlla UNA volta per istanza, non a ogni richiesta (erano decine di query in più per ogni pagina)
 let _fattoAgenzia;
-export function schemaAgenzia(env) { return (_fattoAgenzia ||= _schemaAgenzia(env).catch((e) => { _fattoAgenzia = null; throw e; })); }
+// un flag, MAI una promessa condivisa: una promessa nata in una richiesta non si chiude nelle altre (Error 1101)
+export async function schemaAgenzia(env) { if (_fattoAgenzia === true) return; await _schemaAgenzia(env); _fattoAgenzia = true; }
 async function _schemaAgenzia(env) {
   await env.DB.batch([
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS clienti (id INTEGER PRIMARY KEY AUTOINCREMENT, nome TEXT NOT NULL, nicchia TEXT, gest_id TEXT,

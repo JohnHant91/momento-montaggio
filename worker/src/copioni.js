@@ -12,7 +12,8 @@ const BLOCCO_MIN = 15;
 
 // lo schema si controlla UNA volta per istanza, non a ogni richiesta (erano decine di query in più per ogni pagina)
 let _fattoPiani;
-export function schemaPiani(env) { return (_fattoPiani ||= _schemaPiani(env).catch((e) => { _fattoPiani = null; throw e; })); }
+// un flag, MAI una promessa condivisa: una promessa nata in una richiesta non si chiude nelle altre (Error 1101)
+export async function schemaPiani(env) { if (_fattoPiani === true) return; await _schemaPiani(env); _fattoPiani = true; }
 async function _schemaPiani(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS piani (
     id INTEGER PRIMARY KEY AUTOINCREMENT, cliente TEXT, dati TEXT, stato TEXT NOT NULL DEFAULT 'in_corso', fase TEXT NOT NULL DEFAULT 'strategia',

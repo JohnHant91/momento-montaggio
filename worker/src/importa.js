@@ -8,7 +8,8 @@ const UTILI = /\.(mp4|mov|m4v|mxf|avi|mkv|webm|mts|jpe?g|png|webp|heic|heif|tiff
 
 // lo schema si controlla UNA volta per istanza, non a ogni richiesta (erano decine di query in più per ogni pagina)
 let _fattoImporta;
-export function schemaImporta(env) { return (_fattoImporta ||= _schemaImporta(env).catch((e) => { _fattoImporta = null; throw e; })); }
+// un flag, MAI una promessa condivisa: una promessa nata in una richiesta non si chiude nelle altre (Error 1101)
+export async function schemaImporta(env) { if (_fattoImporta === true) return; await _schemaImporta(env); _fattoImporta = true; }
 async function _schemaImporta(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS importazioni (id INTEGER PRIMARY KEY AUTOINCREMENT, link TEXT, cartella TEXT, stato TEXT DEFAULT 'da_fare',
     file TEXT, totale INTEGER DEFAULT 0, errore TEXT, pass TEXT, fino TEXT, creato TEXT, aggiornato TEXT)`).run();

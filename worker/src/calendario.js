@@ -3,7 +3,8 @@ import { J, all, one, ora, run } from './db.js';
 
 // lo schema si controlla UNA volta per istanza, non a ogni richiesta (erano decine di query in più per ogni pagina)
 let _fattoCalendario;
-export function schemaCalendario(env) { return (_fattoCalendario ||= _schemaCalendario(env).catch((e) => { _fattoCalendario = null; throw e; })); }
+// un flag, MAI una promessa condivisa: una promessa nata in una richiesta non si chiude nelle altre (Error 1101)
+export async function schemaCalendario(env) { if (_fattoCalendario === true) return; await _schemaCalendario(env); _fattoCalendario = true; }
 async function _schemaCalendario(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS uscite (id INTEGER PRIMARY KEY AUTOINCREMENT, tipo TEXT NOT NULL, rif INTEGER NOT NULL, n INTEGER DEFAULT 0,
     data TEXT NOT NULL, ora TEXT, creato TEXT, UNIQUE(tipo, rif, n))`).run();

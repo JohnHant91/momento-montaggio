@@ -9,7 +9,8 @@ export const run = (env, sql, ...a) => env.DB.prepare(sql).bind(...a).run();
 let pronto = false;
 // lo schema si controlla UNA volta per istanza, non a ogni richiesta (erano decine di query in più per ogni pagina)
 let _fatto;
-export function schema(env) { return (_fatto ||= _schema(env).catch((e) => { _fatto = null; throw e; })); }
+// un flag, MAI una promessa condivisa: una promessa nata in una richiesta non si chiude nelle altre (Error 1101)
+export async function schema(env) { if (_fatto === true) return; await _schema(env); _fatto = true; }
 async function _schema(env) {
   if (pronto) return;
   await env.DB.batch([

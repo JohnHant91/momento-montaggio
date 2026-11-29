@@ -30,7 +30,8 @@ const DURATA_VISIVA = 150e3; // i capireparto restano in sala almeno 2 minuti e 
 
 // lo schema si controlla UNA volta per istanza, non a ogni richiesta (erano decine di query in più per ogni pagina)
 let _fattoRiunioni;
-export function schemaRiunioni(env) { return (_fattoRiunioni ||= _schemaRiunioni(env).catch((e) => { _fattoRiunioni = null; throw e; })); }
+// un flag, MAI una promessa condivisa: una promessa nata in una richiesta non si chiude nelle altre (Error 1101)
+export async function schemaRiunioni(env) { if (_fattoRiunioni === true) return; await _schemaRiunioni(env); _fattoRiunioni = true; }
 async function _schemaRiunioni(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS riunioni (id INTEGER PRIMARY KEY AUTOINCREMENT, tipo TEXT NOT NULL, stato TEXT NOT NULL DEFAULT 'in_corso',
     richiesta TEXT, cliente_id INTEGER, partecipanti TEXT, titolo TEXT, verbale TEXT, proposte TEXT, consigliata INTEGER, messaggio TEXT, report TEXT,

@@ -7,7 +7,8 @@ import { SKILL } from './skill_testi.js';
 
 // lo schema si controlla UNA volta per istanza, non a ogni richiesta (erano decine di query in più per ogni pagina)
 let _fattoChiara;
-export function schemaChiara(env) { return (_fattoChiara ||= _schemaChiara(env).catch((e) => { _fattoChiara = null; throw e; })); }
+// un flag, MAI una promessa condivisa: una promessa nata in una richiesta non si chiude nelle altre (Error 1101)
+export async function schemaChiara(env) { if (_fattoChiara === true) return; await _schemaChiara(env); _fattoChiara = true; }
 async function _schemaChiara(env) {
   await env.DB.prepare('ALTER TABLE clienti ADD COLUMN linea TEXT').run().catch(() => {});
   await env.DB.prepare('ALTER TABLE clienti ADD COLUMN colori TEXT').run().catch(() => {});

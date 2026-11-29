@@ -18,7 +18,8 @@ export function prezzoClaude(modello, u = {}) {
 
 // lo schema si controlla UNA volta per istanza, non a ogni richiesta (erano decine di query in più per ogni pagina)
 let _fattoConsumi;
-export function schemaConsumi(env) { return (_fattoConsumi ||= _schemaConsumi(env).catch((e) => { _fattoConsumi = null; throw e; })); }
+// un flag, MAI una promessa condivisa: una promessa nata in una richiesta non si chiude nelle altre (Error 1101)
+export async function schemaConsumi(env) { if (_fattoConsumi === true) return; await _schemaConsumi(env); _fattoConsumi = true; }
 async function _schemaConsumi(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS consumi (
     id INTEGER PRIMARY KEY AUTOINCREMENT, quando TEXT, servizio TEXT, modello TEXT, area TEXT, agente TEXT, cliente_id INTEGER, lavoro_id INTEGER, piano_id INTEGER,

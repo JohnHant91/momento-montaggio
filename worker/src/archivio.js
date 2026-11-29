@@ -19,7 +19,8 @@ const nomeDi = (p) => p.slice(p.lastIndexOf('/') + 1);
 
 // lo schema si controlla UNA volta per istanza, non a ogni richiesta (erano decine di query in più per ogni pagina)
 let _fattoArchivio;
-export function schemaArchivio(env) { return (_fattoArchivio ||= _schemaArchivio(env).catch((e) => { _fattoArchivio = null; throw e; })); }
+// un flag, MAI una promessa condivisa: una promessa nata in una richiesta non si chiude nelle altre (Error 1101)
+export async function schemaArchivio(env) { if (_fattoArchivio === true) return; await _schemaArchivio(env); _fattoArchivio = true; }
 async function _schemaArchivio(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS archivio (percorso TEXT PRIMARY KEY, cartella TEXT NOT NULL, nome TEXT NOT NULL, tipo TEXT NOT NULL,
     dimensione INTEGER DEFAULT 0, etag TEXT, mime TEXT, creato TEXT)`).run();

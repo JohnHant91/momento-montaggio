@@ -55,7 +55,8 @@ export function richiestaProfilo(testo) {
 
 // lo schema si controlla UNA volta per istanza, non a ogni richiesta (erano decine di query in più per ogni pagina)
 let _fattoAvatar;
-export function schemaAvatar(env) { return (_fattoAvatar ||= _schemaAvatar(env).catch((e) => { _fattoAvatar = null; throw e; })); }
+// un flag, MAI una promessa condivisa: una promessa nata in una richiesta non si chiude nelle altre (Error 1101)
+export async function schemaAvatar(env) { if (_fattoAvatar === true) return; await _schemaAvatar(env); _fattoAvatar = true; }
 async function _schemaAvatar(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS avatar_piani (id INTEGER PRIMARY KEY AUTOINCREMENT, argomento TEXT NOT NULL, numero INTEGER DEFAULT 5,
     note TEXT, fase TEXT NOT NULL DEFAULT 'ricerca', stato TEXT NOT NULL DEFAULT 'in_corso', ricerca TEXT, virali TEXT, copioni TEXT, video TEXT, lavori TEXT,

@@ -9,7 +9,8 @@ const daB64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/
 
 // lo schema si controlla UNA volta per istanza, non a ogni richiesta (erano decine di query in più per ogni pagina)
 let _fattoNotifiche;
-export function schemaNotifiche(env) { return (_fattoNotifiche ||= _schemaNotifiche(env).catch((e) => { _fattoNotifiche = null; throw e; })); }
+// un flag, MAI una promessa condivisa: una promessa nata in una richiesta non si chiude nelle altre (Error 1101)
+export async function schemaNotifiche(env) { if (_fattoNotifiche === true) return; await _schemaNotifiche(env); _fattoNotifiche = true; }
 async function _schemaNotifiche(env) {
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS push (id INTEGER PRIMARY KEY AUTOINCREMENT, endpoint TEXT UNIQUE, dispositivo TEXT, creato TEXT)').run();
 }

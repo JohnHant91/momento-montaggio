@@ -20,7 +20,8 @@ const AGENTE_FASE = { ricerca: 'scout_ig', studio: 'occhi', foto: 'analista', co
 
 // lo schema si controlla UNA volta per istanza, non a ogni richiesta (erano decine di query in più per ogni pagina)
 let _fattoPost;
-export function schemaPost(env) { return (_fattoPost ||= _schemaPost(env).catch((e) => { _fattoPost = null; throw e; })); }
+// un flag, MAI una promessa condivisa: una promessa nata in una richiesta non si chiude nelle altre (Error 1101)
+export async function schemaPost(env) { if (_fattoPost === true) return; await _schemaPost(env); _fattoPost = true; }
 async function _schemaPost(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS post_lavori (id INTEGER PRIMARY KEY AUTOINCREMENT, cliente_id INTEGER, cliente TEXT, nicchia TEXT, tipo TEXT DEFAULT 'carosello',
     numero INTEGER DEFAULT 3, slide INTEGER DEFAULT 7, brief TEXT, pcloud TEXT, esempi TEXT, note TEXT, fase TEXT NOT NULL DEFAULT 'ricerca', stato TEXT NOT NULL DEFAULT 'in_corso',
