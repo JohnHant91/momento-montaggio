@@ -188,6 +188,12 @@ export default {
       } catch (e) {
         out.instagram = `errore: ${e.message}`;
       }
+      // controllo dei permessi del token (solo su richiesta: /salute?permessi=1). Non mostra dati, solo sì/no.
+      if (url.searchParams.has("permessi")) {
+        try { const pr = await graph(env, "GET", "me/permissions"); out.permessi = (pr.data || []).filter((x) => x.status === "granted").map((x) => x.permission); } catch (e) { out.permessi = `errore: ${e.message}`; }
+        try { await graph(env, "GET", `${env.IG_USER_ID}/insights`, { metric: "online_followers", period: "lifetime" }); out.insight_orari = "ok"; } catch (e) { out.insight_orari = `errore: ${e.message}`; }
+        try { await graph(env, "GET", `${env.IG_USER_ID}/insights`, { metric: "reach", period: "day" }); out.insight = "ok"; } catch (e) { out.insight = `errore: ${e.message}`; }
+      }
       return json(out);
     }
     // accesso: chiave admin di Johnny oppure chiave interna dell'agenzia (momento-reel, tramite service binding)
