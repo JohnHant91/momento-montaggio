@@ -7082,8 +7082,8 @@ async function approvazioni() {
   const azione = async (b, fn) => { b.disabled = true; const t = b.textContent; b.textContent = '\u2026'; try { await fn(); rotta(); } catch (x) { alert(x.message); b.disabled = false; b.textContent = t; } };
   if ($('#notif')) $('#notif').onclick = attivaNotifiche;
   document.querySelectorAll('.ap_del').forEach((b) => b.onclick = () => { if (!confirm('Elimino ' + (b.dataset.nome || 'questo elemento') + '? Non si pu\xF2 annullare.')) return; azione(b, () => chiama(b.dataset.url, { method: 'DELETE' })); });
-  // APPROVA TUTTO: i contenuti finiti che vedi (reel, slide di post e caroselli, piani, documenti). Restano fuori le scelte che
-  // sono tue (quale proposta, cosa cambiare) e i copioni avatar, perch\xE9 approvarli fa partire video a pagamento.
+  // APPROVA TUTTO: tutto quello che vedi (reel, slide e testi di post e caroselli, post del calendario, piani, documenti, copioni avatar).
+  // I copioni avatar chiedono una conferma a parte: approvarli fa partire video a pagamento. Fuori solo le proposte: l\xEC si sceglie, non si approva.
   if ($('#ap_okall')) $('#ap_okall').onclick = async () => {
     const b = $('#ap_okall'), vede = (x) => [...document.querySelectorAll('.apsez')].every((z) => !z.contains(x) || z.style.display !== 'none');
     const F = [];
@@ -7093,9 +7093,17 @@ async function approvazioni() {
       document.querySelectorAll('.po_cap[data-p="' + pid + '"]').forEach((y) => { modifiche[y.dataset.n] = { caption: y.value }; }); if (n.length) F.push(() => chiama('/api/post/' + pid + '/approva', { method: 'POST', body: { n, modifiche } })); });
     document.querySelectorAll('.ap_piano').forEach((x) => { if (vede(x)) F.push(() => chiama('/api/piani/' + x.dataset.id + '/approva', { method: 'POST', body: {} })); });
     document.querySelectorAll('.doc_ok').forEach((x) => { if (vede(x)) F.push(() => chiama('/api/incarichi/' + x.dataset.id + '/visto', { method: 'POST', body: {} })); });
-    const fuori = [...document.querySelectorAll('.av_go, .ri_go')].filter(vede).length;
-    if (!F.length) return alert(fuori ? 'Qui ci sono solo scelte che devi fare tu (proposte o copioni avatar): quelle non le approvo in blocco.' : 'Niente da approvare.');
-    if (!confirm('Approvo ' + (F.length === 1 ? 'l\u2019unico elemento' : 'tutti i ' + F.length + ' elementi') + ' che vedi' + ((sessionStorage.apf || 'tutto') === 'tutto' ? '' : ' in questo filtro') + '?' + (fuori ? ' Restano da decidere a mano le proposte e i copioni avatar.' : '') + ' Approvare non pubblica nulla: si pubblica solo da Approvati.')) return;
+    document.querySelectorAll('.apsez [data-ok]').forEach((x) => { if (vede(x)) F.push(() => chiama('/api/contenuti/' + x.dataset.ok, { method: 'POST', body: { azione: 'approva' } })); });
+    // copioni avatar: entrano anche loro, ma con una conferma a parte perch\xE9 fanno partire video HeyGen a pagamento
+    const AV = []; let nAv = 0;
+    document.querySelectorAll('.av_go').forEach((x) => { if (!vede(x)) return; const a = x.dataset.a, n = [...document.querySelectorAll('.av_ap[data-a="' + a + '"]:checked')].map((y) => Number(y.dataset.n)), modifiche = {};
+      document.querySelectorAll('.av_tx[data-a="' + a + '"]').forEach((y) => { modifiche[y.dataset.n] = y.value; }); if (!n.length) return; nAv += n.length;
+      AV.push(() => chiama('/api/avatar/' + a + '/approva', { method: 'POST', body: { n, modifiche, cartella: (document.querySelector('.av_pc[data-a="' + a + '"]') || {}).value || '' } })); });
+    const fuori = [...document.querySelectorAll('.ri_go')].filter(vede).length ? 1 : 0;
+    if (!F.length && !AV.length) return alert(fuori ? 'Qui ci sono solo proposte da scegliere: quale delle proposte fare lo decidi tu, una per riunione.' : 'Niente da approvare.');
+    if (F.length && !confirm('Approvo ' + (F.length === 1 ? 'l\u2019unico elemento' : 'tutti i ' + F.length + ' elementi') + ' che vedi' + ((sessionStorage.apf || 'tutto') === 'tutto' ? '' : ' in questo filtro') + '?' + (fuori ? ' Le proposte delle riunioni restano da scegliere a mano.' : '') + ' Approvare non pubblica nulla: si pubblica solo da Approvati.')) return;
+    if (AV.length && confirm('Approvo anche ' + (nAv === 1 ? 'il copione avatar selezionato' : 'i ' + nAv + ' copioni avatar selezionati') + '? ATTENZIONE: fa partire ' + (nAv === 1 ? 'un video' : nAv + ' video') + ' HeyGen, che consumano i tuoi crediti. Annulla per lasciarli fuori.')) F.push(...AV);
+    if (!F.length) return;
     b.disabled = true; let k = 0, err = 0; for (const f of F) { b.textContent = 'Approvo ' + (++k) + ' di ' + F.length + '\u2026'; try { await f(); } catch (_) { err++; } }
     if (err) alert(err + ' elementi non approvati: riprova'); rotta(); };
   if ($('#ap_delall')) $('#ap_delall').onclick = async () => { const b = $('#ap_delall'), L = visibili(); if (!L.length) return;
