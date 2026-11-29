@@ -20,6 +20,7 @@ export const MODELLI = {
   editoriale: 'stile rivista: titolo grande serif, foto ritagliata in un riquadro, testo in colonna',
   nota: 'come un post/nota condivisa: scheda bianca con nome del profilo e testo personale, tono diretto',
   panorama: 'una foto orizzontale che continua da una slide all\u2019altra (usa la stessa foto su slide consecutive)',
+  scheda_info: 'i dati pratici in schede con icona (date, orari, luogo, prezzo, come prenotare): nel testo una riga per dato, "Etichetta: valore"',
 };
 // TEMI: lo stile grafico di tutto il carosello. Stesso contenuto, aspetto diverso: mai due caroselli uguali di fila.
 // [descrizione, font titoli, font testo, scala titoli, quando usarlo]
@@ -50,7 +51,7 @@ export function scegliTema(voluto, usati, stile, seme) {
 const FONT = { 'Inter': 'Inter:wght@400;600;800', 'Montserrat': 'Montserrat:wght@400;600;800', 'Poppins': 'Poppins:wght@400;600;800', 'Manrope': 'Manrope:wght@400;600;800',
   'DM Sans': 'DM+Sans:wght@400;600;800', 'Space Grotesk': 'Space+Grotesk:wght@400;600;700', 'Archivo Black': 'Archivo+Black', 'Bebas Neue': 'Bebas+Neue', 'Anton': 'Anton',
   'Playfair Display': 'Playfair+Display:wght@500;700;900', 'DM Serif Display': 'DM+Serif+Display', 'Fraunces': 'Fraunces:wght@500;700;900', 'Lora': 'Lora:wght@400;600',
-  'Cormorant Garamond': 'Cormorant+Garamond:wght@500;700', 'Instrument Serif': 'Instrument+Serif' };
+  'Cormorant Garamond': 'Cormorant+Garamond:wght@500;700', 'Instrument Serif': 'Instrument+Serif', 'Great Vibes': 'Great+Vibes' };
 const trovaFont = (nome, riserva) => Object.keys(FONT).find((f) => String(nome || '').toLowerCase().includes(f.toLowerCase())) || riserva;
 const ICONA_RE = /^[a-z0-9]+(-[a-z0-9]+)*:[a-z0-9]+(-[a-z0-9]+)*$/;
 // icone Iconify (set Phosphor, MIT) disegnate come svg del colore giusto
@@ -88,9 +89,12 @@ export function slideHTML({ slide, i, totale, stile, logo, profilo, tema, firma,
   if (tm === 'gradiente') { T.chiaro = accentoVero; T.accento = suColore(accentoVero) === '#FFFFFF' ? '#FFFFFF' : T.scuro; }
   const ft = tm !== 'pulito' ? TM[1] : trovaFont(stile?.font_titoli, /elegant|lusso|romant|natal/i.test(stile?.mood || '') ? 'Playfair Display' : 'Montserrat');
   const fx = tm !== 'pulito' ? TM[2] : trovaFont(stile?.font_testo, 'Inter');
-  const famiglie = [...new Set([ft, fx])].map((f) => 'family=' + FONT[f]).join('&');
+  // GRAFICA RICCA: il lavoro ha una copertina di stile → fondo fotografico sfocato, cornice, nastro, corsivo calligrafico, schede
+  const R = stile?.ricco || null, chiaro0 = T.chiaro;
+  const famiglie = [...new Set([ft, fx, ...(R ? ['Great Vibes'] : [])])].map((f) => 'family=' + FONT[f]).join('&');
   const m = modelloPer(slide, i, totale);
-  const titolo = '<span class="tt">' + esc(slide.titolo) + '</span>', testo = esc(slide.testo);
+  const enf = R && slide.enfasi && String(slide.titolo || '').includes(String(slide.enfasi)) && String(slide.enfasi).length < String(slide.titolo).length ? String(slide.enfasi) : null;
+  const titolo = '<span class="tt">' + (enf ? esc(slide.titolo).replace(esc(enf), '<i class="rc-sc">' + esc(enf) + '</i>').replace(/<\/i>\s*([?!.,…]+)\s*$/, '$1</i>') : esc(slide.titolo)) + '</span>', testo = esc(slide.testo);
   const foto = slide.foto ? `{{FOTO:${slide.foto}}}` : null;
   const logoTag = logo ? `<img class="logo" src="{{LOGO}}">` : '';
   const due = (n) => String(n).padStart(2, '0');
@@ -114,7 +118,7 @@ export function slideHTML({ slide, i, totale, stile, logo, profilo, tema, firma,
   } else if (m === 'foto_testo') {
     corpo = `<div class="foto alta" style="background-image:url('${foto}')"></div>${pagina}<div class="sotto"><h2 style="font-size:${tg(76)}px">${titolo}</h2>${testo ? `<p>${testo}</p>` : ''}</div>`;
   } else if (m === 'lista') {
-    const punti = String(slide.testo || '').split(/\n|;/).map((x) => x.replace(/^\s*[-•\d.)]+\s*/, '').trim()).filter(Boolean).slice(0, 6);
+    const punti = String(slide.testo || '').split(/\n|;/).map((x) => x.replace(/^\s*(?:[-•]+|\d{1,2}[.)])\s*/, '').trim()).filter(Boolean).slice(0, 6);
     corpo = `${pagina}<div class="pieno"><h2 style="font-size:${tg(100)}px">${titolo}</h2><ul>${punti.map((x) => `<li>${slide.icona ? `<em class="ico-pt" style="background:${T.accento}">${icona(slide.icona, suColore(T.accento), 34)}</em>` : `<span style="background:${T.accento}"></span>`}${esc(x)}</li>`).join('')}</ul></div>`;
   } else if (m === 'citazione') {
     fondo = T.scuro;
@@ -145,6 +149,10 @@ export function slideHTML({ slide, i, totale, stile, logo, profilo, tema, firma,
     fondo = T.accento;
     corpo = `<div class="nota"><div class="testa"><div class="av" style="background:${T.scuro}">${esc((profilo || 'M')[0].toUpperCase())}</div><div><b>${esc(profilo ? profilo : 'Momento')}</b><small>@${esc(profilo || 'momento')}</small></div></div>
       <h2 style="font-size:${tg(66)}px">${titolo}</h2>${testo ? `<p>${testo}</p>` : ''}</div>${pagina}`;
+  } else if (m === 'scheda_info') {
+    const righe = String(slide.testo || '').split(/\n|;/).map((x) => x.trim()).filter(Boolean).slice(0, 5).map((x) => { const k = x.indexOf(':'); return k > 0 && k < 24 ? [x.slice(0, k).trim(), x.slice(k + 1).trim()] : ['', x]; }).filter((r) => r[1]);
+    const ic = (e) => /dat|quando|giorn|period/i.test(e) ? 'ph:calendar-blank-bold' : /orar|\bore\b/i.test(e) ? 'ph:clock-bold' : /luog|dove|indirizz/i.test(e) ? 'ph:map-pin-bold' : /prezz|cost|offert/i.test(e) ? 'ph:tag-bold' : /prenot|contatt|tel|scriv/i.test(e) ? 'ph:chat-circle-dots-bold' : 'ph:star-bold';
+    corpo = `${pagina}<div class="pieno"><h2 style="font-size:${tg(88)}px">${titolo}</h2><div class="rc-cards">${righe.map(([e, v]) => `<div class="rc-card"><em style="background:${accentoVero}">${icona(ic(e), suColore(accentoVero), 40)}</em><div>${e ? `<small>${esc(e)}</small>` : ''}<b>${esc(v)}</b></div></div>`).join('')}</div></div>`;
   } else if (m === 'panorama') {
     const parte = Number(slide.parte ?? 0), di = Math.max(2, Number(slide.di ?? 3));
     fondo = T.scuro;
@@ -153,6 +161,14 @@ export function slideHTML({ slide, i, totale, stile, logo, profilo, tema, firma,
     corpo = `${pagina}<div class="pieno">${slide.icona ? `<div class="ico-box" style="background:${T.accento}">${icona(slide.icona, suColore(T.accento), 72)}</div>` : `<div class="barra" style="background:${T.accento}"></div>`}<h2 style="font-size:${tg(104)}px">${titolo}</h2>${testo ? `<p class="grande">${testo}</p>` : ''}</div>${logoTag}`;
   }
   const colTesto = suColore(fondo);
+  const rc = !!R && !['copertina_foto', 'collage', 'panorama'].includes(m), fondoChiaro = lum(fondo) > 0.5;
+  if (rc) {
+    const oc = slide.occhiello ? `<div class="rc-oc">${esc(String(slide.occhiello).slice(0, 40))}</div>` : '';
+    const dv = `<div class="rc-dv"><i></i><svg viewBox="0 0 24 24" width="34" height="34"><path fill="currentColor" d="M12 21s-7.5-4.6-10-9.3C.3 8.3 2 4.5 5.6 4.5c2 0 3.4 1 4.4 2.5 1-1.5 2.4-2.5 4.4-2.5 3.6 0 5.3 3.8 3.6 7.2C19.5 16.4 12 21 12 21z"/></svg><i></i></div>`;
+    corpo = corpo.replace(/<h[12][ >]/, (x) => oc + x).replace(/<\/h[12]>/, (x) => x + dv);
+    corpo = `<div class="rc-bk"><div class="rc-im"${R.img ? ' style="background-image:url({{FOTO:__copertina__}})"' : ''}></div></div><div class="rc-vl"></div><div class="rc-cn"></div>` + corpo;
+  }
+  const varRc = rc ? `;--f:${fondo};--sc:${fondoChiaro ? accentoVero : (R.sec || '#FFFFFF')};--ob:${fondoChiaro ? accentoVero : chiaro0};--ot:${suColore(fondoChiaro ? accentoVero : chiaro0)};--se:${R.sec || accentoVero}` : '';
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?${famiglie}&display=block" rel="stylesheet"><style>
 *{box-sizing:border-box;margin:0}html,body{width:1080px;height:1350px;overflow:hidden}${alto === 1440 && !storia ? `html{height:1440px;background:${fondo}}body{margin-top:45px}` : ''}
 body{background:${fondo};color:${colTesto};font-family:'${fx}',sans-serif;position:relative;-webkit-font-smoothing:antialiased}
@@ -204,7 +220,21 @@ body::before,body::after{content:'';position:absolute;pointer-events:none}
 .t-cornice .foto.alta{left:60px;right:60px;top:60px;height:57%;border:16px solid #fff;box-shadow:0 34px 60px -34px rgba(0,0,0,.45)}.t-cornice .foto.piena{inset:40px}.t-cornice .velo{inset:40px}.t-cornice .ritaglio{border-radius:0;border:16px solid #fff;box-shadow:0 34px 60px -34px rgba(0,0,0,.45)}.t-cornice h1,.t-cornice h2{font-weight:400;letter-spacing:-.01em;line-height:1.04}.t-cornice .ed h1{font-weight:400}.t-cornice .ico-box{border-radius:50%}
 .fit{display:flex;flex-direction:column;align-items:flex-start;width:100%}.fit ul,.fit .due{width:100%}.t-lusso .fit{align-items:center}.t-lusso .fit ul{width:auto}
 .t-linee .forma,.t-rivista .forma,.t-lusso .forma,.t-griglia .forma,.t-brutal .forma,.t-nastro .forma,.t-cornice .forma,.t-bold .forma{display:none}
-${storia ? `html,body{height:1920px}.scorri,.piede,.capo{display:none}.centro,.pieno{padding-top:300px;padding-bottom:400px}.basso{bottom:430px}.logo{top:280px}.t-linee::before{top:250px}.t-linee::after{bottom:350px}.t-morbido .pieno{inset:300px 60px 400px;padding:76px 64px}.ghost{top:330px}` : ''}</style></head><body class="t-${tm}" style="--a:${T.accento};--v:${accentoVero};--s:${T.scuro};--c:${T.chiaro};--t:${colTesto};--ta:${suColore(T.accento)}">${corpo}<script>(function(){function fit(){var b=document.querySelector('.pieno,.centro');if(!b)return;var w=document.createElement('div');w.className='fit';while(b.firstChild)w.appendChild(b.firstChild);b.appendChild(w);var cs=getComputedStyle(b);var alto=b.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);for(var z=1.7;z>=0.55;z-=0.05){w.style.zoom=z;if(w.getBoundingClientRect().height<=alto*0.9&&w.scrollWidth*z<=b.clientWidth)break;}}if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);else fit();})();</script></body></html>`;
+.rc-cards{display:flex;flex-direction:column;gap:22px;margin-top:44px;width:100%}.rc-card{display:flex;gap:26px;align-items:center;background:rgba(255,255,255,.86);color:#2a1a16;border-radius:28px;padding:26px 34px;text-align:left;box-shadow:0 22px 44px -28px rgba(0,0,0,.45);border:1px solid rgba(127,127,127,.22)}
+.rc-card em{flex:0 0 78px;height:78px;border-radius:50%;display:grid;place-items:center}.rc-card small{display:block;font-size:24px;letter-spacing:.18em;text-transform:uppercase;opacity:.62;font-weight:700}.rc-card b{font-size:42px;line-height:1.15;font-weight:700}
+.rc-bk{position:absolute;inset:0;overflow:hidden;background:radial-gradient(circle 150px at 7% 9%,color-mix(in srgb,var(--se) 70%,transparent),transparent 72%),radial-gradient(circle 110px at 92% 6%,color-mix(in srgb,var(--v) 55%,transparent),transparent 72%),radial-gradient(circle 190px at 96% 92%,color-mix(in srgb,var(--se) 62%,transparent),transparent 72%),radial-gradient(circle 130px at 4% 88%,color-mix(in srgb,var(--v) 48%,transparent),transparent 72%),radial-gradient(circle 90px at 30% 3%,color-mix(in srgb,var(--se) 55%,transparent),transparent 72%),radial-gradient(circle 80px at 70% 97%,color-mix(in srgb,var(--se) 55%,transparent),transparent 72%),radial-gradient(circle 70px at 2% 45%,color-mix(in srgb,var(--se) 45%,transparent),transparent 72%),radial-gradient(circle 70px at 98% 50%,color-mix(in srgb,var(--se) 45%,transparent),transparent 72%),var(--f)}
+.rc-im{position:absolute;inset:-70px;background-size:cover;background-position:center;filter:blur(20px) saturate(1.15)}
+.rc-vl{position:absolute;inset:0;background:radial-gradient(ellipse 66% 60% at 50% 50%,var(--f) 0%,color-mix(in srgb,var(--f) 96%,transparent) 52%,color-mix(in srgb,var(--f) 66%,transparent) 78%,color-mix(in srgb,var(--f) 26%,transparent) 100%)}
+.rc-cn{position:absolute;inset:36px;border:2px solid var(--sc);border-radius:30px;opacity:.6}.rc-cn::after{content:'';position:absolute;inset:10px;border:1px solid var(--sc);border-radius:22px;opacity:.7}
+.rc .pieno,.rc .centro{align-items:center;text-align:center;padding-left:120px;padding-right:120px}.rc .fit{align-items:center}.rc ul{text-align:left}.rc p{margin-left:auto;margin-right:auto}
+.rc h1,.rc h2{font-weight:500;line-height:1.1;letter-spacing:-.01em;text-transform:none}
+.rc-sc{display:block;font-family:'Great Vibes',cursive;font-style:normal;font-weight:400;font-size:1.55em;line-height:1;letter-spacing:0;color:var(--sc);padding:.1em 0 .04em;text-transform:none}
+.rc-oc{display:inline-block;background:var(--ob);color:var(--ot);font-size:27px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;padding:15px 46px;margin-bottom:38px;clip-path:polygon(0 0,100% 0,calc(100% - 18px) 50%,100% 100%,0 100%,18px 50%)}
+.rc-dv{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:30px;color:var(--sc);width:100%}.rc-dv i{width:120px;border-top:2px solid currentColor;opacity:.6}
+.rc .barra,.rc .forma,.rc .ghost,.rc .virg{display:none}.rc .ico-box{border-radius:50%;margin-left:auto;margin-right:auto}.rc .logo.grande{margin-left:auto;margin-right:auto}
+.rc .profilo{font-size:42px;padding:26px 56px;box-shadow:0 20px 44px -20px rgba(0,0,0,.55)}.rc .capo{left:96px;right:96px;top:84px}.rc .piede{left:96px;right:96px;bottom:78px}.rc .scorri{right:96px;bottom:74px}
+.rc.t-rivista .pieno h2::after{display:none}.rc.t-morbido .pieno{background:rgba(255,255,255,.9)}.rc.t-linee::before,.rc.t-linee::after,.rc.t-lusso::before{display:none}
+${storia ? `html,body{height:1920px}.scorri,.piede,.capo{display:none}.centro,.pieno{padding-top:300px;padding-bottom:400px}.basso{bottom:430px}.logo{top:280px}.t-linee::before{top:250px}.t-linee::after{bottom:350px}.t-morbido .pieno{inset:300px 60px 400px;padding:76px 64px}.ghost{top:330px}` : ''}</style></head><body class="t-${tm}${rc ? ' rc' : ''}" style="--a:${T.accento};--v:${accentoVero};--s:${T.scuro};--c:${T.chiaro};--t:${colTesto};--ta:${suColore(T.accento)}${varRc}">${corpo}<script>(function(){function fit(){var b=document.querySelector('.pieno,.centro');if(!b)return;var w=document.createElement('div');w.className='fit';while(b.firstChild)w.appendChild(b.firstChild);b.appendChild(w);var cs=getComputedStyle(b);var alto=b.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);for(var z=1.7;z>=0.55;z-=0.05){w.style.zoom=z;if(w.getBoundingClientRect().height<=alto*0.9&&w.scrollWidth*z<=b.clientWidth)break;}}if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);else fit();})();</script></body></html>`;
 }
 
 // le icone (Iconify) entrano nella pagina come dati: niente riquadri vuoti se la rete del motore rallenta
@@ -239,7 +269,12 @@ export async function preparaImpaginazione(env, P) {
       // la copertina dà colori e atmosfera, NON un modello unico: i contenuti ruotano tra il suo tema e quelli affini, così non escono tutti uguali
       const AFF = { cornice: ['linee', 'morbido'], linee: ['rivista', 'pulito'], lusso: ['linee', 'rivista'], morbido: ['pulito', 'nastro'], rivista: ['linee', 'cornice'], pulito: ['linee', 'morbido'], bold: ['brutal', 'gradiente'], notte: ['gradiente', 'griglia'], brutal: ['bold', 'griglia'], nastro: ['morbido', 'bold'], griglia: ['pulito', 'notte'], gradiente: ['morbido', 'bold'] };
       const aff = ((bs.match(/Temi affini: ([a-z_, ]+)/) || [])[1] || '').split(',').map((k) => k.trim()).filter((k) => TEMI[k]);
-      if (st.tema_lavoro) st.temi_lavoro = [...new Set([st.tema_lavoro, ...(aff.length ? aff : AFF[st.tema_lavoro] || [])])].filter((k) => TEMI[k]); }
+      if (st.tema_lavoro) st.temi_lavoro = [...new Set([st.tema_lavoro, ...(aff.length ? aff : AFF[st.tema_lavoro] || [])])].filter((k) => TEMI[k]);
+      // grafica ricca: fondo sfocato dalla copertina (se è stata conservata), cornice, nastro, corsivo, schede. Solo temi chiari e morbidi, che la reggono
+      const idCop = (bs.match(/Copertina: ([a-f0-9-]{36})/) || [])[1] || null;
+      st.ricco = { img: !!idCop, id: idCop, sec: c('secondario') || null };
+      const MORBIDI = ['cornice', 'linee', 'rivista', 'morbido', 'pulito'];
+      st.temi_lavoro = (st.temi_lavoro || []).filter((k) => MORBIDI.includes(k)); if (st.temi_lavoro.length < 2) st.temi_lavoro = [...new Set([...st.temi_lavoro, 'cornice', 'linee', 'morbido'])]; }
     if (K.origine === 'nuova') await log(env, null, 'caroselli', `🎨 ${P.cliente}: nessun colore di marca, fisso la palette "${K.nome}" per tutti i suoi contenuti (cambiala nella scheda cliente)`).catch(() => {});
   }
   if (!profilo && C?.ig_username) profilo = C.ig_username; // l'account Instagram collegato al cliente: firma e chiusura
@@ -263,11 +298,11 @@ export async function preparaImpaginazione(env, P) {
     // formato del feed: 4:5 (1080×1350) oppure 3:4 (1080×1440, il nuovo formato alto di Instagram) dall'impostazione FORMATO_FEED
     const altoFeed = cfg.FORMATO_FEED === '3:4' ? 1440 : 1350;
     S.forEach((s, k) => slide.push({ n: x.n, k: k + 1, chiave: `post-${P.id}/${x.n}-${k + 1}.png`, alto: altoFeed, html: slideHTML({ slide: s, i: k, totale: S.length, stile: st, logo, profilo, tema, firma, alto: altoFeed }),
-      foto: [s.foto, ...(s.altre_foto || [])].filter(Boolean).map((nome) => { const f = fotoF.find((z) => z.nome === nome); return f ? { nome, ...(f.percorso ? { archivio: f.percorso } : { fileid: f.fileid }) } : null; }).filter(Boolean) }));
+      foto: [...[s.foto, ...(s.altre_foto || [])].filter(Boolean).map((nome) => { const f = fotoF.find((z) => z.nome === nome); return f ? { nome, ...(f.percorso ? { archivio: f.percorso } : { fileid: f.fileid }) } : null; }).filter(Boolean), ...(st.ricco?.img ? [{ nome: '__copertina__', copertina: st.ricco.id }] : [])] }));
     // STORIE che accompagnano il contenuto nel giorno d'uscita: verticali 1080×1920, stessa grafica, solo tipografia.
     // La grafica sta nella fascia centrale: sopra e sotto resta libero lo spazio che Instagram copre con nome e barra di risposta.
-    const Z = (x.storie || []).slice(0, 5), TIPO = ['copertina_titolo', 'testo', 'lista', 'numero', 'citazione', 'cta'];
-    Z.forEach((s, j) => slide.push({ n: x.n, k: 101 + j, chiave: `post-${P.id}/${x.n}-${101 + j}.png`, alto: 1920, foto: [],
+    const Z = (x.storie || []).slice(0, 5), TIPO = ['copertina_titolo', 'testo', 'lista', 'numero', 'citazione', 'cta', 'scheda_info'];
+    Z.forEach((s, j) => slide.push({ n: x.n, k: 101 + j, chiave: `post-${P.id}/${x.n}-${101 + j}.png`, alto: 1920, foto: st.ricco?.img ? [{ nome: '__copertina__', copertina: st.ricco.id }] : [],
       html: slideHTML({ slide: { ...s, foto: null, altre_foto: [], modello: TIPO.includes(s.modello) ? s.modello : j === Z.length - 1 ? 'cta' : j === 0 ? 'copertina_titolo' : 'testo' }, i: 0, totale: 1, stile: st, logo, profilo, tema, firma, storia: true }) }));
   }
   const memo = {};
@@ -298,15 +333,21 @@ export async function motoreImpagina(req, env, p, m, json, identitaGitHub, firma
       AND (?=0 OR id=?) AND (json_extract(canva,'$.fino') IS NULL OR json_extract(canva,'$.fino') < ?) ORDER BY id LIMIT 1) RETURNING *`, pass, new Date(Date.now() + 30 * 60e3).toISOString(), ora(), id, id, ora());
     if (!P) return new Response(null, { status: 204 });
     const pac = await preparaImpaginazione(env, P);
-    for (const s of pac.slide) for (const f of s.foto) if (f.archivio) f.url = await firmaLink(env, url.origin, f.archivio);
+    for (const s of pac.slide) for (const f of s.foto) { if (f.archivio) f.url = await firmaLink(env, url.origin, f.archivio); else if (f.copertina) f.url = `${url.origin}/api/motore/impagina/${P.id}/copertina?c=${f.copertina}&pass=${pass}`; }
     return json({ id: P.id, pass, pcloud_code: pac.pcloud ? new URL(pac.pcloud).searchParams.get('code') : null, pcloud_eu: /(^|\/\/)e\.|eapi/.test(pac.pcloud || ''),
       logo: pac.logo ? await firmaLink(env, url.origin, pac.logo) : null, slide: pac.slide });
   }
-  const mm = p.match(/^\/api\/motore\/impagina\/(\d+)\/(slide|fine)$/);
+  const mm = p.match(/^\/api\/motore\/impagina\/(\d+)\/(slide|fine|copertina)$/);
   if (!mm) return json({ errore: 'non trovato' }, 404);
   const P = await one(env, 'SELECT * FROM post_lavori WHERE id=?', mm[1]);
-  const pass = req.headers.get('x-pass') || '';
+  const pass = req.headers.get('x-pass') || (mm[2] === 'copertina' ? url.searchParams.get('pass') : '') || '';
   if (!P || pass.length < 32 || pass !== J(P.canva, {})?.pass) return json({ errore: 'lasciapassare non valido' }, 403);
+  if (mm[2] === 'copertina' && m === 'GET') { // la copertina di stile del lavoro: solo quella scritta nel suo blocco di stile
+    const c = String(url.searchParams.get('c') || '');
+    if (!/^[a-f0-9-]{36}$/.test(c) || !String(P.brief || '').includes('Copertina: ' + c)) return json({ errore: 'copertina non di questo lavoro' }, 403);
+    const o = await env.VIDEO.getWithMetadata('copertina-' + c, 'arrayBuffer');
+    return o?.value ? new Response(o.value, { headers: { 'content-type': o.metadata?.tipo || 'image/jpeg' } }) : json({ errore: 'copertina non trovata' }, 404);
+  }
   if (mm[2] === 'slide' && m === 'PUT') {
     const chiave = String(url.searchParams.get('k') || '');
     if (!new RegExp(`^post-${P.id}/\\d+-\\d+\\.png$`).test(chiave)) return json({ errore: 'chiave non valida' }, 400);

@@ -330,17 +330,19 @@ export async function chatGestionale(env, canale, testo) {
 // Claude guarda UNA volta un'immagine d'esempio e ne ricava le regole grafiche (per un cliente o per un singolo lavoro)
 async function leggiStileImmagine(env, mt, C, usaColori) {
   const cfg = await configurazione(env);
-  const out = await S.claudeVisione(cfg, cfg.CLAUDE_MODEL, `Sei l'art director di AGENZIA MOMENTO AI. Johnny ti dà UN'IMMAGINE DI ESEMPIO (spesso la copertina di un lavoro): è lo stile che vuole per i contenuti. Ricavi regole pratiche che copy, impaginatore e montatore possono seguire. Descrivi lo stile, non copiare loghi, personaggi o testi dell'immagine.`,
+  const out = await S.claudeVisione(cfg, cfg.CLAUDE_MODEL, `Sei l'art director di AGENZIA MOMENTO AI. Johnny ti dà UN'IMMAGINE DI ESEMPIO (spesso la copertina di un lavoro): è lo stile che vuole per i contenuti. Ricavi regole pratiche che copy, impaginatore e montatore possono seguire. Descrivi lo stile, non copiare loghi o personaggi. In "informazioni" invece TRASCRIVI con precisione i dati pratici scritti nell'immagine (date, orari, luogo, prezzo, contatti): sono i dati veri del lavoro e i contenuti li useranno. Trascrivi solo ciò che si legge davvero: un campo che nell'immagine non c'è resta stringa vuota, mai inventato.`,
     `${C ? `CLIENTE: ${C.nome}${C.nicchia ? ' (' + C.nicchia + ')' : ''}\n` : ''}TEMI GRAFICI CHE L'IMPAGINATORE SA FARE (scegli il più vicino all'immagine):
 ${Object.entries(TEMI).map(([k, v]) => '- ' + k + ': ' + v[0]).join('\n')}
 Rispondi SOLO JSON:
 {"descrizione": "3-4 frasi: che stile è (atmosfera, luce, composizione, tipografia, uso di foto o illustrazioni)",
  "direttive": ["6-8 regole concrete: quanto testo, com'è il titolo, tono delle frasi, uso di numeri/icone/foto, spazi vuoti, per i video che look e che tipo di scritte, cosa NON fare"],
  "palette": {"chiaro": "#esadecimale del fondo chiaro", "scuro": "#esadecimale del colore più scuro", "accento": "#esadecimale del colore che spicca", "secondario": "#esadecimale del secondo colore"},
- "tema": "una chiave della lista", "temi_affini": ["altre 2 chiavi della lista che stanno bene con questi colori e questa atmosfera, diverse dalla prima: servono a non fare tutti i contenuti uguali"], "perche_tema": "1 frase"}`, [{ cosa: 'immagine di stile scelta da Johnny', tipo: mt[1], jpeg: mt[2] }], 1500);
+ "informazioni": {"evento": "nome di ciò che si promuove, come è scritto", "date": "date o periodo, come sono scritti", "orari": "orari, come sono scritti", "luogo": "luogo o indirizzo", "prezzo": "prezzo o offerta", "contatti": "telefono, sito, profilo, come prenotare", "altro": ["ogni altra informazione pratica scritta nell'immagine (cosa è compreso, posti, durata…)"]},
+ "tema": "una chiave della lista", "temi_affini": ["altre 2 chiavi della lista che stanno bene con questi colori e questa atmosfera, diverse dalla prima: servono a non fare tutti i contenuti uguali"], "perche_tema": "1 frase"}`, [{ cosa: 'immagine di stile scelta da Johnny', tipo: mt[1], jpeg: mt[2] }], 2400);
   if (!out?.descrizione) return null;
   const esa = (x) => (/^#[0-9a-f]{6}$/i.test(String(x || '')) ? String(x).toUpperCase() : null), pal = { chiaro: esa(out.palette?.chiaro), scuro: esa(out.palette?.scuro), accento: esa(out.palette?.accento), secondario: esa(out.palette?.secondario) };
-  return { descrizione: String(out.descrizione).slice(0, 700), direttive: (out.direttive || []).map((x) => String(x).slice(0, 220)).slice(0, 8), palette: pal, tema: TEMI[out.tema] ? out.tema : null, temi_affini: (out.temi_affini || []).filter((k) => TEMI[k] && k !== out.tema).slice(0, 3), perche_tema: String(out.perche_tema || '').slice(0, 200), usa_colori: usaColori, quando: ora() };
+  return { descrizione: String(out.descrizione).slice(0, 700), direttive: (out.direttive || []).map((x) => String(x).slice(0, 220)).slice(0, 8), palette: pal, tema: TEMI[out.tema] ? out.tema : null, informazioni: (() => { const I = out.informazioni || {}, t = (x) => String(x || '').replace(/[\[\]\n]/g, ' ').trim().slice(0, 260); const o = { evento: t(I.evento), date: t(I.date), orari: t(I.orari), luogo: t(I.luogo), prezzo: t(I.prezzo), contatti: t(I.contatti), altro: (Array.isArray(I.altro) ? I.altro : []).map(t).filter(Boolean).slice(0, 6) }; return o; })(),
+    temi_affini: (out.temi_affini || []).filter((k) => TEMI[k] && k !== out.tema).slice(0, 3), perche_tema: String(out.perche_tema || '').slice(0, 200), usa_colori: usaColori, quando: ora() };
 }
 // lo STILE DI UN LAVORO viaggia dentro la richiesta come blocco di testo: lo leggono il copy, l'impaginatore e il regista
 export const BLOCCO_STILE = /\[STILE DEL LAVORO[^\]]*\]/;
@@ -383,6 +385,9 @@ export async function eseguiPiano(env, out, testo, clienteId, origine = '') {
   // il calendario chiesto da Johnny (giorni di uscita, storie per contenuto) segue ogni lavoro che nasce dalla richiesta
   const calL = (String(testo || '').match(BLOCCO_CAL) || [])[0];
   if (calL) { for (const k of [['reel', 'prompt'], ['post', 'brief'], ['avatar', 'note']]) if (out[k[0]] && !BLOCCO_CAL.test(String(out[k[0]][k[1]] || ''))) out[k[0]][k[1]] = String(out[k[0]][k[1]] || '') + '\n' + calL; }
+  // i dati dell'evento confermati da Johnny arrivano interi a chi scrive e a chi monta (non ci si affida al riassunto della riunione)
+  const datiEv = (String(testo || '').match(/DATI DELL.EVENTO confermati[^\n]*/) || [])[0];
+  if (datiEv) { for (const k of [['reel', 'prompt'], ['post', 'brief'], ['avatar', 'note']]) if (out[k[0]] && !String(out[k[0]][k[1]] || '').includes(datiEv.slice(0, 60))) out[k[0]][k[1]] = String(out[k[0]][k[1]] || '') + '\n' + datiEv; }
   let reel = null, piano = null;
   if (out.reel?.prompt) {
     const C2 = await cliente(env, cid);
@@ -584,11 +589,14 @@ export async function apiAgenzia(req, env, p, m, json) {
     const d = await req.json().catch(() => ({})), mt = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(d.immagine || ''));
     if (!mt) return json({ errore: 'carica un\'immagine JPG, PNG o WEBP' }, 400);
     if (mt[2].length > 6e6) return json({ errore: 'immagine troppo pesante: massimo 4 MB' }, 400);
-    const idq = crypto.randomUUID(), chiaveq = 'stile-lavoro-' + idq, scrivi = (o) => env.VIDEO.put(chiaveq, JSON.stringify(o), { expirationTtl: 3600 });
+    const idq = crypto.randomUUID(), chiaveq = 'stile-lavoro-' + idq;
+    // l'immagine resta al lavoro (privata, 120 giorni): fa da fondo sfocato alle grafiche e permette di rifarle
+    await env.VIDEO.put('copertina-' + idq, Uint8Array.from(atob(mt[2]), (c) => c.charCodeAt(0)), { expirationTtl: 120 * 86400, metadata: { tipo: mt[1] } });
+    const scrivi = (o) => env.VIDEO.put(chiaveq, JSON.stringify(o), { expirationTtl: 3600 });
     const lavoro = async () => {
       try {
         const stile = await leggiStileImmagine(env, mt, null, true); if (!stile) return scrivi({ stato: 'errore', errore: 'non sono riuscita a leggere l\'immagine: riprova' });
-        const P = stile.palette, blocco = `[STILE DEL LAVORO, dalla copertina caricata da Johnny: ${stile.descrizione.replace(/[\[\]\n]/g, ' ')} Direttive: ${stile.direttive.join('; ').replace(/[\[\]\n]/g, ' ')}.${stile.tema ? ' Tema grafico: ' + stile.tema + '.' : ''}${stile.temi_affini?.length ? ' Temi affini: ' + stile.temi_affini.join(', ') + '.' : ''} Colori:${P.chiaro ? ' chiaro ' + P.chiaro : ''}${P.scuro ? ' scuro ' + P.scuro : ''}${P.accento ? ' accento ' + P.accento : ''}${P.secondario ? ' secondario ' + P.secondario : ''}]`;
+        const P = stile.palette, blocco = `[STILE DEL LAVORO, dalla copertina caricata da Johnny: ${stile.descrizione.replace(/[\[\]\n]/g, ' ')} Direttive: ${stile.direttive.join('; ').replace(/[\[\]\n]/g, ' ')}.${(() => { const I = stile.informazioni || {}, v = [['Evento', I.evento], ['Date', I.date], ['Orari', I.orari], ['Luogo', I.luogo], ['Prezzo', I.prezzo], ['Contatti', I.contatti], ['Altro', (I.altro || []).join(' / ')]].filter((x) => x[1]); return v.length ? ' INFORMAZIONI SCRITTE SULLA COPERTINA (sono i dati veri: usali così come sono): ' + v.map((x) => x[0] + ': ' + x[1]).join(' | ') + '.' : ''; })()} Copertina: ${idq}.${stile.tema ? ' Tema grafico: ' + stile.tema + '.' : ''}${stile.temi_affini?.length ? ' Temi affini: ' + stile.temi_affini.join(', ') + '.' : ''} Colori:${P.chiaro ? ' chiaro ' + P.chiaro : ''}${P.scuro ? ' scuro ' + P.scuro : ''}${P.accento ? ' accento ' + P.accento : ''}${P.secondario ? ' secondario ' + P.secondario : ''}]`;
         await log(env, null, 'smm', `🖼 copertina di un lavoro letta: ${stile.descrizione.slice(0, 110)}`);
         return scrivi({ stato: 'fatto', stile, blocco });
       } catch (e) { return scrivi({ stato: 'errore', errore: String(e.message || e).slice(0, 200) }); }
