@@ -53,9 +53,9 @@ def prepara_foto(src, dest):
 CHROME = shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("chromium-browser")
 
 
-def fotografa(html_path, png_path):
+def fotografa(html_path, png_path, alto=1350):
     cmd = [CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-sandbox", "--force-device-scale-factor=1",
-           "--window-size=1080,1350", "--virtual-time-budget=9000", "--allow-file-access-from-files", f"--screenshot={png_path}", "file://" + html_path]
+           f"--window-size=1080,{int(alto)}", "--virtual-time-budget=9000", "--allow-file-access-from-files", f"--screenshot={png_path}", "file://" + html_path]
     p = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
     if not os.path.exists(png_path):
         raise RuntimeError("chrome: " + (p.stderr.strip().splitlines() or ["?"])[-1][:120])
@@ -104,7 +104,7 @@ def main():
         with open(base + ".html", "w", encoding="utf-8") as fh:
             fh.write(html)
         try:
-            fotografa(base + ".html", base + ".png")
+            fotografa(base + ".html", base + ".png", s.get("alto") or 1350)
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", base + ".png", "-q:v", "2", base + ".jpg"], check=True)
             with open(base + ".jpg", "rb") as fh:
                 dati = fh.read()

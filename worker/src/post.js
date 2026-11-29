@@ -185,6 +185,9 @@ ${descriviTemi()}
 
 MODELLI DI SLIDE (scegli per ogni slide quello giusto, la copertina con foto se c'è una foto buona):
 ${Object.entries(MODELLI).map(([k, v]) => '- ' + k + ': ' + v).join('\n')}
+STORIE: per ogni contenuto scrivi anche le STORIE Instagram che lo accompagnano nel giorno in cui esce (campo "storie"): 5 per un carosello, 3 per un post. Hanno un solo scopo: far andare le persone a vedere quel contenuto nel feed.
+Sequenza per un carosello: 1) gancio o domanda che apre la curiosità senza svelare la risposta; 2) anteprima: un pezzo vero del contenuto, lasciato a metà; 3) "è uscito adesso": dice che il contenuto è nel feed; 4) un valore in più o una curiosità che NEL post non c'è; 5) chiamata all'azione finale. Per un post: gancio, "è uscito adesso", chiamata all'azione.
+Le storie escono in automatico, quindi NON esistono adesivi, sondaggi né link da toccare: la chiamata all'azione è scritta nel testo ("Lo trovi adesso nel mio feed: tocca la foto profilo", "Rispondi a questa storia con una parola", "Salvalo: ti serve"). Ogni storia una sola idea, titolo di massimo 8 parole, testo di massimo 18, niente emoji, mai la stessa formula su due contenuti diversi.
 REGOLE: ogni slide ha UNA idea; copertina con gancio forte e corto; testi brevi (rispetta il massimo di parole per slide); l'ultima slide chiude con una CTA chiara;
 niente emoji nei testi delle slide (le icone vanno nel campo icona); usa SOLO le foto dell'elenco (nome file esatto) quando ci sono, la migliore come copertina, mai la stessa foto due volte nello stesso carosello; niente dati inventati sul cliente.
 ===== SKILL: carousel-writer =====
@@ -204,7 +207,8 @@ Rispondi SOLO JSON:
    "tema": "uno dei TEMI GRAFICI",
    "data_proposta": "SOLO se il brief chiede un calendario editoriale o delle date: giorno e ora consigliati, formato 2026-12-03T19:00 (ora italiana), altrimenti null. È una proposta: decide Johnny quando approva",
    "slide": [{"n": 1, "ruolo": "copertina | contenuto | cta", "modello": "uno dei MODELLI", "titolo": "testo grande", "testo": "testo piccolo o vuoto (per lista: un punto per riga)", "foto": "nome file o null", "altre_foto": ["solo per collage"], "icona": "facoltativa: icona Iconify del set Phosphor per testo, lista e numero (es. ph:coffee-bold, ph:fire-bold, ph:clock-bold, ph:map-pin-bold, ph:heart-bold) — mai emoji"}],
-   "caption": "caption completa con gancio e CTA", "hashtag": ["8-12 hashtag senza #"], "alt": "testo alternativo"}]}`, { maxTokens: 16000 });
+   "storie": [{"ruolo": "gancio | anteprima | uscito | valore | cta", "modello": "copertina_titolo | testo | lista | numero | citazione | cta", "titolo": "testo grande", "testo": "testo piccolo o vuoto"}],
+   "caption": "caption completa con gancio e CTA", "hashtag": ["8-12 hashtag senza #"], "alt": "testo alternativo"}]}`, { maxTokens: 22000 });
   const post = (out.post || []).slice(0, P.numero).map((p, i) => ({ ...p, n: i + 1, stato: 'da_approvare' }));
   // Chiara ripassa ogni post prima che arrivi a Johnny
   for (const x of post) x.nota_chiara = await ripassoChiara(env, cfg, C, x.tipo || 'carosello', { titolo: x.titolo, slide: (x.slide || []).map((s) => [s.titolo, s.testo].filter(Boolean).join(' — ')), caption: x.caption });
@@ -370,7 +374,9 @@ export async function apiPost(req, env, p, m, json) {
   if (m === 'POST' && mm[2] === 'annulla') { // {n:[numeri]} → toglie dalla coda le programmazioni non ancora uscite; il post resta approvato
     const d = await corpo(), Ct = J(P.contenuti, {}), fatti = [];
     for (const x of (Ct.post || []).filter((y) => (d.n || []).map(Number).includes(y.n) && y.ig_id)) {
-      try { await annullaInstagram(env, x.ig_id); delete x.ig_id; delete x.ig_quando; fatti.push({ n: x.n, ok: true }); }
+      try { await annullaInstagram(env, x.ig_id); delete x.ig_id; delete x.ig_quando;
+        for (const sto of x.ig_storie || []) await annullaInstagram(env, sto.id).catch(() => {}); // via anche le sue storie non ancora uscite
+        delete x.ig_storie; fatti.push({ n: x.n, ok: true }); }
       catch (e) { fatti.push({ n: x.n, errore: String(e.message || e) }); }
     }
     await run(env, 'UPDATE post_lavori SET contenuti=?, aggiornato=? WHERE id=?', JSON.stringify(Ct), ora(), P.id);
@@ -401,6 +407,14 @@ export async function apiPost(req, env, p, m, json) {
       try {
         const it = await instagram(env, 'POST', '/coda', link.length > 1 ? { type: 'carousel', media_urls: link, caption, publish_at: quando, ...igConto } : { type: 'image', media_url: link[0], caption, publish_at: quando, ...igConto });
         Object.assign(x, { ig_id: it.id, ig_quando: it.publish_at }); fatti.push({ n: x.n, quando: it.publish_at });
+        // le storie del contenuto escono lo stesso giorno, attorno all'ora del post: prima per creare attesa, poi per mandare al feed
+        const ks = [101, 102, 103, 104, 105].map((j) => `${x.n}-${j}`).filter((k) => file[`post-${P.id}/${k}.png`]);
+        const MIN = ks.length <= 3 ? [-120, 10, 240] : [-180, -60, 10, 180, 360];
+        x.ig_storie = [];
+        for (const [j, k] of ks.entries()) {
+          const t = new Date(Math.max(Date.now() + 60e3, new Date(it.publish_at).getTime() + MIN[j] * 60e3)).toISOString();
+          try { const sto = await instagram(env, 'POST', '/coda', { type: 'story', media_url: `${origine}/pubblico/post/${P.id}/${k}.jpg?f=${await firmaPubblica(env, 'post' + P.id, k)}`, publish_at: t, ...igConto }); x.ig_storie.push({ id: sto.id, quando: sto.publish_at }); } catch (e) { await log(env, null, 'social', `⚠️ storia ${j + 1} del post #${x.n} non programmata: ${String(e.message || e).slice(0, 120)}`, 'warn'); }
+        }
       } catch (e) { fatti.push({ n: x.n, errore: String(e.message || e) }); }
     }
     await run(env, 'UPDATE post_lavori SET contenuti=?, aggiornato=? WHERE id=?', JSON.stringify(Ct), ora(), P.id);
