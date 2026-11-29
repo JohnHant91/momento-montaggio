@@ -9,7 +9,7 @@ import * as S from './servizi.js';
 import { SKILL } from './skill_testi.js';
 import { chi } from './consumi.js';
 import { cliente } from './agenzia.js';
-import { instagram, firmaPubblica } from './avatar.js';
+import { instagram, firmaPubblica, annullaInstagram } from './avatar.js';
 import { MODELLI, descriviTemi, svegliaImpagina } from './impagina.js';
 import { fileSotto } from './archivio.js';
 import { clientePerNome, lineaCliente, testoLinea, ripassoChiara } from './chiara.js';
@@ -307,7 +307,7 @@ export async function apiPost(req, env, p, m, json) {
     if (new URL(req.url).searchParams.get('scarica')) h['content-disposition'] = `attachment; filename="post${sl[1]}-${sl[2]}-slide${sl[3]}.png"`;
     return new Response(value, { headers: h });
   }
-  const mm = p.match(/^\/api\/post\/(\d+)(?:\/(approva|riprova|canva|pubblica|finale))?$/);
+  const mm = p.match(/^\/api\/post\/(\d+)(?:\/(approva|riprova|canva|pubblica|finale|annulla))?$/);
   if (!mm) return null;
   const P = await one(env, 'SELECT * FROM post_lavori WHERE id=?', mm[1]);
   if (!P) return json({ errore: 'non trovato' }, 404);
@@ -366,6 +366,17 @@ export async function apiPost(req, env, p, m, json) {
     for (const k of Object.keys(J(P.slide_file, {}) || {})) await env.VIDEO.delete(k);
     await run(env, "UPDATE post_lavori SET canva=?, slide_file=NULL, fase='scarica', stato='in_corso', blocco_fino=NULL, tentativi=0, aggiornato=? WHERE id=?", JSON.stringify({ post, quando: ora() }), ora(), P.id);
     return json({ ok: true });
+  }
+  if (m === 'POST' && mm[2] === 'annulla') { // {n:[numeri]} → toglie dalla coda le programmazioni non ancora uscite; il post resta approvato
+    const d = await corpo(), Ct = J(P.contenuti, {}), fatti = [];
+    for (const x of (Ct.post || []).filter((y) => (d.n || []).map(Number).includes(y.n) && y.ig_id)) {
+      try { await annullaInstagram(env, x.ig_id); delete x.ig_id; delete x.ig_quando; fatti.push({ n: x.n, ok: true }); }
+      catch (e) { fatti.push({ n: x.n, errore: String(e.message || e) }); }
+    }
+    await run(env, 'UPDATE post_lavori SET contenuti=?, aggiornato=? WHERE id=?', JSON.stringify(Ct), ora(), P.id);
+    const ok = fatti.filter((f) => f.ok);
+    if (ok.length) await log(env, null, 'social', `🗓 ${ok.length === 1 ? 'programmazione annullata' : ok.length + ' programmazioni annullate'} su Instagram da Johnny`);
+    return json({ ok: ok.length > 0, fatti });
   }
   if (m === 'POST' && mm[2] === 'pubblica') { // {n:[numeri], quando:{n: ISO}} → in coda sul profilo Instagram collegato (solo dopo l'ok di Johnny)
     const cfg = await configurazione(env);

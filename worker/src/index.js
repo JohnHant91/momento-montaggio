@@ -7,7 +7,7 @@ import { rilevaStile } from './stili.js';
 import { apiPiani, avanzaPiani, schemaPiani } from './copioni.js';
 import { apiAgenzia, avanzaUffici, schemaAgenzia } from './agenzia.js';
 import { apiRiunioni, avanzaRiunioni } from './riunioni.js';
-import { apiAvatar, avanzaAvatar, firmaPubblica, instagram } from './avatar.js';
+import { apiAvatar, avanzaAvatar, firmaPubblica, instagram, annullaInstagram } from './avatar.js';
 import { clientePerNome } from './chiara.js';
 import { apiConsumi } from './consumi.js';
 import { diagnosiGemini, youtube } from './servizi.js';
@@ -260,7 +260,7 @@ async function api(req, env, url) {
     h.set('content-length', String(tot));
     return new Response(value, { headers: h });
   }
-  const mm = p.match(/^\/api\/lavori\/(\d+)(?:\/(riprova|registro|girato|rimonta|pausa|riprendi|approva|pezzi|taglio|pubblica))?$/);
+  const mm = p.match(/^\/api\/lavori\/(\d+)(?:\/(riprova|registro|girato|rimonta|pausa|riprendi|approva|pezzi|taglio|pubblica|annulla))?$/);
   if (mm) {
     const id = Number(mm[1]);
     if (!mm[2] && m === 'GET') {
@@ -298,6 +298,15 @@ async function api(req, env, url) {
     if (mm[2] === 'riprendi' && m === 'POST') {
       await run(env, "UPDATE lavori SET stato='in_corso', errore=NULL, tentativi=0, blocco_fino=NULL, motore_svegliato=NULL, aggiornato=? WHERE id=? AND stato IN ('pausa','errore')", ora(), id);
       await log(env, id, 'regia', '▶️ ripreso');
+      return json({ ok: true });
+    }
+    // Johnny annulla una programmazione non ancora uscita: il reel resta tra gli approvati, pronto da riprogrammare
+    if (mm[2] === 'annulla' && m === 'POST') {
+      const L = await one(env, 'SELECT id, pubblicazione FROM lavori WHERE id=?', id), pb = J(L?.pubblicazione, null);
+      if (!pb?.ig_id) return json({ errore: 'non è programmato' }, 400);
+      try { await annullaInstagram(env, pb.ig_id); } catch (e) { return json({ errore: String(e.message || e) }, 409); }
+      await run(env, 'UPDATE lavori SET pubblicazione=NULL, aggiornato=? WHERE id=?', ora(), id);
+      await log(env, id, 'social', '🗓 programmazione su Instagram annullata da Johnny');
       return json({ ok: true });
     }
     // il reel approvato va su Instagram: subito o alla data scelta da Johnny. Mai da solo, mai senza approvazione

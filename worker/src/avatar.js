@@ -27,6 +27,15 @@ export async function instagram(env, metodo, percorso, corpo) {
   if (!r.ok) throw new Error(d.errore || `Instagram HTTP ${r.status}`);
   return d;
 }
+// toglie dalla coda una pubblicazione programmata e non ancora uscita. Quello che è già su Instagram (o sta uscendo) non si tocca
+export async function annullaInstagram(env, igId) {
+  const coda = await instagram(env, 'GET', '/coda');
+  const q = (Array.isArray(coda) ? coda : coda.coda || []).find((c) => c.id === igId);
+  if (!q) return; // non è più in coda: basta togliere il segno
+  if (q.stato === 'pubblicato') throw new Error('è già uscito su Instagram: si cancella da Instagram');
+  if (q.stato === 'in_elaborazione') throw new Error('Instagram lo sta già pubblicando: non si può più fermare');
+  await instagram(env, 'DELETE', '/coda/' + igId);
+}
 // prossimi orari buoni per il profilo (ora di Roma): 13:00 e 19:00, uno al giorno a partire da domani
 function orariPubblicazione(quanti, da = new Date()) {
   const out = [], giorno = new Date(da); giorno.setUTCDate(giorno.getUTCDate() + 1);
