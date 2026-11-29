@@ -471,7 +471,18 @@ async function diagnosiUnaVolta(env) {
 }
 
 export default {
-  async fetch(req, env) {
+  // Nessun errore deve diventare la pagina muta "Error 1101" di Cloudflare: lo prendo, lo scrivo nei log e lo dico in chiaro
+  async fetch(req, env, ctx) {
+    try { return await this.gestisci(req, env, ctx); }
+    catch (e) {
+      const msg = String(e?.stack || e?.message || e).slice(0, 600);
+      console.error('ERRORE NON GESTITO', new URL(req.url).pathname, msg);
+      const api = new URL(req.url).pathname.startsWith('/api/');
+      return new Response(api ? JSON.stringify({ errore: 'errore interno: ' + msg.split('\n')[0].slice(0, 200) }) : `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:16px system-ui;padding:32px;max-width:640px;margin:auto"><h2>L'agenzia ha avuto un intoppo</h2><p>Ricarica la pagina tra qualche secondo. Se resta, manda questa riga a Claude:</p><pre style="white-space:pre-wrap;background:#f3f3f3;padding:12px;border-radius:8px">${msg.split('\n')[0].replace(/[<>&]/g, '').slice(0, 300)}</pre><p><a href="/">Riprova</a></p>`,
+        { status: 500, headers: { 'content-type': api ? 'application/json; charset=utf-8' : 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+    }
+  },
+  async gestisci(req, env) {
     await schema(env);
     await schemaPiani(env);
     await schemaAgenzia(env);
