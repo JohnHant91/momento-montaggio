@@ -35,7 +35,7 @@ export async function nuovoLavoroPost(env, d) {
   const r = await one(env, `INSERT INTO post_lavori (cliente_id, cliente, nicchia, tipo, numero, slide, brief, pcloud, esempi, note, riunione_id, creato, aggiornato)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id`, C?.id || Number(d.cliente_id) || null, String(C?.nome || d.cliente || '').slice(0, 120), String(d.nicchia || C?.nicchia || '').slice(0, 200),
     ['carosello', 'post', 'misto'].includes(d.tipo) ? d.tipo : 'carosello', Math.min(12, Math.max(1, Number(d.numero) || 3)), Math.min(10, Math.max(2, Number(d.slide) || 7)),
-    String(d.brief || '').slice(0, 6000), String(d.pcloud || '').trim() || null, JSON.stringify((d.esempi || []).filter((x) => /^https:\/\//.test(x)).slice(0, 10)),
+    String(d.brief || '').slice(0, 12000), String(d.pcloud || '').trim() || null, JSON.stringify((d.esempi || []).filter((x) => /^https:\/\//.test(x)).slice(0, 10)),
     String(d.note || '').slice(0, 2000), d.riunione || null, ora(), ora());
   await log(env, null, 'scout_ig', `🗂️ nuovo lavoro post #${r.id} per ${C?.nome || d.cliente || 'cliente'}: ${d.numero || 3} ${d.tipo || 'carosello'}, cerco i più virali della nicchia`);
   return r.id;

@@ -143,6 +143,12 @@ ok(stato.heygen.length === 3, 'HeyGen genera solo il nuovo');
 r = await chiama('/api/avatar/' + aid + '/video', { method: 'POST', body: { video: [{ n: 1, url: 'https://altro.example/x.mp4' }] } }); ok(r.status === 200, 'si possono anche passare video generati fuori (Claude in chat)');
 
 console.log('\n13) "per il mio profilo personale" → parte tutto, poi Instagram');
+// percorso normale: anche il profilo passa dalla riunione (ricerca, stile, briefing), sul cliente "profilo di Johnny"
+r = await chiama('/api/capo', { method: 'POST', body: { testo: 'Per il mio profilo: 3 post + 1 reel su come scegliere il primo drone' } });
+ok(r.status === 200 && r.j.riunione && !r.j.avatar && !r.j.post, 'il profilo passa dalla riunione (#' + r.j.riunione + ')');
+ok(env.DB._db.prepare('SELECT cliente_id FROM riunioni WHERE id=?').get(r.j.riunione).cliente_id === 3, 'la riunione è sul profilo di Johnny');
+env.DB._db.prepare('DELETE FROM riunioni WHERE id=?').run(r.j.riunione);
+env.DB._db.prepare("INSERT OR REPLACE INTO impostazioni (chiave, valore) VALUES ('PROFILO_DIRETTO','si')").run(); // da qui in giù la suite copre la scorciatoia senza riunione
 r = await chiama('/api/capo', { method: 'POST', body: { testo: 'Alba, per il mio profilo personale preparami 2 reel sul perché i preventivi bassi uccidono le agenzie' } });
 ok(r.status === 200 && r.j.avatar && !r.j.riunione, 'niente riunione: parte subito il piano del profilo (#' + r.j.avatar + ')');
 const pid = r.j.avatar;

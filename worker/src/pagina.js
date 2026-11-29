@@ -1428,8 +1428,8 @@ async function nuovoArgomento() {
     const cal = calP.length ? '\\n[CALENDARIO: ' + calP.join('; ') + ']' : '';
     const clip = pc ? ' (uso clip girate da me, archivio: ' + pc + ')' : '', feed = scelti.some((x) => x.k !== 'reel'), storie = feed ? (conStorie ? '' : '\\nSENZA STORIE.') : '';
     // il mio profilo: una richiesta per tipo (ognuno ha il suo comparto). Un cliente: una richiesta sola con tutto, la riunione divide il lavoro
-    const richieste = auto ? [generica] : c === 'mio' ? scelti.map((x) => 'Per il mio profilo ' + x.n + ' ' + nome(x.k, x.n) + (x.k === 'reel' ? clip : '') + ' su ' + arg + '§DATI§' + (x.k === 'reel' ? '' : storie) + cal)
-      : ['Cliente: ' + (clienti.find((x) => String(x.id) === c) || {}).nome + '. ' + scelti.map((x) => x.n + ' ' + nome(x.k, x.n)).join(' + ') + clip + ' su ' + arg + '§DATI§' + storie + cal];
+    // una richiesta sola con tutto, per i clienti e per il mio profilo: una sola ricerca e una sola riunione, che poi divide il lavoro tra i comparti
+    const richieste = [(c === 'mio' ? 'Per il mio profilo: ' : 'Cliente: ' + (clienti.find((x) => String(x.id) === c) || {}).nome + '. ') + scelti.map((x) => x.n + ' ' + nome(x.k, x.n)).join(' + ') + clip + ' su ' + arg + '§DATI§' + storie + cal];
     $('#na_go').disabled = true; $('#na_r').innerHTML = '<p class="mut">Avvio il lavoro…</p>';
     try {
       let stile = '', letto = null;

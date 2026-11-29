@@ -69,13 +69,17 @@ export async function chiediDirettrice(env, testo, clienteId) {
   const conClip = !libera && HA_CLIP.test(testo) && !/carosell|\bpost\b|grafich|slide/i.test(testo);
   const prof = conClip || libera ? null : richiestaProfilo(testo);
   if (conClip && !clienteId && richiestaProfilo(testo)) clienteId = Number((await configurazione(env)).IG_CLIENTE_ID) || null;
-  if (prof && !prof.argomento) {
+  // UN SOLO PERCORSO PER TUTTI: anche i contenuti del profilo di Johnny passano dalla ricerca (tipologie e stile migliore) e dal briefing della riunione.
+  // La vecchia scorciatoia (subito al comparto, senza riunione) resta solo se nelle impostazioni c'è PROFILO_DIRETTO = si.
+  const diretto = (await configurazione(env)).PROFILO_DIRETTO === 'si';
+  if (prof && prof.argomento && !diretto) { if (!clienteId) clienteId = Number((await configurazione(env)).IG_CLIENTE_ID) || null; }
+  else if (prof && !prof.argomento) {
     const cosa = /carosell|slide/i.test(testo) ? 'caroselli' : /\bpost\b|grafich/i.test(testo) ? 'post' : 'reel';
     const risposta = `Ok, ${prof.numero} ${cosa} per il tuo profilo. Su che argomento? Scrivimi per esempio: "per il mio profilo ${prof.numero} ${cosa} su come trovare clienti con Instagram".`;
     await run(env, 'INSERT INTO chat (canale, ruolo, testo, quando) VALUES (?,?,?,?)', 'capo', 'assistant', risposta, ora());
     return { risposta, incarichi: [] };
   }
-  if (prof && /carosell|\bpost\b|grafich|slide/i.test(testo)) { // caroselli/post per il profilo: comparto Post e caroselli
+  if (prof && diretto && /carosell|\bpost\b|grafich|slide/i.test(testo)) { // caroselli/post per il profilo: comparto Post e caroselli
     const cfgP = await configurazione(env);
     const tipo = /carosell|slide/i.test(testo) ? 'carosello' : 'post';
     const pc = (testo.match(/https:\/\/\S*pcloud\S*code=\S+/) || [])[0] || null;
@@ -88,7 +92,7 @@ export async function chiediDirettrice(env, testo, clienteId) {
     await log(env, null, 'capo', `🗂️ profilo IG di Johnny: ${ids.length === 1 ? 'lavoro post #' + id : 'lavori post #' + ids.join(', #')}, ${prof.numero} ${tipo} su "${prof.argomento.slice(0, 60)}"`);
     return { risposta, post: id, post_tutti: ids, incarichi: [] };
   }
-  if (prof) {
+  if (prof && diretto) {
     const Pz = parti(Math.min(31, prof.numero), 5), ids = [];
     for (const [k, n] of Pz.entries()) ids.push(await nuovoPianoAvatar(env, prof.argomento, n, (Pz.length > 1 ? `PARTE ${k + 1} DI ${Pz.length} di una serie: questi ${n} reel devono essere diversi da quelli delle altre parti (angoli, ganci e temi diversi). ` : '') + testo));
     const id = ids[0];
@@ -116,7 +120,7 @@ const SCHEMA_PIANO = `{"cliente_id": numero o null, "nuovo_cliente": {"nome": ".
      "incarichi": [{"agente": "uno di: ${DELEGABILI.join(', ')}", "titolo": "...", "brief": "brief completo e autonomo", "dopo": null}],
      "reel": {"prompt": "descrizione completa del reel", "pcloud": "link o null"} o null,
      "copioni": {"argomenti": ["..."], "numero": 20, "mesi": 3} o null,
-     "post": {"tipo": "carosello | post | misto", "numero": 3, "slide": 7, "brief": "di cosa parlano e per chi", "pcloud": "link della cartella foto o null"} o null (comparto Post e caroselli: Ines e Tea cercano i virali della nicchia, Iris li studia, Ada sceglie le foto, Pietro e Giulia scrivono, Johnny approva, si impaginano su Canva),
+     "post": {"tipo": "carosello | post | misto", "numero": 3, "slide": 7, "brief": "il BRIEFING completo per l'ufficio (obiettivo, pubblico, stile scelto e perché, come si applica, piano dei contenuti, dati veri, da evitare)", "pcloud": "link della cartella foto o null"} o null (comparto Post e caroselli: Ines e Tea cercano i virali della nicchia, Iris li studia, Ada sceglie le foto, Pietro e Giulia scrivono, Johnny approva, si impaginano su Canva),
      "avatar": {"argomento": "...", "numero": 5, "note": "..."} o null (SOLO per i reel del PROFILO PERSONALE di Johnny fatti col suo avatar HeyGen: Sofia ricerca, Zoe studia i virali, Nora scrive i copioni, Ava genera, il comparto Reel monta),
      "note_gestionale": null}`;
 const REGOLE_PIANO = `CAPIREPARTO PRESENTI E I LORO UFFICI:
@@ -149,6 +153,8 @@ async function svolgiRichiesta(env, cfg, R) {
   if (auto && !R.ricerca) {
     const { out: st, fonti } = await claudeWeb(cfg, `Sei Sofia, ricercatrice di AGENZIA MOMENTO AI. Prima della riunione studi l'argomento che Johnny ha dato, per contenuti social che devono FAR CRESCERE I FOLLOWER della pagina.
 Studia l'argomento A TUTTO CAMPO, non solo i problemi: novità e notizie recenti, tendenze, studi e report di settore, dati, come funziona davvero, strumenti e tecniche, confronti, errori comuni, miti da smontare, curiosità che pochi conoscono, casi ed esempi reali, e anche i problemi e le domande che le persone hanno (forum, domande frequenti, ricerche più comuni).
+Se la richiesta ha un obiettivo preciso (far prenotare, vendere, promuovere un evento o un servizio), l'obiettivo dello studio è QUELLO, non solo i follower.
+Poi studia COME lo comunicano i migliori: cerca le TIPOLOGIE di contenuto e gli STILI che profili e attività dello stesso settore usano per questo tipo di lavoro (per esempio: conto alla rovescia, dietro le quinte, prima e dopo, testimonianze, carosello che spiega, locandina informativa, domande e risposte, scena emotiva, offerta a tempo, serie a puntate). Per ognuna: com'è fatta (grafica e testo), dove l'hai vista, perché funziona, quando non funziona.
 Cerca sul web (italiano e inglese) fonti affidabili e recenti.
 Usa SOLO quello che trovi: niente numeri o fatti inventati. Un dato senza fonte non lo scrivi.`,
     `OGGI: ${new Date().toISOString().slice(0, 10)}
@@ -158,11 +164,12 @@ Rispondi SOLO JSON:
 {"sintesi": "5-8 frasi: il quadro completo dell'argomento oggi",
  "spunti": [{"tipo": "novita | tendenza | studio | come_funziona | strumento | tecnica | confronto | errore | mito | curiosita | caso_reale | problema | domanda", "cosa": "il fatto o l'idea, in una frase chiara", "perche_interessa": "perché chi scorre si ferma a guardarlo", "fonte": "url"}],
  "dati": [{"dato": "numero o risultato di uno studio o report di settore", "fonte": "url"}],
- "cosa_fa_crescere": ["cosa funziona oggi per far crescere una pagina su questo argomento (formati, ganci, tipi di contenuto), solo se trovato in una fonte"]}
-Da 12 a 18 spunti, di ALMENO 6 tipi diversi: i problemi sono solo uno dei tipi. Da 3 a 6 dati.`, 6);
+ "cosa_fa_crescere": ["cosa funziona oggi per far crescere una pagina su questo argomento (formati, ganci, tipi di contenuto), solo se trovato in una fonte"],
+ "tipologie": [{"nome": "nome breve della tipologia o dello stile", "come_e_fatta": "grafica, struttura e tono, in 1-2 frasi", "perche_funziona": "1 frase", "limiti": "quando non conviene", "esempio": "chi la usa o dove l'hai vista", "fonte": "url"}]}
+Da 12 a 18 spunti, di ALMENO 6 tipi diversi: i problemi sono solo uno dei tipi. Da 3 a 6 dati. Da 5 a 8 tipologie DAVVERO diverse tra loro.`, 6);
     if (!st || !(st.spunti || []).length) throw new Error('la ricerca non ha trovato materiale su questo argomento');
     await run(env, 'UPDATE riunioni SET ricerca=?, blocco_fino=NULL, tentativi=0, aggiornato=? WHERE id=?', JSON.stringify({ ...st, fonti: [...fonti.entries()].slice(0, 25).map(([u, t]) => ({ u, t })) }), ora(), R.id);
-    await log(env, null, 'ricerca', `🔎 riunione #${R.id}: studio fatto, ${(st.spunti || []).length} spunti (${[...new Set((st.spunti || []).map((x) => x.tipo))].length} tipi diversi) e ${(st.dati || []).length} dati di settore da ${fonti.size} fonti`);
+    await log(env, null, 'ricerca', `🔎 riunione #${R.id}: studio fatto, ${(st.spunti || []).length} spunti (${[...new Set((st.spunti || []).map((x) => x.tipo))].length} tipi diversi) ${(st.dati || []).length} dati di settore e ${(st.tipologie || []).length} tipologie di contenuto (${(st.tipologie || []).map((x) => x.nome).filter(Boolean).slice(0, 8).join(', ')}) da ${fonti.size} fonti`);
     return;
   }
   const studio = J(R.ricerca, null);
@@ -170,7 +177,8 @@ Da 12 a 18 spunti, di ALMENO 6 tipi diversi: i problemi sono solo uno dei tipi. 
 Fai la riunione operativa con i capireparto su QUEL cliente e prepara le 10 PROPOSTE MIGLIORI, dalla più forte alla più debole.${auto ? ` Johnny ti dà solo l'argomento e approva solo il contenuto finito: la proposta che indichi in "consigliata" PARTE DA SOLA, quindi sceglila con criterio.
 OBIETTIVO: far crescere i follower della pagina. Ogni proposta nasce da uno SPUNTO della RICERCA qui sotto e lascia a chi guarda qualcosa di utile o sorprendente, così segue la pagina per averne altri.
 Usa TUTTA la ricerca, non solo i problemi: le 10 proposte coprono tipi di spunto diversi (novità, tendenze, studi, come funziona, strumenti, tecniche, confronti, errori, miti, curiosità, casi reali, problemi). Al massimo 3 proposte sullo stesso tipo.
-Ogni proposta indica lo spunto da cui nasce e la fonte (url della ricerca). Vietate le proposte che non partono dalla ricerca. "consigliata" è quella con lo spunto più forte, utile e verificato per far crescere la pagina.` : ' Sceglie lui: tu non fai partire niente.'}
+Ogni proposta indica lo spunto da cui nasce e la fonte (url della ricerca). Vietate le proposte che non partono dalla ricerca.
+SCELTA DELLO STILE: la ricerca porta le TIPOLOGIE di contenuto che si usano per questo tipo di lavoro. In riunione le confrontate: le 10 proposte coprono ALMENO 5 tipologie diverse (campo "tipologia") e ognuna dice perché quella tipologia serve all'obiettivo. "consigliata" è la proposta con lo stile MIGLIORE per l'obiettivo della richiesta (prenotazioni, vendite, crescita…), per questo cliente e per i mezzi che ha; in "stile_scelto" scrivi quale tipologia ha vinto, perché ha battuto le altre e come si applica. Se servono più contenuti, lo stile scelto può combinare 2-3 tipologie con un ruolo ciascuna.` : ' Sceglie lui: tu non fai partire niente.'}
 REGOLA N.1: ogni proposta è un'idea DAVVERO diversa dalle altre nove (angolo, gancio, formato, struttura) e diversa da tutto ciò che l'agenzia ha già fatto, per questo cliente e per gli altri. Vietate le varianti della stessa idea.
 REGOLA N.3: se il lavoro è per il PROFILO PERSONALE DI JOHNNY, lui non gira mai niente: nei reel parla il suo avatar. Nessuna proposta può chiedergli riprese, set o girato. Solo se nella richiesta dice di avere già clip sue, le proposte si costruiscono su quelle clip.
 REGOLA N.2: niente fatti inventati. Le idee partono da ciò che è vero del cliente (scheda) e della sua nicchia; ciò che va verificato sul web lo scrivi in "da_verificare".
@@ -180,18 +188,21 @@ CLIENTI DELL'AGENZIA: ${clienti.map((c) => `#${c.id} ${c.nome}${c.nicchia ? ' ('
 ${C ? `CLIENTE SELEZIONATO DA JOHNNY: #${C.id} ${C.nome}\n${(C.scheda || '').slice(0, 3000)}` : ''}
 ${fatte.length ? `\nGIÀ PROPOSTO O FATTO DALL'AGENZIA (vietato riproporre o fare cose simili):\n- ${fatte.join('\n- ')}` : ''}
 ${precedente ? `\nPROPOSTE PRECEDENTI (Johnny le ha rimandate indietro: portane di nuove):\n${precedente}` : ''}
-${studio ? `\nRICERCA DI SOFIA (web, verificata; usa SOLO questi fatti):\n${studio.sintesi || ''}\nSPUNTI:\n${(studio.spunti || []).map((x, i) => `${i + 1}. [${x.tipo || ''}] ${x.cosa || ''}${x.perche_interessa ? ' · interessa perché: ' + x.perche_interessa : ''} (${x.fonte || ''})`).join('\n')}\nDATI DI SETTORE:\n${(studio.dati || []).map((x) => `- ${x.dato} (${x.fonte || ''})`).join('\n')}\nCOSA FA CRESCERE:\n${(studio.cosa_fa_crescere || []).map((x) => '- ' + x).join('\n')}` : ''}
+${studio ? `\nRICERCA DI SOFIA (web, verificata; usa SOLO questi fatti):\n${studio.sintesi || ''}\nSPUNTI:\n${(studio.spunti || []).map((x, i) => `${i + 1}. [${x.tipo || ''}] ${x.cosa || ''}${x.perche_interessa ? ' · interessa perché: ' + x.perche_interessa : ''} (${x.fonte || ''})`).join('\n')}\nDATI DI SETTORE:\n${(studio.dati || []).map((x) => `- ${x.dato} (${x.fonte || ''})`).join('\n')}\nCOSA FA CRESCERE:\n${(studio.cosa_fa_crescere || []).map((x) => '- ' + x).join('\n')}\nTIPOLOGIE DI CONTENUTO TROVATE (da confrontare per scegliere lo stile):\n${(studio.tipologie || []).map((x, i) => `${i + 1}. ${x.nome || ''}: ${x.come_e_fatta || ''} · funziona perché: ${x.perche_funziona || ''} · limiti: ${x.limiti || ''} · esempio: ${x.esempio || ''} (${x.fonte || ''})`).join('\n') || '(nessuna)'}` : ''}
 
 RICHIESTA DI JOHNNY: ${R.richiesta}
 
 Rispondi SOLO JSON:
 {"titolo": "titolo breve del lavoro", "cliente_id": numero o null,
- "proposte": [{"titolo": "max 8 parole", "formato": "reel | carosello | post | calendario", "gancio": "la prima frase o immagine che ferma chi scorre", "sintesi": "2 frasi: cosa si vede e perché funziona per questa nicchia", "passi": ["3-4 passaggi del contenuto"], "spunto": "lo spunto della ricerca da cui nasce (se c'è la ricerca)", "tipo_spunto": "novita | tendenza | studio | ... | problema", "fonte": "url della ricerca su cui si basa, o null", "da_verificare": ["fatti da controllare sul web"]}],
+ "proposte": [{"titolo": "max 8 parole", "formato": "reel | carosello | post | calendario", "gancio": "la prima frase o immagine che ferma chi scorre", "sintesi": "2 frasi: cosa si vede e perché funziona per questa nicchia", "passi": ["3-4 passaggi del contenuto"], "tipologia": "la tipologia di contenuto su cui si basa (tra quelle della ricerca)", "spunto": "lo spunto della ricerca da cui nasce (se c'è la ricerca)", "tipo_spunto": "novita | tendenza | studio | ... | problema", "fonte": "url della ricerca su cui si basa, o null", "da_verificare": ["fatti da controllare sul web"]}],
  "consigliata": 0,
+ "stile_scelto": {"tipologia": "quella che ha vinto (o le 2-3 combinate)", "perche": "perché batte le altre per questo obiettivo", "come_si_applica": "2-3 frasi operative: grafica, tono, struttura dei contenuti"},
  "messaggio": "1-2 frasi di Alba a Johnny"}
 "proposte" ha ESATTAMENTE 10 voci.`, { maxTokens: 9000 });
   // nella pagina: il formato come etichetta, il gancio dentro la sintesi
-  const proposte = (out.proposte || []).slice(0, 10).map((x) => ({ ...x, tempi: x.formato || undefined, sintesi: `${x.spunto ? 'Nasce da: ' + x.spunto + '. ' : ''}${x.gancio ? 'Gancio: “' + x.gancio + '”. ' : ''}${x.sintesi || ''}${x.fonte ? ' Fonte: ' + x.fonte : ''}` }));
+  const scelto = out.stile_scelto?.tipologia ? { tipologia: String(out.stile_scelto.tipologia).slice(0, 200), perche: String(out.stile_scelto.perche || '').slice(0, 500), come_si_applica: String(out.stile_scelto.come_si_applica || '').slice(0, 700) } : null;
+  if (scelto) await log(env, null, 'capo', `🧭 riunione #${R.id}: stile scelto «${scelto.tipologia}». ${scelto.perche.slice(0, 180)}`);
+  const proposte = (out.proposte || []).slice(0, 10).map((x, k) => ({ ...x, ...(scelto && k === (Number(out.consigliata) || 0) ? { stile_scelto: scelto } : {}), tempi: x.formato || undefined, sintesi: `${x.tipologia ? 'Tipologia: ' + x.tipologia + '. ' : ''}${x.spunto ? 'Nasce da: ' + x.spunto + '. ' : ''}${x.gancio ? 'Gancio: “' + x.gancio + '”. ' : ''}${x.sintesi || ''}${x.fonte ? ' Fonte: ' + x.fonte : ''}` }));
   if (proposte.length < 2) throw new Error('la riunione non ha prodotto abbastanza proposte');
   await run(env, `UPDATE riunioni SET stato='proposte', titolo=?, verbale=?, proposte=?, consigliata=?, messaggio=?, cliente_id=COALESCE(cliente_id, ?), errore=NULL, blocco_fino=NULL, fine_visiva=?, aggiornato=? WHERE id=?`,
     String(out.titolo || R.titolo).slice(0, 120), '[]', JSON.stringify(proposte), Number(out.consigliata) || 0, String(out.messaggio || ''), Number(out.cliente_id) || null, ora(), ora(), R.id);
@@ -224,7 +235,9 @@ ${REGOLE_PIANO}`,
   `${C ? `CLIENTE: #${C.id} ${C.nome}\n${(C.scheda || '').slice(0, 3000)}\n` : ''}RICHIESTA ORIGINALE DI JOHNNY: ${R.richiesta}
 PROPOSTA SCELTA: ${JSON.stringify(P)}${modifica ? `\nMODIFICHE DI JOHNNY (da rispettare alla lettera): ${modifica}` : ''}
 ${(() => { const st = J(R.ricerca, null); if (!st) return ''; const pb = (st.spunti || []).find((x) => P.fonte && x.fonte === P.fonte);
-  return `\nRICERCA GIÀ FATTA DA SOFIA (mettila nei brief: obiettivo crescita dei follower, il contenuto sviluppa questo spunto citando solo questi fatti):\nQUADRO: ${st.sintesi || ''}\nSPUNTO: ${P.spunto || pb?.cosa || ''}\nPERCHÉ INTERESSA: ${pb?.perche_interessa || ''}\nFONTE: ${P.fonte || pb?.fonte || ''}\nDATI DI SETTORE: ${(st.dati || []).slice(0, 5).map((x) => x.dato + ' (' + (x.fonte || '') + ')').join('; ')}`; })()}
+  return `\nRICERCA GIÀ FATTA DA SOFIA (mettila nei brief: obiettivo crescita dei follower, il contenuto sviluppa questo spunto citando solo questi fatti):\nQUADRO: ${st.sintesi || ''}\nSPUNTO: ${P.spunto || pb?.cosa || ''}\nPERCHÉ INTERESSA: ${pb?.perche_interessa || ''}\nFONTE: ${P.fonte || pb?.fonte || ''}\nDATI DI SETTORE: ${(st.dati || []).slice(0, 5).map((x) => x.dato + ' (' + (x.fonte || '') + ')').join('; ')}\nTIPOLOGIE CONFRONTATE IN RIUNIONE: ${(st.tipologie || []).map((x) => x.nome).filter(Boolean).join(', ')}`; })()}
+${P.stile_scelto ? `STILE SCELTO IN RIUNIONE: ${P.stile_scelto.tipologia}. PERCHÉ: ${P.stile_scelto.perche} COME SI APPLICA: ${P.stile_scelto.come_si_applica}` : P.tipologia ? `STILE SCELTO IN RIUNIONE: ${P.tipologia}` : ''}
+IL BRIEFING: dopo la scelta dello stile fate il briefing per gli uffici. Il "brief" di "post", le "note" di "avatar" e il "prompt" di "reel" sono quel briefing e hanno SEMPRE queste voci, in quest'ordine: OBIETTIVO (cosa deve fare chi guarda) · PUBBLICO (a chi parliamo) · STILE SCELTO E PERCHÉ (la tipologia vincente e le altre scartate in una riga) · COME SI APPLICA (grafica, tono, struttura) · PIANO DEI CONTENUTI (per ognuno: tipo, idea, leva; tutti diversi) · DATI VERI DA USARE (solo quelli della richiesta o della copertina) · DA EVITARE.
 
 Rispondi SOLO JSON: {"piano": ${SCHEMA_PIANO}, "messaggio": "1 frase: cosa parte"}`, { maxTokens: 8000 });
   if (!out.piano) throw new Error('piano non prodotto');
