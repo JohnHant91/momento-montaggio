@@ -246,6 +246,17 @@ let gs = await W.fetch(new Request('https://x' + su.pathname + su.search), env, 
 gs = await W.fetch(new Request('https://x' + su.pathname + '?f=no'), env, {}); ok(gs.status === 403, 'senza firma no');
 P = (await chiama('/api/post/' + pid2)).j; ok(P.contenuti.post[0].ig_stato === 'programmato' && P.instagram.suo_profilo, 'la pagina mostra lo stato su Instagram');
 
+// CAMPIONE PRIMA DEL LOTTO: una serie lunga parte con 3 contenuti di prova, il resto aspetta la decisione di Johnny
+r = await chiama('/api/capo', { method: 'POST', body: { testo: 'per il mio profilo personale fammi 23 post sui droni in inverno' } });
+{ const ids = r.j.post_tutti || [], righe = ids.map((i) => env.DB._db.prepare('SELECT numero, stato, campione_di, brief FROM post_lavori WHERE id=?').get(i));
+  ok(righe.map((x) => x.numero).join('+') === '3+10+10' && righe[0].stato === 'in_corso' && righe[1].stato === 'attesa' && righe[2].campione_di === ids[0] && /^CAMPIONE DI STILE/.test(righe[0].brief), 'serie di 23: campione di 3, poi 10 + 10 in attesa ' + JSON.stringify(righe.map((x) => [x.numero, x.stato])));
+  env.DB._db.prepare("UPDATE post_lavori SET stato='da_vedere', fase='fatto', contenuti=? WHERE id=?").run(JSON.stringify({ post: [{ n: 1, stato: 'approvato', tipo: 'post', titolo: 'Batterie al freddo' }, { n: 2, stato: 'approvato', tipo: 'post', titolo: 'Nebbia' }] }), ids[0]);
+  await chiama('/api/post/' + ids[0] + '/finale', { method: 'POST', body: { n: 1, azione: 'approva' } });
+  ok(env.DB._db.prepare('SELECT stato FROM post_lavori WHERE id=?').get(ids[1]).stato === 'attesa', 'campione deciso a metà: il resto aspetta ancora');
+  await chiama('/api/post/' + ids[0] + '/finale', { method: 'POST', body: { n: 2, azione: 'scarta' } });
+  const dopo = env.DB._db.prepare('SELECT stato, brief FROM post_lavori WHERE id=?').get(ids[2]);
+  ok(dopo.stato === 'in_corso' && /CAMPIONE APPROVATO DA JOHNNY/.test(dopo.brief) && /Batterie al freddo/.test(dopo.brief) && /SCARTATI DA JOHNNY[^.]*Nebbia/.test(dopo.brief), 'campione deciso: il resto parte con lo stile approvato e sa cosa è stato scartato');
+  env.DB._db.prepare('DELETE FROM post_lavori WHERE id IN (' + ids.join(',') + ')').run(); }
 r = await chiama('/api/capo', { method: 'POST', body: { testo: 'per il mio profilo personale fammi 2 caroselli sugli errori nei preventivi delle agenzie' } });
 ok(r.j.post && !r.j.avatar && !r.j.riunione, 'Alba: "caroselli per il mio profilo" parte nel comparto Post (#' + r.j.post + ')');
 P = (await chiama('/api/post/' + r.j.post)).j; ok(P.numero === 2 && P.tipo === 'carosello' && P.cliente_id === 3, 'due caroselli sul tuo profilo ' + JSON.stringify([P.numero, P.tipo, P.cliente_id]));

@@ -4,7 +4,7 @@
 //  3. Ada guarda le foto che Johnny ha scattato (cartella pCloud) e sceglie le migliori, con lo spazio per i testi.
 //  4. Pietro scrive i caroselli slide per slide (con la foto di ogni slide), Giulia caption e hashtag. Johnny approva.
 //  5. Canva: i caroselli si impaginano su Canva (li crea Claude con Canva collegato) e tornano qui come PNG + link modificabile.
-import { all, one, run, J, ora, configurazione, log, intermedie, calendarioDelLavoro } from './db.js';
+import { all, one, run, J, ora, configurazione, log, intermedie, calendarioDelLavoro, parti } from './db.js';
 import * as S from './servizi.js';
 import { SKILL } from './skill_testi.js';
 import { chi } from './consumi.js';
@@ -27,6 +27,7 @@ async function _schemaPost(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS post_lavori (id INTEGER PRIMARY KEY AUTOINCREMENT, cliente_id INTEGER, cliente TEXT, nicchia TEXT, tipo TEXT DEFAULT 'carosello',
     numero INTEGER DEFAULT 3, slide INTEGER DEFAULT 7, brief TEXT, pcloud TEXT, esempi TEXT, note TEXT, fase TEXT NOT NULL DEFAULT 'ricerca', stato TEXT NOT NULL DEFAULT 'in_corso',
     virali TEXT, studio TEXT, foto TEXT, contenuti TEXT, canva TEXT, slide_file TEXT, errore TEXT, tentativi INTEGER DEFAULT 0, blocco_fino TEXT, riunione_id INTEGER, creato TEXT, aggiornato TEXT)`).run();
+  await env.DB.prepare('ALTER TABLE post_lavori ADD COLUMN campione_di INTEGER').run().catch(() => {}); // il lavoro aspetta che Johnny approvi il campione (un altro lavoro, di 3 contenuti)
 }
 
 export async function nuovoLavoroPost(env, d) {
@@ -37,8 +38,26 @@ export async function nuovoLavoroPost(env, d) {
     ['carosello', 'post', 'misto'].includes(d.tipo) ? d.tipo : 'carosello', Math.min(12, Math.max(1, Number(d.numero) || 3)), Math.min(10, Math.max(2, Number(d.slide) || 7)),
     String(d.brief || '').slice(0, 12000), String(d.pcloud || '').trim() || null, JSON.stringify((d.esempi || []).filter((x) => /^https:\/\//.test(x)).slice(0, 10)),
     String(d.note || '').slice(0, 2000), d.riunione || null, ora(), ora());
+  if (d.campione_di) { // il resto della serie: fermo finché Johnny non approva il campione
+    await run(env, "UPDATE post_lavori SET stato='attesa', campione_di=? WHERE id=?", Number(d.campione_di), r.id);
+    await log(env, null, 'scout_ig', `⏸ lavoro post #${r.id} per ${C?.nome || d.cliente || 'cliente'}: ${d.numero} contenuti in attesa del campione (#${d.campione_di})`);
+    return r.id;
+  }
   await log(env, null, 'scout_ig', `🗂️ nuovo lavoro post #${r.id} per ${C?.nome || d.cliente || 'cliente'}: ${d.numero || 3} ${d.tipo || 'carosello'}, cerco i più virali della nicchia`);
   return r.id;
+}
+
+// UNA SERIE DI POST: sopra i 4 contenuti prima parte un CAMPIONE di 3. Johnny lo guarda: se va bene, il resto (blocchi da 10) parte con quello stile.
+// Così uno stile sbagliato costa 3 contenuti da rifare, non tutta la serie.
+export async function nuovaSeriePost(env, d) {
+  const tot = Math.min(100, Math.max(1, Number(d.numero) || 3));
+  const P = tot > 4 ? [3, ...parti(tot - 3, 10)] : [tot], ids = [];
+  for (const [k, n] of P.entries()) {
+    const testa = P.length === 1 ? '' : k === 0 ? `CAMPIONE DI STILE: questi ${n} contenuti sono la prova di una serie di ${tot}. Johnny li guarda e, se vanno bene, il resto della serie prende questo stile. Fai ${n} contenuti diversi tra loro per idea e composizione${d.tipo === 'misto' ? ' (almeno un post e un carosello)' : ''}, curati al massimo. `
+      : `PARTE ${k} DI ${P.length - 1} del resto di una serie di ${tot} (dopo un campione di 3 già approvato): questi ${n} contenuti devono essere diversi dal campione e da quelli delle altre parti (idee, ganci, leve). `;
+    ids.push(await nuovoLavoroPost(env, { ...d, numero: n, brief: testa + String(d.brief || ''), campione_di: k > 0 ? ids[0] : null }));
+  }
+  return ids;
 }
 
 // ------------------------------------------------------------------ 1. post e caroselli virali
@@ -361,6 +380,7 @@ export async function apiPost(req, env, p, m, json) {
     else if (d.azione === 'rifai') {
       const nota = String(d.nota || '').trim().slice(0, 1500);
       if (nota.length < 3) return json({ errore: 'scrivi cosa cambiare' }, 400);
+      Ct.correzioni = [...(Ct.correzioni || []), nota].slice(-8); // servono al resto della serie, se questo lavoro è un campione
       const cfg = chi(await configurazione(env), { area: 'post', agente: 'caroselli', cliente_id: P.cliente_id });
       const { nota_chiara, finale, approvato_il, ...pulito } = x;
       const out = await S.claude(cfg, `Sei il copy dei caroselli di AGENZIA MOMENTO AI. Johnny ha visto il post impaginato e chiede modifiche: applicale ESATTAMENTE, il resto resta com'è. Stesso formato JSON del post (stessi campi, stessi nomi dei modelli di slide: ${Object.keys(MODELLI).join(', ')}). Solo fatti veri già presenti nel post o detti da Johnny.`,
@@ -375,6 +395,17 @@ export async function apiPost(req, env, p, m, json) {
     const restano = (Ct.post || []).some((y) => y.stato === 'approvato' && !y.finale); // quando hai deciso tutto il lavoro è chiuso: niente più "da guardare"
     await run(env, 'UPDATE post_lavori SET contenuti=?, stato=CASE WHEN ? = 0 AND stato=\'da_vedere\' THEN \'fatto\' ELSE stato END, aggiornato=? WHERE id=?', JSON.stringify(Ct), restano ? 1 : 0, ora(), P.id);
     await log(env, null, 'caroselli', `${x.finale === 'approvato' ? '✅' : '🗑'} post #${P.id}.${x.n} ${x.finale} da Johnny`);
+    if (!restano) { // questo lavoro era un campione? Deciso tutto: il resto della serie parte, con ciò che Johnny ha approvato, scartato e corretto
+      const att = await all(env, "SELECT id, numero FROM post_lavori WHERE campione_di=? AND stato='attesa'", P.id).catch(() => []);
+      if (att.length) {
+        const si = (Ct.post || []).filter((y) => y.finale === 'approvato'), no = (Ct.post || []).filter((y) => y.finale === 'scartato');
+        if (si.length) {
+          const nota = `\nCAMPIONE APPROVATO DA JOHNNY: questo è lo stile giusto (stesso tono, stessa cura, stessa ricchezza grafica). Idee già usate, da NON ripetere: ${si.map((y) => `«${String(y.titolo || '').slice(0, 80)}» (${y.tipo || 'post'})`).join('; ')}.${no.length ? ` SCARTATI DA JOHNNY, non fare contenuti così: ${no.map((y) => `«${String(y.titolo || '').slice(0, 80)}»`).join('; ')}.` : ''}${(Ct.correzioni || []).length ? ` CORREZIONI CHE JOHNNY HA CHIESTO SUL CAMPIONE, da applicare a tutti: ${Ct.correzioni.map((c) => String(c).replace(/[\[\]\n]/g, ' ')).join(' / ')}.` : ''}`;
+          for (const a of att) await run(env, "UPDATE post_lavori SET stato='in_corso', brief=brief || ?, aggiornato=? WHERE id=?", nota, ora(), a.id);
+          await log(env, null, 'caroselli', `▶️ campione #${P.id} approvato (${si.length} su ${(Ct.post || []).length}): parte il resto della serie, ${att.reduce((s, a) => s + (a.numero || 0), 0)} contenuti in ${att.length} ${att.length === 1 ? 'lavoro' : 'lavori'}`);
+        } else await log(env, null, 'caroselli', `⏸ campione #${P.id} scartato per intero: il resto della serie (${att.length} lavori) resta fermo. Rilancia la richiesta o elimina i lavori in attesa`, 'warn');
+      }
+    }
     // DECISIONE DI JOHNNY: l'approvazione basta. Chiara programma subito l'uscita su Instagram alla data che ha scelto (storie comprese).
     // Se Instagram non è collegato o qualcosa va storto, il contenuto resta in Pronti da programmare a mano.
     let programmato = null;

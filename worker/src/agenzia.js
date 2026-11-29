@@ -6,7 +6,7 @@ import { all, one, run, J, ora, configurazione, log, riferimentiCliente, CTX, BL
 import * as S from './servizi.js';
 import { SKILL } from './skill_testi.js';
 import { nuovoPianoAvatar, instagram } from './avatar.js';
-import { nuovoLavoroPost } from './post.js';
+import { nuovoLavoroPost, nuovaSeriePost } from './post.js';
 import { pulisci, trovaCartella } from './archivio.js';
 import { GENERI, rilevaStile } from './stili.js';
 import { TEMI } from './impagina.js';
@@ -359,7 +359,13 @@ export async function eseguiPiano(env, out, testo, clienteId, origine = '') {
   }
   if (cid && !(await cliente(env, cid))) cid = null;
   const creati = [];
-  for (const x of (out.incarichi || []).slice(0, 12)) {
+  // i contenuti li produce il comparto (post, avatar, reel): gli incarichi che li riscriverebbero come testi, calendari, piani o modelli sono doppioni e non partono.
+  // Restano la scheda del cliente e ciò che riguarda gestionale, contabilità, sito e prenotazioni.
+  const produce = !!(out.post?.brief || out.avatar?.argomento || out.reel?.prompt);
+  const serve = (x) => !produce || ['gestionale', 'contabilita', 'web', 'booking'].includes(SQUADRA[agId(x.agente)]?.u) || /scheda/i.test(String(x.titolo || ''));
+  const saltati = (out.incarichi || []).filter((x) => !serve(x));
+  if (saltati.length) await log(env, null, 'capo', `✂️ ${saltati.length} incarichi doppioni non partono (il contenuto lo produce già il comparto): ${saltati.map((x) => String(x.titolo || '').slice(0, 50)).join(' · ').slice(0, 300)}`);
+  for (const x of (out.incarichi || []).filter(serve).slice(0, 12)) {
     if (!DELEGABILI.includes(agId(x.agente))) continue;
     const dip = Number.isInteger(x.dopo) && creati[x.dopo] ? creati[x.dopo] : null;
     const r = await one(env, 'INSERT INTO incarichi (agente, cliente_id, titolo, brief, dipende_da, creato, aggiornato) VALUES (?,?,?,?,?,?,?) RETURNING id',
@@ -425,8 +431,8 @@ export async function eseguiPiano(env, out, testo, clienteId, origine = '') {
   }
   let post = null; const postTutti = [];
   if (out.post?.brief) {
-    const nomeC = (cid ? (await cliente(env, cid))?.nome : '') || 'Cliente', P = parti(Math.min(100, Math.max(1, Number(out.post.numero) || 3)), 10);
-    for (const [k, n] of P.entries()) postTutti.push(await nuovoLavoroPost(env, { ...out.post, numero: n, brief: (P.length > 1 ? `PARTE ${k + 1} DI ${P.length} di una serie: questi ${n} contenuti devono essere diversi da quelli delle altre parti. ` : '') + out.post.brief, cliente_id: cid || null, cliente: nomeC, pcloud: /code=/.test(out.post.pcloud || '') ? out.post.pcloud : null }));
+    const nomeC = (cid ? (await cliente(env, cid))?.nome : '') || 'Cliente';
+    postTutti.push(...await nuovaSeriePost(env, { ...out.post, cliente_id: cid || null, cliente: nomeC, pcloud: /code=/.test(out.post.pcloud || '') ? out.post.pcloud : null }));
     post = postTutti[0];
   }
   await log(env, null, 'capo', `🧭 ${creati.length} incarichi assegnati${reel ? ', 1 reel' : ''}${piano ? ', 1 piano copioni' : ''}${avatarTutti.length ? `, reel con avatar in ${avatarTutti.length} ${avatarTutti.length === 1 ? 'lavoro' : 'lavori'}` : ''}${postTutti.length ? `, post e caroselli in ${postTutti.length} ${postTutti.length === 1 ? 'lavoro' : 'lavori'}` : ''}: ${String(testo).slice(0, 80)}`);
@@ -557,7 +563,7 @@ export async function apiAgenzia(req, env, p, m, json) {
 
   // clienti
   if (p === '/api/clienti' && m === 'GET') { await schemaChiara(env); }
-  if (p === '/api/clienti' && m === 'GET') return json(await all(env, "SELECT id, nome, nicchia, gest_id, (scheda IS NOT NULL) AS ha_scheda, (json_extract(domande, '$.stato') IN ('da_fare','pronte')) AS ha_domande, aggiornato FROM clienti ORDER BY nome"));
+  if (p === '/api/clienti' && m === 'GET') return json(await all(env, "SELECT id, nome, nicchia, gest_id, dati_fissi, (scheda IS NOT NULL) AS ha_scheda, (json_extract(domande, '$.stato') IN ('da_fare','pronte')) AS ha_domande, aggiornato FROM clienti ORDER BY nome"));
   if (p === '/api/clienti' && m === 'POST') {
     const d = await corpo();
     const nome = String(d.nome || '').trim();
@@ -605,6 +611,16 @@ export async function apiAgenzia(req, env, p, m, json) {
     const ctx = CTX.get(req);
     if (ctx) { ctx.waitUntil(lavoro()); return json({ ok: true, id: idq }); }
     await lavoro(); return json({ ok: true, id: idq, ...((await env.VIDEO.get(chiaveq, 'json')) || {}) });
+  }
+  const kf = p.match(/^\/api\/clienti\/(\d+|mio)\/dati-fissi$/);
+  if (kf && m === 'POST') { // i dati che valgono per ogni evento del cliente (luogo, come si prenota)
+    await schemaChiara(env);
+    const idc = kf[1] === 'mio' ? Number((await configurazione(env)).IG_CLIENTE_ID) : Number(kf[1]), d = await req.json().catch(() => ({}));
+    const C = idc ? await one(env, 'SELECT id, dati_fissi FROM clienti WHERE id=?', idc) : null; if (!C) return json({ errore: 'cliente non trovato' }, 404);
+    const t = (x) => String(x || '').replace(/[\[\]|\n]/g, ' ').trim().slice(0, 260), F = { ...(J(C.dati_fissi, {}) || {}) };
+    for (const k of ['luogo', 'prenota']) if (t(d[k])) F[k] = t(d[k]);
+    await run(env, 'UPDATE clienti SET dati_fissi=? WHERE id=?', JSON.stringify(F), C.id);
+    return json({ ok: true, dati_fissi: F });
   }
   const ki = p.match(/^\/api\/clienti\/(\d+)\/stile-immagine$/);
   if (ki) {

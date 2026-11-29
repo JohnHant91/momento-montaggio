@@ -17,6 +17,8 @@ async function _schemaChiara(env) {
   await env.DB.prepare('ALTER TABLE clienti ADD COLUMN insight TEXT').run().catch(() => {});
   await env.DB.prepare('ALTER TABLE clienti ADD COLUMN stile_post TEXT').run().catch(() => {}); // lo stile grafico dei post ricavato da un'immagine di esempio caricata da Johnny // i numeri del profilo letti da Chiara (orari, formati, contenuti migliori) // reel di riferimento fissi del cliente (link)
   await env.DB.prepare('ALTER TABLE clienti ADD COLUMN ig_user_id TEXT').run().catch(() => {});
+  await env.DB.prepare('ALTER TABLE clienti ADD COLUMN dati_fissi TEXT').run().catch(() => {}); // luogo e modo di prenotare: non cambiano a ogni evento, Johnny non li riscrive
+  await env.DB.prepare('ALTER TABLE clienti ADD COLUMN stile_vincente TEXT').run().catch(() => {}); // lo stile di contenuti scelto in riunione per questo cliente
   await env.DB.prepare('ALTER TABLE clienti ADD COLUMN ig_username TEXT').run().catch(() => {});
 }
 

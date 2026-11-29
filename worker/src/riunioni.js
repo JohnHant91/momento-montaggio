@@ -9,7 +9,7 @@ import { SQUADRA, DELEGABILI, agId, cliente, eseguiPiano, HA_CLIP } from './agen
 import { GENERI } from './stili.js';
 import { nuovoPianoAvatar, richiestaProfilo, claudeWeb } from './avatar.js';
 import { chi } from './consumi.js';
-import { nuovoLavoroPost } from './post.js';
+import { nuovaSeriePost } from './post.js';
 
 // capireparto: [ufficio, id agente, nome, ruolo]
 export const CAPI = [
@@ -84,8 +84,7 @@ export async function chiediDirettrice(env, testo, clienteId) {
     const tipo = /carosell|slide/i.test(testo) ? 'carosello' : 'post';
     const pc = (testo.match(/https:\/\/\S*pcloud\S*code=\S+/) || [])[0] || null;
     // più di 10 contenuti: più lavori da 10 (un lavoro solo ne taglierebbe una parte), ognuno sa di essere una parte della serie
-    const Pz = parti(prof.numero, 10), ids = [];
-    for (const [k, n] of Pz.entries()) ids.push(await nuovoLavoroPost(env, { cliente_id: Number(cfgP.IG_CLIENTE_ID) || null, cliente: 'Johnny · profilo Instagram', tipo, numero: n, brief: (Pz.length > 1 ? `PARTE ${k + 1} DI ${Pz.length} di una serie di ${prof.numero}: questi ${n} contenuti devono essere diversi da quelli delle altre parti (angoli, ganci e temi diversi). ` : '') + testo, pcloud: pc }));
+    const ids = await nuovaSeriePost(env, { cliente_id: Number(cfgP.IG_CLIENTE_ID) || null, cliente: 'Johnny · profilo Instagram', tipo, numero: prof.numero, brief: testo, pcloud: pc }), Pz = ids;
     const id = ids[0];
     const risposta = `Ricevuto: ${prof.numero} ${tipo === 'carosello' ? 'caroselli' : 'post'} per il tuo profilo su "${prof.argomento}"${Pz.length > 1 ? ` (divisi in ${Pz.length} lavori, li trovi tutti in In lavorazione)` : ''}. Ines e Tea cercano i più virali della nicchia, Iris li studia${pc ? ', Ada sceglie le tue foto' : ''}, Pietro e Giulia scrivono slide e caption. Te li porto da approvare in "Tocca a te", poi si impaginano su Canva e decidi tu quando pubblicarli.`;
     await run(env, 'INSERT INTO chat (canale, ruolo, testo, quando) VALUES (?,?,?,?)', 'capo', 'assistant', risposta, ora());
@@ -150,6 +149,21 @@ async function svolgiRichiesta(env, cfg, R) {
   const auto = !(await intermedie(env));
   // PRIMA LA RICERCA: Johnny dà solo l'argomento, quindi le proposte devono nascere da problemi veri e da dati di settore, non da idee a tavolino.
   // Si fa una volta sola per riunione (resta salvata: se la riunione riparte non si ripaga) e le proposte arrivano al giro dopo.
+  // Alba parte da sola con la proposta migliore: ne bastano 3 (quella scelta e due riserve). Dieci servono solo quando sceglie Johnny.
+  const nProp = auto ? 3 : 10;
+  // RICERCA RIUSATA: stesso cliente e stesso tema negli ultimi 30 giorni → si riprende lo studio già fatto, niente nuova ricerca web
+  if (auto && !R.ricerca) {
+    const tema = (t) => { const s = String(t || '').replace(/\[[^\]]*\]/g, ' ').replace(/DATI DELL.EVENTO[^\n]*/g, ' '); const a = (s.match(/ su ([^\n]+)/) || [])[1] || s.split('\n')[0];
+      return new Set((a.toLowerCase().match(/[a-zàèéìòù]{5,}/g) || []).filter((w) => !['cliente', 'profilo', 'caroselli', 'carosello', 'storie', 'giorno', 'dobbiamo', 'contenuti', 'obiettivo', 'dicembre', 'gennaio'].includes(w))); };
+    const mio = tema(R.richiesta);
+    const prec = await all(env, 'SELECT id, richiesta, ricerca, creato FROM riunioni WHERE id<>? AND ricerca IS NOT NULL AND cliente_id IS ? AND creato > ? ORDER BY id DESC LIMIT 12', R.id, R.cliente_id || null, new Date(Date.now() - 30 * 86400e3).toISOString()).catch(() => []);
+    const simile = mio.size >= 3 ? prec.find((x) => { const b = tema(x.richiesta), comuni = [...mio].filter((w) => b.has(w)).length; return comuni >= 3 && comuni / Math.min(mio.size, b.size || 1) >= 0.6; }) : null;
+    if (simile) {
+      await run(env, 'UPDATE riunioni SET ricerca=?, blocco_fino=NULL, tentativi=0, aggiornato=? WHERE id=?', simile.ricerca, ora(), R.id);
+      await log(env, null, 'ricerca', `♻️ riunione #${R.id}: stesso tema della riunione #${simile.id} del ${String(simile.creato).slice(0, 10)}, riuso quello studio (nessuna nuova ricerca web)`);
+      return;
+    }
+  }
   if (auto && !R.ricerca) {
     const { out: st, fonti } = await claudeWeb(cfg, `Sei Sofia, ricercatrice di AGENZIA MOMENTO AI. Prima della riunione studi l'argomento che Johnny ha dato, per contenuti social che devono FAR CRESCERE I FOLLOWER della pagina.
 Studia l'argomento A TUTTO CAMPO, non solo i problemi: novità e notizie recenti, tendenze, studi e report di settore, dati, come funziona davvero, strumenti e tecniche, confronti, errori comuni, miti da smontare, curiosità che pochi conoscono, casi ed esempi reali, e anche i problemi e le domande che le persone hanno (forum, domande frequenti, ricerche più comuni).
@@ -174,20 +188,21 @@ Da 12 a 18 spunti, di ALMENO 6 tipi diversi: i problemi sono solo uno dei tipi. 
   }
   const studio = J(R.ricerca, null);
   const out = await S.claude(cfg, `Sei Alba, Direttrice di AGENZIA MOMENTO AI (agenzia di marketing, social media e creazione di contenuti). Johnny (il titolare) ti ha dato un comando.
-Fai la riunione operativa con i capireparto su QUEL cliente e prepara le 10 PROPOSTE MIGLIORI, dalla più forte alla più debole.${auto ? ` Johnny ti dà solo l'argomento e approva solo il contenuto finito: la proposta che indichi in "consigliata" PARTE DA SOLA, quindi sceglila con criterio.
+Fai la riunione operativa con i capireparto su QUEL cliente e prepara le ${nProp} PROPOSTE MIGLIORI, dalla più forte alla più debole.${auto ? ` Johnny ti dà solo l'argomento e approva solo il contenuto finito: la proposta che indichi in "consigliata" PARTE DA SOLA, quindi sceglila con criterio.
 OBIETTIVO: far crescere i follower della pagina. Ogni proposta nasce da uno SPUNTO della RICERCA qui sotto e lascia a chi guarda qualcosa di utile o sorprendente, così segue la pagina per averne altri.
-Usa TUTTA la ricerca, non solo i problemi: le 10 proposte coprono tipi di spunto diversi (novità, tendenze, studi, come funziona, strumenti, tecniche, confronti, errori, miti, curiosità, casi reali, problemi). Al massimo 3 proposte sullo stesso tipo.
+Usa TUTTA la ricerca, non solo i problemi: le ${nProp} proposte partono da tipi di spunto diversi (novità, tendenze, studi, come funziona, strumenti, tecniche, confronti, errori, miti, curiosità, casi reali, problemi).
 Ogni proposta indica lo spunto da cui nasce e la fonte (url della ricerca). Vietate le proposte che non partono dalla ricerca.
-SCELTA DELLO STILE: la ricerca porta le TIPOLOGIE di contenuto che si usano per questo tipo di lavoro. In riunione le confrontate: le 10 proposte coprono ALMENO 5 tipologie diverse (campo "tipologia") e ognuna dice perché quella tipologia serve all'obiettivo. "consigliata" è la proposta con lo stile MIGLIORE per l'obiettivo della richiesta (prenotazioni, vendite, crescita…), per questo cliente e per i mezzi che ha; in "stile_scelto" scrivi quale tipologia ha vinto, perché ha battuto le altre e come si applica. Se servono più contenuti, lo stile scelto può combinare 2-3 tipologie con un ruolo ciascuna.` : ' Sceglie lui: tu non fai partire niente.'}
-REGOLA N.1: ogni proposta è un'idea DAVVERO diversa dalle altre nove (angolo, gancio, formato, struttura) e diversa da tutto ciò che l'agenzia ha già fatto, per questo cliente e per gli altri. Vietate le varianti della stessa idea.
+SCELTA DELLO STILE: la ricerca porta le TIPOLOGIE di contenuto che si usano per questo tipo di lavoro. In riunione le confrontate TUTTE (nel confronto entrano tutte le tipologie trovate, anche quelle che non diventano una proposta): le ${nProp} proposte usano ${nProp} tipologie diverse (campo "tipologia") e ognuna dice perché quella tipologia serve all'obiettivo. "consigliata" è la proposta con lo stile MIGLIORE per l'obiettivo della richiesta (prenotazioni, vendite, crescita…), per questo cliente e per i mezzi che ha; in "stile_scelto" scrivi quale tipologia ha vinto, perché ha battuto le altre e come si applica. Se servono più contenuti, lo stile scelto può combinare 2-3 tipologie con un ruolo ciascuna.` : ' Sceglie lui: tu non fai partire niente.'}
+REGOLA N.1: ogni proposta è un'idea DAVVERO diversa dalle altre (angolo, gancio, formato, struttura) e diversa da tutto ciò che l'agenzia ha già fatto, per questo cliente e per gli altri. Vietate le varianti della stessa idea.
 REGOLA N.3: se il lavoro è per il PROFILO PERSONALE DI JOHNNY, lui non gira mai niente: nei reel parla il suo avatar. Nessuna proposta può chiedergli riprese, set o girato. Solo se nella richiesta dice di avere già clip sue, le proposte si costruiscono su quelle clip.
 REGOLA N.2: niente fatti inventati. Le idee partono da ciò che è vero del cliente (scheda) e della sua nicchia; ciò che va verificato sul web lo scrivi in "da_verificare".
-Se Johnny chiede UN contenuto (un reel, un post, un carosello) le 10 proposte sono 10 idee per quel contenuto. Se chiede PIÙ contenuti o un periodo, sono 10 linee di calendario editoriale diverse (ognuna con i suoi contenuti in sintesi).`,
+Se Johnny chiede UN contenuto (un reel, un post, un carosello) le ${nProp} proposte sono ${nProp} idee per quel contenuto. Se chiede PIÙ contenuti o un periodo, sono ${nProp} linee di calendario editoriale diverse (ognuna con i suoi contenuti in sintesi).`,
   `OGGI: ${new Date().toISOString().slice(0, 10)}
 CLIENTI DELL'AGENZIA: ${clienti.map((c) => `#${c.id} ${c.nome}${c.nicchia ? ' (' + c.nicchia + ')' : ''}`).join('; ') || 'nessuno'}
 ${C ? `CLIENTE SELEZIONATO DA JOHNNY: #${C.id} ${C.nome}\n${(C.scheda || '').slice(0, 3000)}` : ''}
 ${fatte.length ? `\nGIÀ PROPOSTO O FATTO DALL'AGENZIA (vietato riproporre o fare cose simili):\n- ${fatte.join('\n- ')}` : ''}
 ${precedente ? `\nPROPOSTE PRECEDENTI (Johnny le ha rimandate indietro: portane di nuove):\n${precedente}` : ''}
+${(() => { const sv = J(C?.stile_vincente, null); return sv?.tipologia ? `\nSTILE GIÀ SCELTO PER QUESTO PROFILO il ${String(sv.quando || '').slice(0, 10)}: ${sv.tipologia}. ${sv.come_si_applica || ''}\nSe la richiesta è di ROUTINE (contenuti normali, nessun evento, nessuna promozione, nessuna campagna) parti da questo stile senza rifare il confronto e scrivilo in "stile_scelto". Per eventi, promozioni e campagne il confronto tra tipologie si rifà da capo.` : ''; })()}
 ${studio ? `\nRICERCA DI SOFIA (web, verificata; usa SOLO questi fatti):\n${studio.sintesi || ''}\nSPUNTI:\n${(studio.spunti || []).map((x, i) => `${i + 1}. [${x.tipo || ''}] ${x.cosa || ''}${x.perche_interessa ? ' · interessa perché: ' + x.perche_interessa : ''} (${x.fonte || ''})`).join('\n')}\nDATI DI SETTORE:\n${(studio.dati || []).map((x) => `- ${x.dato} (${x.fonte || ''})`).join('\n')}\nCOSA FA CRESCERE:\n${(studio.cosa_fa_crescere || []).map((x) => '- ' + x).join('\n')}\nTIPOLOGIE DI CONTENUTO TROVATE (da confrontare per scegliere lo stile):\n${(studio.tipologie || []).map((x, i) => `${i + 1}. ${x.nome || ''}: ${x.come_e_fatta || ''} · funziona perché: ${x.perche_funziona || ''} · limiti: ${x.limiti || ''} · esempio: ${x.esempio || ''} (${x.fonte || ''})`).join('\n') || '(nessuna)'}` : ''}
 
 RICHIESTA DI JOHNNY: ${R.richiesta}
@@ -198,12 +213,15 @@ Rispondi SOLO JSON:
  "consigliata": 0,
  "stile_scelto": {"tipologia": "quella che ha vinto (o le 2-3 combinate)", "perche": "perché batte le altre per questo obiettivo", "come_si_applica": "2-3 frasi operative: grafica, tono, struttura dei contenuti"},
  "messaggio": "1-2 frasi di Alba a Johnny"}
-"proposte" ha ESATTAMENTE 10 voci.`, { maxTokens: 9000 });
+"proposte" ha ESATTAMENTE ${nProp} voci.`, { maxTokens: 9000 });
   // nella pagina: il formato come etichetta, il gancio dentro la sintesi
   const scelto = out.stile_scelto?.tipologia ? { tipologia: String(out.stile_scelto.tipologia).slice(0, 200), perche: String(out.stile_scelto.perche || '').slice(0, 500), come_si_applica: String(out.stile_scelto.come_si_applica || '').slice(0, 700) } : null;
   if (scelto) await log(env, null, 'capo', `🧭 riunione #${R.id}: stile scelto «${scelto.tipologia}». ${scelto.perche.slice(0, 180)}`);
+  // lo stile che vince resta al cliente: i prossimi lavori di routine partono da lì
+  const cidS = Number(out.cliente_id) || R.cliente_id || null;
+  if (scelto && cidS) await run(env, 'UPDATE clienti SET stile_vincente=? WHERE id=?', JSON.stringify({ ...scelto, quando: ora(), riunione: R.id }), cidS).catch(() => {});
   const proposte = (out.proposte || []).slice(0, 10).map((x, k) => ({ ...x, ...(scelto && k === (Number(out.consigliata) || 0) ? { stile_scelto: scelto } : {}), tempi: x.formato || undefined, sintesi: `${x.tipologia ? 'Tipologia: ' + x.tipologia + '. ' : ''}${x.spunto ? 'Nasce da: ' + x.spunto + '. ' : ''}${x.gancio ? 'Gancio: “' + x.gancio + '”. ' : ''}${x.sintesi || ''}${x.fonte ? ' Fonte: ' + x.fonte : ''}` }));
-  if (proposte.length < 2) throw new Error('la riunione non ha prodotto abbastanza proposte');
+  if (!proposte.length || (!auto && proposte.length < 2)) throw new Error('la riunione non ha prodotto abbastanza proposte');
   await run(env, `UPDATE riunioni SET stato='proposte', titolo=?, verbale=?, proposte=?, consigliata=?, messaggio=?, cliente_id=COALESCE(cliente_id, ?), errore=NULL, blocco_fino=NULL, fine_visiva=?, aggiornato=? WHERE id=?`,
     String(out.titolo || R.titolo).slice(0, 120), '[]', JSON.stringify(proposte), Number(out.consigliata) || 0, String(out.messaggio || ''), Number(out.cliente_id) || null, ora(), ora(), R.id);
   // Johnny approva SOLO il finale: Alba sceglie da sola la proposta che consiglia e fa partire gli uffici.
