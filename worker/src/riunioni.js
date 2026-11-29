@@ -5,7 +5,7 @@ import { inviaPush } from './notifiche.js';
 // 2) Ogni lunedì mattina: riunione operativa in DIREZIONE sull'andamento dell'agenzia, con report per Johnny.
 import { all, one, run, J, ora, configurazione, log, intermedie } from './db.js';
 import * as S from './servizi.js';
-import { SQUADRA, DELEGABILI, agId, cliente, eseguiPiano } from './agenzia.js';
+import { SQUADRA, DELEGABILI, agId, cliente, eseguiPiano, HA_CLIP } from './agenzia.js';
 import { GENERI } from './stili.js';
 import { nuovoPianoAvatar, richiestaProfilo, claudeWeb } from './avatar.js';
 import { chi } from './consumi.js';
@@ -62,7 +62,10 @@ export async function chiediDirettrice(env, testo, clienteId) {
   await run(env, 'INSERT INTO chat (canale, ruolo, testo, quando) VALUES (?,?,?,?)', 'capo', 'user', testo, ora());
   await settimanaleSeServe(env);
   // contenuti per il profilo personale di Johnny: niente riunione preventiva, parte subito tutta la catena del Profilo IG
-  const prof = richiestaProfilo(testo);
+  // se Johnny dice di avere clip sue, niente scorciatoia dell'avatar: si passa dalla riunione e il reel si monta dal suo girato
+  const conClip = HA_CLIP.test(testo) && !/carosell|\bpost\b|grafich|slide/i.test(testo);
+  const prof = conClip ? null : richiestaProfilo(testo);
+  if (conClip && !clienteId && richiestaProfilo(testo)) clienteId = Number((await configurazione(env)).IG_CLIENTE_ID) || null;
   if (prof && !prof.argomento) {
     const cosa = /carosell|slide/i.test(testo) ? 'caroselli' : /\bpost\b|grafich/i.test(testo) ? 'post' : 'reel';
     const risposta = `Ok, ${prof.numero} ${cosa} per il tuo profilo. Su che argomento? Scrivimi per esempio: "per il mio profilo ${prof.numero} ${cosa} su come trovare clienti con Instagram".`;
@@ -115,7 +118,7 @@ STILI DI VIDEO CHE IL COMPARTO REEL SA MONTARE (nel "prompt" del reel scrivi il 
 Solo per i CLIENTI (mai per il profilo di Johnny, che usa l'avatar): per un "Talking head educativo con grafiche" la proposta include: copione di Nora (gancio, 3 punti numerati, limiti, CTA), set da preparare (luci colorate, scrivania, tazza col logo), elenco di screenshot/foto da caricare con il girato; Johnny gira, il comparto Reel monta.
 
 REGOLE
-- PROFILO PERSONALE DI JOHNNY: Johnny NON gira mai niente. Al suo posto parla il suo AVATAR. Per il suo profilo i reel vanno SEMPRE e SOLO in "avatar" (mai in "reel", mai "Johnny gira", mai set da preparare o liste di riprese).
+- PROFILO PERSONALE DI JOHNNY: Johnny NON gira mai niente. Al suo posto parla il suo AVATAR. Per il suo profilo i reel vanno in "avatar" (mai "Johnny gira", mai set da preparare o liste di riprese). UNICA ECCEZIONE: se nella richiesta Johnny dice di avere clip sue (le mette in Archivio, o dà un link pCloud), allora usa "reel" e monta quelle clip; non chiedergliene altre.
 - QUANTITÀ: in "numero" scrivi il totale VERO dei pezzi chiesti, contando giorni e settimane (5 reel a settimana per un mese = 20; 2 post al giorno più 4 caroselli a settimana per un mese = 62 + 16 = 78 con tipo "misto", e nel brief scrivi quanti post e quanti caroselli). Non ridurre le quantità: il sistema divide da solo il lavoro in più parti.
 - Non creare incarichi che scrivono post, caroselli o reel come semplici testi di calendario quando esiste il comparto che li produce finiti ("post", "avatar", "reel"): i contenuti si producono, non si elencano.
 - Il piano deve essere fattibile con gli agenti che esistono. Attiva SOLO i reparti che servono al comando.
@@ -158,7 +161,7 @@ OBIETTIVO: far crescere i follower della pagina. Ogni proposta nasce da uno SPUN
 Usa TUTTA la ricerca, non solo i problemi: le 10 proposte coprono tipi di spunto diversi (novità, tendenze, studi, come funziona, strumenti, tecniche, confronti, errori, miti, curiosità, casi reali, problemi). Al massimo 3 proposte sullo stesso tipo.
 Ogni proposta indica lo spunto da cui nasce e la fonte (url della ricerca). Vietate le proposte che non partono dalla ricerca. "consigliata" è quella con lo spunto più forte, utile e verificato per far crescere la pagina.` : ' Sceglie lui: tu non fai partire niente.'}
 REGOLA N.1: ogni proposta è un'idea DAVVERO diversa dalle altre nove (angolo, gancio, formato, struttura) e diversa da tutto ciò che l'agenzia ha già fatto, per questo cliente e per gli altri. Vietate le varianti della stessa idea.
-REGOLA N.3: se il lavoro è per il PROFILO PERSONALE DI JOHNNY, lui non gira mai niente: nei reel parla il suo avatar. Nessuna proposta può chiedergli riprese, set o girato.
+REGOLA N.3: se il lavoro è per il PROFILO PERSONALE DI JOHNNY, lui non gira mai niente: nei reel parla il suo avatar. Nessuna proposta può chiedergli riprese, set o girato. Solo se nella richiesta dice di avere già clip sue, le proposte si costruiscono su quelle clip.
 REGOLA N.2: niente fatti inventati. Le idee partono da ciò che è vero del cliente (scheda) e della sua nicchia; ciò che va verificato sul web lo scrivi in "da_verificare".
 Se Johnny chiede UN contenuto (un reel, un post, un carosello) le 10 proposte sono 10 idee per quel contenuto. Se chiede PIÙ contenuti o un periodo, sono 10 linee di calendario editoriale diverse (ognuna con i suoi contenuti in sintesi).`,
   `OGGI: ${new Date().toISOString().slice(0, 10)}

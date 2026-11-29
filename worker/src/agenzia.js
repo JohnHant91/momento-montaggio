@@ -7,6 +7,9 @@ import * as S from './servizi.js';
 import { SKILL } from './skill_testi.js';
 import { nuovoPianoAvatar, instagram } from './avatar.js';
 import { nuovoLavoroPost } from './post.js';
+import { pulisci, trovaCartella } from './archivio.js';
+// Johnny dice di avere clip sue (in Archivio o su pCloud): solo allora un reel del suo profilo si monta dal girato invece che con l'avatar
+export const HA_CLIP = /\b(mie|mio|miei)\s+(clip|video|girato|riprese)|\bho\s+(gi[aà]\s+)?girato|clip\s+girate\s+da\s+me|archivio:/i;
 import { registra, daUsage, chi } from './consumi.js';
 
 export const UFFICI = [
@@ -337,7 +340,11 @@ export async function eseguiPiano(env, out, testo, clienteId, origine = '') {
   }
   // PROFILO DI JOHNNY: lui non gira niente, al suo posto c'è l'avatar. Un reel "da girare" senza cartella di clip diventa un reel con avatar.
   const cfgP = await configurazione(env), suo = cid && String(cid) === String(cfgP.IG_CLIENTE_ID);
-  if (suo && out.reel?.prompt && !/code=/.test(out.reel.pcloud || '')) {
+  // …a meno che lo dica lui: "ho delle clip mie" + la cartella in Archivio. Allora si montano quelle.
+  const haClip = HA_CLIP.test(String(testo)), dichiarata = (String(testo).match(/archivio:\s*([^\n)]+)/i) || [])[1];
+  let arch = null;
+  if (out.reel?.prompt && !/code=/.test(out.reel.pcloud || '') && (haClip || !suo)) arch = (dichiarata && pulisci(dichiarata.trim())) || await trovaCartella(env, String(testo)).catch(() => null);
+  if (suo && out.reel?.prompt && !/code=/.test(out.reel.pcloud || '') && !haClip) {
     const quanti = Number((String(out.reel.prompt).match(/(\d+)\s*reel/i) || [])[1]) || 1;
     if (!out.avatar?.argomento) out.avatar = { argomento: String(testo).replace(/\s+/g, ' ').slice(0, 280), numero: quanti, note: String(out.reel.prompt).replace(/Johnny gira[^.]*\./gi, '').slice(0, 1800) };
     out.reel = null;
@@ -347,9 +354,10 @@ export async function eseguiPiano(env, out, testo, clienteId, origine = '') {
   if (out.reel?.prompt) {
     const C2 = await cliente(env, cid);
     const pc = /code=/.test(out.reel.pcloud || '') ? out.reel.pcloud : null;
-    const r = await one(env, "INSERT INTO lavori (prompt, pcloud, link_rif, fonte, creato, aggiornato) VALUES (?,?,'[]','pcloud',?,?) RETURNING id",
-      (C2 ? `Cliente: ${C2.nome}. ` : '') + out.reel.prompt, pc, ora(), ora());
+    const r = await one(env, "INSERT INTO lavori (prompt, pcloud, link_rif, fonte, creato, aggiornato) VALUES (?,?,'[]',?,?,?) RETURNING id",
+      (C2 ? `Cliente: ${C2.nome}. ` : '') + out.reel.prompt, pc || arch, !pc && arch ? 'archivio' : 'pcloud', ora(), ora());
     reel = r.id;
+    if (!pc && arch) await log(env, r.id, 'regia', `🗂️ clip dall'archivio: ${arch}`);
     await log(env, r.id, 'regia', '🎬 nuovo reel deciso in riunione: il Direttore creativo parte entro un minuto');
   }
   if (out.copioni?.argomenti?.length) {

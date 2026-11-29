@@ -1340,7 +1340,7 @@ async function riunionePagina(id) {
 // IN LAVORAZIONE: tutto ciò che l'agenzia sta facendo adesso, in un posto solo, con quello che si è fermato e come sbloccarlo
 // NUOVO: l'unica cosa che Johnny deve fare per far partire un lavoro. Argomento, per chi, che cosa: il resto lo fa l'agenzia.
 async function nuovoArgomento() {
-  const [Cl, K] = await Promise.all([chiama('/api/clienti').catch(() => []), chiama('/api/conteggi').catch(() => ({}))]);
+  const [Cl, K, Ar] = await Promise.all([chiama('/api/clienti').catch(() => []), chiama('/api/conteggi').catch(() => ({})), chiama('/api/archivio/cartelle').catch(() => [])]);
   const clienti = Cl.filter((c) => !/profilo instagram/i.test(c.nome || ''));
   const cas = (n, t, link, d) => '<a class="card" href="' + link + '" style="flex:1;min-width:150px;text-decoration:none;color:inherit;margin:0"><div style="font-size:28px;font-weight:700">' + (n || 0) + '</div><b>' + t + '</b><div class="mut">' + d + '</div></a>';
   $('#app').innerHTML = '<h1>Di cosa parliamo?</h1><p class="mut">Dai l’argomento. L’agenzia studia il tema sul web, sceglie l’idea migliore e produce il contenuto. Tu lo rivedi solo quando è finito.</p>' +
@@ -1348,15 +1348,16 @@ async function nuovoArgomento() {
     '<div class="riga" style="gap:10px;flex-wrap:wrap;align-items:flex-end"><div style="flex:2;min-width:180px"><label>Per chi</label><select id="na_c"><option value="mio">Il mio profilo Instagram</option>' + clienti.map((c) => '<option value="' + c.id + '">' + e(c.nome) + '</option>').join('') + '</select></div>' +
     '<div style="flex:1;min-width:120px"><label>Cosa</label><select id="na_f"><option value="reel">Reel</option><option value="carosello">Carosello</option><option value="post">Post</option></select></div>' +
     '<div style="flex:0 0 90px"><label>Quanti</label><select id="na_n">' + [1, 2, 3, 4, 5, 7, 10].map((n) => '<option>' + n + '</option>').join('') + '</select></div></div>' +
-    '<details style="margin-top:10px"><summary>Ho mie clip o foto da usare</summary><label>Link della cartella pCloud</label><input id="na_p" placeholder="https://e.pcloud.link/publink/show?code=…"></details>' +
+    '<details style="margin-top:10px"><summary>Ho clip girate da me</summary><p class="mut" style="margin:6px 0">Di norma nei reel del tuo profilo parla l’avatar. Se invece hai girato tu, carica le clip in <a href="#/archivio">Archivio</a> e scegli qui la cartella: il reel si monta da quelle.</p><label>Cartella in Archivio</label><select id="na_p"><option value="">Nessuna: fa tutto l’agenzia</option>' + Ar.map((x) => '<option>' + e(x.percorso) + '</option>').join('') + '</select></details>' +
     '<button id="na_go" style="margin-top:14px">🚀 Avvia</button><div id="na_r" style="margin-top:10px"></div></div>' +
     '<div class="riga" style="gap:10px;flex-wrap:wrap;margin-top:14px;align-items:stretch">' + cas(K.lavorazione, 'In lavorazione', '#/lavorazione', 'cosa sta facendo l’agenzia') + cas(K.approvare, 'Da approvare', '#/approvazioni', 'contenuti finiti da guardare') + cas('→', 'Pronti', '#/approvati', 'pubblica, programma o annulla') + '</div>';
   $('#na_go').onclick = async () => {
     const arg = $('#na_t').value.trim(), c = $('#na_c').value, f = $('#na_f').value, n = Number($('#na_n').value) || 1, pc = ($('#na_p').value || '').trim();
     if (arg.length < 3) { $('#na_r').innerHTML = '<div class="err">Scrivi l’argomento.</div>'; return; }
     const nome = { reel: 'reel', carosello: n === 1 ? 'carosello' : 'caroselli', post: 'post' }[f];
-    const testo = c === 'mio' ? 'Per il mio profilo ' + n + ' ' + nome + (pc ? ' (le mie clip e foto: ' + pc + ')' : '') + ' su ' + arg
-      : 'Cliente: ' + (clienti.find((x) => String(x.id) === c) || {}).nome + '. ' + n + ' ' + nome + (pc ? ' (materiale del cliente: ' + pc + ')' : '') + ' su ' + arg;
+    const clip = pc ? ' (uso clip girate da me, archivio: ' + pc + ')' : '';
+    const testo = c === 'mio' ? 'Per il mio profilo ' + n + ' ' + nome + clip + ' su ' + arg
+      : 'Cliente: ' + (clienti.find((x) => String(x.id) === c) || {}).nome + '. ' + n + ' ' + nome + clip + ' su ' + arg;
     $('#na_go').disabled = true; $('#na_r').innerHTML = '<p class="mut">Avvio il lavoro…</p>';
     try {
       const r = await chiama('/api/capo', { method: 'POST', body: { testo, cliente_id: c === 'mio' ? null : Number(c) } });
