@@ -186,6 +186,7 @@ ${descriviTemi()}
 
 MODELLI DI SLIDE (scegli per ogni slide quello giusto, la copertina con foto se c'è una foto buona):
 ${Object.entries(MODELLI).map(([k, v]) => '- ' + k + ': ' + v).join('\n')}
+Se la richiesta dice "SENZA STORIE", lascia "storie" vuoto in ogni contenuto.
 STORIE: per ogni contenuto scrivi anche le STORIE Instagram che lo accompagnano nel giorno in cui esce (campo "storie"): 5 per un carosello, 3 per un post. Hanno un solo scopo: far andare le persone a vedere quel contenuto nel feed.
 Sequenza per un carosello: 1) gancio o domanda che apre la curiosità senza svelare la risposta; 2) anteprima: un pezzo vero del contenuto, lasciato a metà; 3) "è uscito adesso": dice che il contenuto è nel feed; 4) un valore in più o una curiosità che NEL post non c'è; 5) chiamata all'azione finale. Per un post: gancio, "è uscito adesso", chiamata all'azione.
 Le storie escono in automatico, quindi NON esistono adesivi, sondaggi né link da toccare: la chiamata all'azione è scritta nel testo ("Lo trovi adesso nel mio feed: tocca la foto profilo", "Rispondi a questa storia con una parola", "Salvalo: ti serve"). Ogni storia una sola idea, titolo di massimo 8 parole, testo di massimo 18, niente emoji, mai la stessa formula su due contenuti diversi.
@@ -210,7 +211,8 @@ Rispondi SOLO JSON:
    "slide": [{"n": 1, "ruolo": "copertina | contenuto | cta", "modello": "uno dei MODELLI", "titolo": "testo grande", "testo": "testo piccolo o vuoto (per lista: un punto per riga)", "foto": "nome file o null", "altre_foto": ["solo per collage"], "icona": "facoltativa: icona Iconify del set Phosphor per testo, lista e numero (es. ph:coffee-bold, ph:fire-bold, ph:clock-bold, ph:map-pin-bold, ph:heart-bold) — mai emoji"}],
    "storie": [{"ruolo": "gancio | anteprima | uscito | valore | cta", "modello": "copertina_titolo | testo | lista | numero | citazione | cta", "titolo": "testo grande", "testo": "testo piccolo o vuoto"}],
    "caption": "caption completa con gancio e CTA", "hashtag": ["8-12 hashtag senza #"], "alt": "testo alternativo"}]}`, { maxTokens: 22000 });
-  const post = (out.post || []).slice(0, P.numero).map((p, i) => ({ ...p, n: i + 1, stato: 'da_approvare' }));
+  const senzaStorie = /SENZA STORIE/.test(String(P.brief || '')); // Johnny ha tolto la spunta delle storie per questo lavoro
+  const post = (out.post || []).slice(0, P.numero).map((p, i) => ({ ...p, ...(senzaStorie ? { storie: [] } : {}), n: i + 1, stato: 'da_approvare' }));
   // Chiara ripassa ogni post prima che arrivi a Johnny
   for (const x of post) x.nota_chiara = await ripassoChiara(env, cfg, C, x.tipo || 'carosello', { titolo: x.titolo, slide: (x.slide || []).map((s) => [s.titolo, s.testo].filter(Boolean).join(' — ')), caption: x.caption });
   if (post.some((x) => x.nota_chiara)) await log(env, null, 'smm', `📣 Chiara ha ripassato ${post.length} contenuti di ${P.cliente}: le sue note sono in Approvazioni`);

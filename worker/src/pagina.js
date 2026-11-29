@@ -1346,19 +1346,23 @@ async function nuovoArgomento() {
   $('#app').innerHTML = '<h1>Di cosa parliamo?</h1><p class="mut">Dai l’argomento. L’agenzia studia il tema sul web, sceglie l’idea migliore e produce il contenuto. Tu lo rivedi solo quando è finito.</p>' +
     '<div class="card"><label>Argomento</label><textarea id="na_t" style="min-height:110px" placeholder="es. come l’intelligenza artificiale cambia il lavoro di un fotografo"></textarea>' +
     '<div class="riga" style="gap:10px;flex-wrap:wrap;align-items:flex-end"><div style="flex:2;min-width:180px"><label>Per chi</label><select id="na_c"><option value="mio">Il mio profilo Instagram</option>' + clienti.map((c) => '<option value="' + c.id + '">' + e(c.nome) + '</option>').join('') + '</select></div>' +
-    '<div style="flex:1;min-width:120px"><label>Cosa</label><select id="na_f"><option value="reel">Reel</option><option value="carosello">Carosello</option><option value="post">Post</option></select></div>' +
-    '<div style="flex:0 0 90px"><label>Quanti</label><select id="na_n">' + [1, 2, 3, 4, 5, 7, 10].map((n) => '<option>' + n + '</option>').join('') + '</select></div></div>' +
+    '</div><label style="margin-top:12px">Cosa deve produrre</label><div class="riga" style="gap:8px;flex-wrap:wrap">' +
+    [['reel', 'Reel', true], ['carosello', 'Carosello', false], ['post', 'Post', false]].map(([k, t, on]) => '<label style="display:flex;gap:8px;align-items:center;margin:0;font-weight:400;border:1px solid #0002;border-radius:10px;padding:8px 10px;flex:1;min-width:230px"><input type="checkbox" class="na_k" data-k="' + k + '"' + (on ? ' checked' : '') + ' style="width:auto"><span style="flex:1">' + t + '</span><select class="na_q" data-k="' + k + '" style="width:auto" aria-label="Quanti ' + t + '">' + [1, 2, 3, 4, 5, 7, 10].map((n) => '<option>' + n + '</option>').join('') + '</select></label>').join('') +
+    '<label style="display:flex;gap:8px;align-items:center;margin:0;font-weight:400;border:1px solid #0002;border-radius:10px;padding:8px 10px;flex:1;min-width:230px"><input type="checkbox" id="na_s" checked style="width:auto"><span>Storie (accompagnano post e caroselli)</span></label></div>' +
     '<details style="margin-top:10px"><summary>Ho clip girate da me</summary><p class="mut" style="margin:6px 0">Di norma nei reel del tuo profilo parla l’avatar. Se invece hai girato tu, carica le clip in <a href="#/archivio">Archivio</a> e scegli qui la cartella: il reel si monta da quelle.</p><label>Cartella in Archivio</label><select id="na_p"><option value="">Nessuna: fa tutto l’agenzia</option>' + Ar.map((x) => '<option>' + e(x.percorso) + '</option>').join('') + '</select></details>' +
     '<details style="margin-top:10px"><summary>Ho una copertina o un’immagine di stile per questo lavoro</summary><p class="mut" style="margin:6px 0">Caricala: i post, i caroselli, le storie e i reel che nascono da questa richiesta prendono quello stile (colori, atmosfera, tipo di scritte). Vale solo per questo lavoro.</p><input type="file" id="na_i" accept="image/*"></details>' +
     '<button id="na_go" style="margin-top:14px">🚀 Avvia</button><div id="na_r" style="margin-top:10px"></div></div>' +
     '<div class="riga" style="gap:10px;flex-wrap:wrap;margin-top:14px;align-items:stretch">' + cas(K.lavorazione, 'In lavorazione', '#/lavorazione', 'cosa sta facendo l’agenzia') + cas(K.approvare, 'Da approvare', '#/approvazioni', 'contenuti finiti da guardare') + cas('→', 'Pronti', '#/approvati', 'pubblica, programma o annulla') + '</div>';
   $('#na_go').onclick = async () => {
-    const arg = $('#na_t').value.trim(), c = $('#na_c').value, f = $('#na_f').value, n = Number($('#na_n').value) || 1, pc = ($('#na_p').value || '').trim();
+    const arg = $('#na_t').value.trim(), c = $('#na_c').value, pc = ($('#na_p').value || '').trim(), conStorie = $('#na_s').checked;
+    const scelti = [...document.querySelectorAll('.na_k:checked')].map((x) => ({ k: x.dataset.k, n: Number(document.querySelector('.na_q[data-k="' + x.dataset.k + '"]').value) || 1 }));
     if (arg.length < 3) { $('#na_r').innerHTML = '<div class="err">Scrivi l’argomento.</div>'; return; }
-    const nome = { reel: 'reel', carosello: n === 1 ? 'carosello' : 'caroselli', post: 'post' }[f];
-    const clip = pc ? ' (uso clip girate da me, archivio: ' + pc + ')' : '';
-    const testo = c === 'mio' ? 'Per il mio profilo ' + n + ' ' + nome + clip + ' su ' + arg
-      : 'Cliente: ' + (clienti.find((x) => String(x.id) === c) || {}).nome + '. ' + n + ' ' + nome + clip + ' su ' + arg;
+    if (!scelti.length) { $('#na_r').innerHTML = '<div class="err">' + (conStorie ? 'Le storie nascono insieme a un post o a un carosello: spunta anche uno dei due.' : 'Spunta almeno una cosa da produrre.') + '</div>'; return; }
+    const nome = (k, n) => ({ reel: 'reel', carosello: n === 1 ? 'carosello' : 'caroselli', post: 'post' }[k]);
+    const clip = pc ? ' (uso clip girate da me, archivio: ' + pc + ')' : '', feed = scelti.some((x) => x.k !== 'reel'), storie = feed ? (conStorie ? '' : '\\nSENZA STORIE.') : '';
+    // il mio profilo: una richiesta per tipo (ognuno ha il suo comparto). Un cliente: una richiesta sola con tutto, la riunione divide il lavoro
+    const richieste = c === 'mio' ? scelti.map((x) => 'Per il mio profilo ' + x.n + ' ' + nome(x.k, x.n) + (x.k === 'reel' ? clip : '') + ' su ' + arg + (x.k === 'reel' ? '' : storie))
+      : ['Cliente: ' + (clienti.find((x) => String(x.id) === c) || {}).nome + '. ' + scelti.map((x) => x.n + ' ' + nome(x.k, x.n)).join(' + ') + clip + ' su ' + arg + storie];
     $('#na_go').disabled = true; $('#na_r').innerHTML = '<p class="mut">Avvio il lavoro…</p>';
     try {
       let stile = '';
@@ -1368,12 +1372,15 @@ async function nuovoArgomento() {
         const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('non riesco ad aprire questa immagine')); i.src = URL.createObjectURL(fi); });
         const k = Math.min(1, 1400 / Math.max(img.width, img.height)), cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
         stile = (await chiama('/api/stile-immagine', { method: 'POST', body: { immagine: cv.toDataURL('image/jpeg', 0.86) } })).blocco || '';
-        $('#na_r').innerHTML = '<p class="mut">Stile letto. Avvio il lavoro…</p>';
       }
-      const r = await chiama('/api/capo', { method: 'POST', body: { testo: testo + (stile ? '\\n' + stile : ''), cliente_id: c === 'mio' ? null : Number(c) } });
-      $('#na_i').value = '';
-      $('#na_t').value = '';
-      $('#na_r').innerHTML = '<div class="card" style="margin:0"><b>Partito.</b> ' + e(r.risposta || '') + '<div style="margin-top:8px"><a class="btn" href="#/lavorazione">Guarda a che punto è ▸</a></div></div>';
+      const risposte = [];
+      for (const [i, testo] of richieste.entries()) {
+        $('#na_r').innerHTML = '<p class="mut">Avvio il lavoro' + (richieste.length > 1 ? ' ' + (i + 1) + ' di ' + richieste.length : '') + '…</p>';
+        const r = await chiama('/api/capo', { method: 'POST', body: { testo: testo + (stile ? '\\n' + stile : ''), cliente_id: c === 'mio' ? null : Number(c) } });
+        risposte.push(r.risposta || '');
+      }
+      $('#na_i').value = ''; $('#na_t').value = '';
+      $('#na_r').innerHTML = '<div class="card" style="margin:0"><b>Partito' + (stile ? ', con lo stile della copertina' : '') + '.</b>' + risposte.map((x) => '<p style="margin:6px 0">' + e(x) + '</p>').join('') + '<div style="margin-top:8px"><a class="btn" href="#/lavorazione">Guarda a che punto è ▸</a></div></div>';
     } catch (x) { $('#na_r').innerHTML = '<div class="err">' + e(x.message) + '</div>'; }
     $('#na_go').disabled = false;
   };
