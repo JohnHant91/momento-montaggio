@@ -1498,7 +1498,7 @@ async function approvazioni() {
   const bCont = gruppi.map(([st, t]) => { const g = L.filter((c) => c.stato === st); return g.length ? '<div class="apsez" data-cat="post"><h2 class="ap-h">' + t + ' <span class="pill">' + g.length + '</span></h2>' + g.map((c) => vistaContenuto(c, true)).join('') + '</div>' : ''; }).join('');
   const totale = reel.length + bAv.split('class="ap-voce"').length - 1 + piD.filter(Boolean).length + poD.filter(Boolean).length + riD.filter(Boolean).length + Doc.length + L.filter((c) => ['da_approvare', 'da_pubblicare'].includes(c.stato)).length;
   const prog = L.filter((c) => ['programmato', 'approvato'].includes(c.stato));
-  $('#app').innerHTML = '<div class="riga"><h1 style="flex:1">Approvazioni' + (totale ? ' <span class="pill" style="background:var(--warn);color:#fff">' + totale + '</span>' : '') + '</h1>' + (totale ? '<button class="rosso" id="ap_delall" style="width:auto;margin-right:6px">🗑 Elimina tutti</button>' : '') + '<button class="sec" id="notif" style="width:auto">🔔 Notifiche su questo telefono</button></div>' +
+  $('#app').innerHTML = '<div class="riga"><h1 style="flex:1">Approvazioni' + (totale ? ' <span class="pill" style="background:var(--warn);color:#fff">' + totale + '</span>' : '') + '</h1>' + (totale ? '<button id="ap_okall" style="width:auto;margin-right:6px">✅ Approva tutto</button><button class="rosso" id="ap_delall" style="width:auto;margin-right:6px">🗑 Elimina tutti</button>' : '') + '<button class="sec" id="notif" style="width:auto">🔔 Notifiche su questo telefono</button></div>' +
     '<div class="riga filtri" id="ap_f" style="flex-wrap:wrap;gap:6px;margin:6px 0 4px">' + [['tutto', 'Tutto'], ['video', '🎬 Video'], ['post', '📱 Post'], ['caroselli', '🗂️ Caroselli'], ['copioni', '✍️ Copioni'], ['altro', '🤝 Proposte e documenti']].map(([k, t]) => '<button class="chip' + (k === (sessionStorage.apf || 'tutto') ? ' att' : '') + '" data-f="' + k + '">' + t + '</button>').join('') +
       '<span style="flex:1"></span><a class="chip" href="#/reel">⏳ In lavorazione</a><a class="chip" href="#/nuovo">+ Reel</a><a class="chip" href="#/post/nuovo">+ Post o caroselli</a><a class="chip" href="#/copioni/nuovo">+ Copioni per un cliente</a></div><div id="ap_vuoto" class="vuoto" hidden>Niente in questa categoria.</div>' +
     (totale ? '' : '<div class="vuoto">Niente da approvare: quando qualcosa è pronto ti arriva la notifica sul telefono.</div>') +
@@ -1518,6 +1518,22 @@ async function approvazioni() {
   const azione = async (b, fn) => { b.disabled = true; const t = b.textContent; b.textContent = '…'; try { await fn(); rotta(); } catch (x) { alert(x.message); b.disabled = false; b.textContent = t; } };
   if ($('#notif')) $('#notif').onclick = attivaNotifiche;
   document.querySelectorAll('.ap_del').forEach((b) => b.onclick = () => { if (!confirm('Elimino ' + (b.dataset.nome || 'questo elemento') + '? Non si può annullare.')) return; azione(b, () => chiama(b.dataset.url, { method: 'DELETE' })); });
+  // APPROVA TUTTO: i contenuti finiti che vedi (reel, slide di post e caroselli, piani, documenti). Restano fuori le scelte che
+  // sono tue (quale proposta, cosa cambiare) e i copioni avatar, perché approvarli fa partire video a pagamento.
+  if ($('#ap_okall')) $('#ap_okall').onclick = async () => {
+    const b = $('#ap_okall'), vede = (x) => [...document.querySelectorAll('.apsez')].every((z) => !z.contains(x) || z.style.display !== 'none');
+    const F = [];
+    document.querySelectorAll('.ap_reel').forEach((x) => { if (vede(x)) F.push(() => chiama('/api/lavori/' + x.dataset.id + '/approva', { method: 'POST', body: {} })); });
+    document.querySelectorAll('.po_fin[data-a="approva"]').forEach((x) => { if (vede(x)) F.push(() => chiama('/api/post/' + x.dataset.p + '/finale', { method: 'POST', body: { n: Number(x.dataset.n), azione: 'approva' } })); });
+    document.querySelectorAll('.po_go').forEach((x) => { if (!vede(x)) return; const pid = x.dataset.p, n = [...document.querySelectorAll('.po_ap[data-p="' + pid + '"]')].map((y) => Number(y.dataset.n)), modifiche = {};
+      document.querySelectorAll('.po_cap[data-p="' + pid + '"]').forEach((y) => { modifiche[y.dataset.n] = { caption: y.value }; }); if (n.length) F.push(() => chiama('/api/post/' + pid + '/approva', { method: 'POST', body: { n, modifiche } })); });
+    document.querySelectorAll('.ap_piano').forEach((x) => { if (vede(x)) F.push(() => chiama('/api/piani/' + x.dataset.id + '/approva', { method: 'POST', body: {} })); });
+    document.querySelectorAll('.doc_ok').forEach((x) => { if (vede(x)) F.push(() => chiama('/api/incarichi/' + x.dataset.id + '/visto', { method: 'POST', body: {} })); });
+    const fuori = [...document.querySelectorAll('.av_go, .ri_go')].filter(vede).length;
+    if (!F.length) return alert(fuori ? 'Qui ci sono solo scelte che devi fare tu (proposte o copioni avatar): quelle non le approvo in blocco.' : 'Niente da approvare.');
+    if (!confirm('Approvo ' + (F.length === 1 ? 'l’unico elemento' : 'tutti i ' + F.length + ' elementi') + ' che vedi' + ((sessionStorage.apf || 'tutto') === 'tutto' ? '' : ' in questo filtro') + '?' + (fuori ? ' Restano da decidere a mano le proposte e i copioni avatar.' : '') + ' Approvare non pubblica nulla: si pubblica solo da Approvati.')) return;
+    b.disabled = true; let k = 0, err = 0; for (const f of F) { b.textContent = 'Approvo ' + (++k) + ' di ' + F.length + '…'; try { await f(); } catch (_) { err++; } }
+    if (err) alert(err + ' elementi non approvati: riprova'); rotta(); };
   if ($('#ap_delall')) $('#ap_delall').onclick = async () => { const b = $('#ap_delall'), L = visibili(); if (!L.length) return;
     if (!confirm((L.length === 1 ? 'Elimino l’unico elemento da approvare che vedi' : 'Elimino tutti i ' + L.length + ' elementi da approvare che vedi') + ((sessionStorage.apf || 'tutto') === 'tutto' ? '' : ' in questo filtro') + '? Non si può annullare.')) return;
     b.disabled = true; let k = 0, err = 0; for (const u of L) { b.textContent = 'Elimino ' + (++k) + ' di ' + L.length + '…'; try { await chiama(u, { method: 'DELETE' }); } catch (_) { err++; } }
