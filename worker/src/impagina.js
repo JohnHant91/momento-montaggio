@@ -243,7 +243,8 @@ export async function preparaImpaginazione(env, P) {
   const fotoF = (J(P.foto, {})?.foto || []);
   const slide = [];
   for (const x of (Ct.post || []).filter((y) => y.stato === 'approvato')) {
-    const tema = scegliTema(x.tema, x.tema_fisso ? [] : usati, { ...st, nicchia: P.nicchia }, P.id * 5 + Number(x.n || 0) * 3);
+    const temaStile = (() => { try { return JSON.parse(C?.stile_post || 'null')?.tema || null; } catch { return null; } })(); // lo stile fissato da Johnny con un'immagine d'esempio vince sulla rotazione
+    const tema = scegliTema(temaStile || x.tema, temaStile || x.tema_fisso ? [] : usati, { ...st, nicchia: P.nicchia }, P.id * 5 + Number(x.n || 0) * 3);
     if (x.tema !== tema || !x.tema_fisso) { x.tema = tema; x.tema_fisso = true; cambiato = true; }
     usati.push(tema);
     const S = (x.slide || []).map((s) => ({ ...s }));

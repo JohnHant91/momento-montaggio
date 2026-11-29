@@ -195,7 +195,7 @@ niente emoji nei testi delle slide (le icone vanno nel campo icona); usa SOLO le
 ${(SKILL['carousel-writer'] || '').slice(0, 6000)}
 ===== SKILL: caption-writer =====
 ${(SKILL['caption-writer'] || '').slice(0, 3000)}`,
-  `CLIENTE: ${P.cliente}${C?.scheda ? '\nSCHEDA DEL CLIENTE:\n' + String(C.scheda).slice(0, 3000) : ''}${linea ? '\n' + testoLinea(linea) : ''}
+  `CLIENTE: ${P.cliente}${C?.scheda ? '\nSCHEDA DEL CLIENTE:\n' + String(C.scheda).slice(0, 3000) : ''}${linea ? '\n' + testoLinea(linea) : ''}${(() => { const st = J(C?.stile_post, null); return st?.descrizione ? `\nSTILE DEI POST VOLUTO DA JOHNNY (ricavato da un'immagine di esempio che ha caricato: seguilo in ogni post e carosello):\n${st.descrizione}\n${(st.direttive || []).map((x) => '- ' + x).join('\n')}${st.tema ? `\nTema grafico da usare: "${st.tema}" per tutti i post.` : ''}` : ''; })()}
 NICCHIA: ${P.nicchia}
 COSA VUOLE JOHNNY: ${P.numero} ${P.tipo === 'post' ? 'post a foto singola' : P.tipo === 'misto' ? 'contenuti tra caroselli e post singoli' : 'caroselli'} da ${P.slide} slide circa.
 BRIEF: ${P.brief}${P.note ? '\nNOTE: ' + P.note : ''}

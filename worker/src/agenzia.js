@@ -9,6 +9,7 @@ import { nuovoPianoAvatar, instagram } from './avatar.js';
 import { nuovoLavoroPost } from './post.js';
 import { pulisci, trovaCartella } from './archivio.js';
 import { GENERI, rilevaStile } from './stili.js';
+import { TEMI } from './impagina.js';
 // STILI CHE RUOTANO: dodici modi diversi di montare un reel. Un cliente non ha mai due reel di fila con lo stesso stile.
 const ROTAZIONE = ['spot', 'racconto', 'dietro_le_quinte', 'broll', 'tutorial', 'prima_dopo', 'intervista', 'musicale', 'vlog', 'ugc', 'timelapse', 'street'].filter((k) => GENERI[k]);
 // Johnny dice di avere clip sue (in Archivio o su pCloud): solo allora un reel del suo profilo si monta dal girato invece che con l'avatar
@@ -544,6 +545,39 @@ export async function apiAgenzia(req, env, p, m, json) {
     return json(r.map((x) => { const d = J(x.data, {}); return { id: x.id, nome: d.nome, servizi: d.servizi, stato: d.stato }; }));
   }
   // BIANCA FA LE DOMANDE prima di scrivere la scheda: solo quello che manca davvero, poi scrive con le risposte di Johnny
+  // IMMAGINE DI STILE: Johnny carica un'immagine d'esempio (anche fatta altrove) e da lì nascono le direttive grafiche dei post del cliente.
+  // L'immagine la guarda Claude una volta sola; restano salvate le regole (e una copia dell'immagine, per rivederla nella scheda).
+  const ki = p.match(/^\/api\/clienti\/(\d+)\/stile-immagine$/);
+  if (ki) {
+    await schemaChiara(env);
+    const idc = Number(ki[1]), chiave = 'stile-cliente-' + idc, C = await one(env, 'SELECT id, nome, nicchia FROM clienti WHERE id=?', idc);
+    if (!C) return json({ errore: 'cliente non trovato' }, 404);
+    if (m === 'GET') { const b = await env.VIDEO.get(chiave, 'arrayBuffer'); return b ? new Response(b, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=60' } }) : json({ errore: 'nessuna immagine' }, 404); }
+    if (m === 'DELETE') { await env.VIDEO.delete(chiave); await run(env, 'UPDATE clienti SET stile_post=NULL, aggiornato=? WHERE id=?', ora(), idc); await log(env, null, 'smm', `🖼 ${C.nome}: immagine di stile tolta, i post tornano allo stile dell'agenzia`); return json({ ok: true }); }
+    if (m === 'POST') {
+      const d = await req.json().catch(() => ({})), mt = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(d.immagine || ''));
+      if (!mt) return json({ errore: 'carica un\'immagine JPG, PNG o WEBP' }, 400);
+      if (mt[2].length > 6e6) return json({ errore: 'immagine troppo pesante: massimo 4 MB' }, 400);
+      const cfg = await configurazione(env);
+      const out = await S.claudeVisione(cfg, cfg.CLAUDE_MODEL, `Sei l'art director di AGENZIA MOMENTO AI. Johnny ti dà UN'IMMAGINE DI ESEMPIO: è lo stile che vuole per i post e i caroselli del cliente. Ricavi regole pratiche che il copy e l'impaginatore possono seguire. Descrivi lo stile, non copiare loghi, personaggi o testi dell'immagine.`,
+        `CLIENTE: ${C.nome}${C.nicchia ? ' (' + C.nicchia + ')' : ''}
+TEMI GRAFICI CHE L'IMPAGINATORE SA FARE (scegli il più vicino all'immagine):
+${Object.entries(TEMI).map(([k, v]) => '- ' + k + ': ' + v[0]).join('\n')}
+Rispondi SOLO JSON:
+{"descrizione": "3-4 frasi: che stile è (atmosfera, composizione, tipografia, uso di foto o illustrazioni)",
+ "direttive": ["6-8 regole concrete per i post: quanto testo per slide, com'è il titolo, tono delle frasi, uso di numeri/icone/foto, spazi vuoti, cosa NON fare"],
+ "palette": {"chiaro": "#esadecimale del fondo chiaro", "scuro": "#esadecimale del colore più scuro", "accento": "#esadecimale del colore che spicca", "secondario": "#esadecimale del secondo colore"},
+ "tema": "una chiave della lista", "perche_tema": "1 frase"}`, [{ cosa: 'immagine di stile scelta da Johnny', tipo: mt[1], jpeg: mt[2] }], 1500);
+      if (!out?.descrizione) return json({ errore: 'non sono riuscita a leggere l\'immagine: riprova' }, 500);
+      const esa = (x) => (/^#[0-9a-f]{6}$/i.test(String(x || '')) ? String(x).toUpperCase() : null), pal = { chiaro: esa(out.palette?.chiaro), scuro: esa(out.palette?.scuro), accento: esa(out.palette?.accento), secondario: esa(out.palette?.secondario) };
+      const stile = { descrizione: String(out.descrizione).slice(0, 700), direttive: (out.direttive || []).map((x) => String(x).slice(0, 220)).slice(0, 8), palette: pal, tema: TEMI[out.tema] ? out.tema : null, perche_tema: String(out.perche_tema || '').slice(0, 200), usa_colori: !!d.usa_colori, quando: ora() };
+      const bin = Uint8Array.from(atob(mt[2]), (c) => c.charCodeAt(0)); await env.VIDEO.put(chiave, bin);
+      await run(env, 'UPDATE clienti SET stile_post=?, aggiornato=? WHERE id=?', JSON.stringify(stile), ora(), idc);
+      if (d.usa_colori && pal.accento) await run(env, 'UPDATE clienti SET colori=? WHERE id=?', JSON.stringify({ chiaro: pal.chiaro, scuro: pal.scuro, accento: pal.accento, secondario: pal.secondario, fissati: 'johnny' }), idc);
+      await log(env, null, 'smm', `🖼 ${C.nome}: nuova immagine di stile per i post${stile.tema ? ' (tema grafico: ' + stile.tema + ')' : ''}${d.usa_colori && pal.accento ? ', colori presi dall\'immagine' : ', colori del cliente invariati'}`);
+      return json({ ok: true, stile });
+    }
+  }
   const kd = p.match(/^\/api\/clienti\/(\d+)\/(domande|risposte)$/);
   if (kd && m === 'POST') {
     await schemaChiara(env);
