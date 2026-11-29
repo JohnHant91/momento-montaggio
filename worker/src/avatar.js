@@ -82,7 +82,7 @@ export async function nuovoPianoAvatar(env, argomento, numero = 1, note = '', ri
 }
 
 // ------------------------------------------------------------------ 1. ricerca sul web
-async function claudeWeb(cfg, sistema, domanda, maxUses = 5) { // 5 ricerche bastano: i risultati del web sono la voce più cara
+export async function claudeWeb(cfg, sistema, domanda, maxUses = 5) { // 5 ricerche bastano: i risultati del web sono la voce più cara
   const r = await S.richiesta('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'x-api-key': cfg.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
