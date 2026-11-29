@@ -80,7 +80,7 @@ export function modelloPer(slide, i, totale) {
 }
 
 // una slide → pagina HTML completa (le foto e il logo sono segnaposto che il motore sostituisce con i file veri)
-export function slideHTML({ slide, i, totale, stile, logo, profilo, tema, firma, storia }) {
+export function slideHTML({ slide, i, totale, stile, logo, profilo, tema, firma, storia, alto }) {
   const T = tavolozza(stile);
   const tm = TEMI[tema] ? tema : 'pulito', TM = TEMI[tm];
   const accentoVero = T.accento;
@@ -154,7 +154,7 @@ export function slideHTML({ slide, i, totale, stile, logo, profilo, tema, firma,
   }
   const colTesto = suColore(fondo);
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?${famiglie}&display=block" rel="stylesheet"><style>
-*{box-sizing:border-box;margin:0}html,body{width:1080px;height:1350px;overflow:hidden}${storia ? `html{height:1920px;background:${fondo}}body{margin-top:285px}.scorri{display:none}` : ''}
+*{box-sizing:border-box;margin:0}html,body{width:1080px;height:1350px;overflow:hidden}${storia ? `html{height:1920px;background:${fondo}}body{margin-top:285px}.scorri{display:none}` : alto === 1440 ? `html{height:1440px;background:${fondo}}body{margin-top:45px}` : ''}
 body{background:${fondo};color:${colTesto};font-family:'${fx}',sans-serif;position:relative;-webkit-font-smoothing:antialiased}
 h1,h2{font-family:'${ft}',serif;font-weight:800;line-height:1.02;letter-spacing:-.02em;text-wrap:balance}
 p{font-size:46px;line-height:1.35;margin-top:30px;text-wrap:pretty;max-width:900px}p.grande{font-size:50px}
@@ -251,7 +251,9 @@ export async function preparaImpaginazione(env, P) {
       let j = k; while (j + 1 < S.length && S[j + 1].modello === 'panorama' && S[j + 1].foto === S[k].foto) j++;
       for (let t = k; t <= j; t++) Object.assign(S[t], { parte: t - k, di: Math.max(2, j - k + 1) });
     }
-    S.forEach((s, k) => slide.push({ n: x.n, k: k + 1, chiave: `post-${P.id}/${x.n}-${k + 1}.png`, html: slideHTML({ slide: s, i: k, totale: S.length, stile: st, logo, profilo, tema, firma }),
+    // formato del feed: 4:5 (1080×1350) oppure 3:4 (1080×1440, il nuovo formato alto di Instagram) dall'impostazione FORMATO_FEED
+    const altoFeed = cfg.FORMATO_FEED === '3:4' ? 1440 : 1350;
+    S.forEach((s, k) => slide.push({ n: x.n, k: k + 1, chiave: `post-${P.id}/${x.n}-${k + 1}.png`, alto: altoFeed, html: slideHTML({ slide: s, i: k, totale: S.length, stile: st, logo, profilo, tema, firma, alto: altoFeed }),
       foto: [s.foto, ...(s.altre_foto || [])].filter(Boolean).map((nome) => { const f = fotoF.find((z) => z.nome === nome); return f ? { nome, ...(f.percorso ? { archivio: f.percorso } : { fileid: f.fileid }) } : null; }).filter(Boolean) }));
     // STORIE che accompagnano il contenuto nel giorno d'uscita: verticali 1080×1920, stessa grafica, solo tipografia.
     // La grafica sta nella fascia centrale: sopra e sotto resta libero lo spazio che Instagram copre con nome e barra di risposta.
