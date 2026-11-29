@@ -131,26 +131,29 @@ async function svolgiRichiesta(env, cfg, R) {
   // Si fa una volta sola per riunione (resta salvata: se la riunione riparte non si ripaga) e le proposte arrivano al giro dopo.
   if (auto && !R.ricerca) {
     const { out: st, fonti } = await claudeWeb(cfg, `Sei Sofia, ricercatrice di AGENZIA MOMENTO AI. Prima della riunione studi l'argomento che Johnny ha dato, per contenuti social che devono FAR CRESCERE I FOLLOWER della pagina.
-Cerca sul web (italiano e inglese) fonti affidabili e recenti: studi e report di settore, dati, e i posti dove le persone raccontano i loro problemi (forum, domande frequenti, commenti, ricerche più comuni).
+Studia l'argomento A TUTTO CAMPO, non solo i problemi: novità e notizie recenti, tendenze, studi e report di settore, dati, come funziona davvero, strumenti e tecniche, confronti, errori comuni, miti da smontare, curiosità che pochi conoscono, casi ed esempi reali, e anche i problemi e le domande che le persone hanno (forum, domande frequenti, ricerche più comuni).
+Cerca sul web (italiano e inglese) fonti affidabili e recenti.
 Usa SOLO quello che trovi: niente numeri o fatti inventati. Un dato senza fonte non lo scrivi.`,
     `OGGI: ${new Date().toISOString().slice(0, 10)}
 ${C ? `PAGINA: ${C.nome}${C.nicchia ? ' (' + C.nicchia + ')' : ''}\n${(C.scheda || '').slice(0, 1500)}\n` : ''}ARGOMENTO DATO DA JOHNNY: ${R.richiesta}
 
 Rispondi SOLO JSON:
-{"problemi": [{"problema": "un problema concreto che le persone hanno su questo argomento, detto con le loro parole", "chi": "chi ce l'ha", "soluzione": "il consiglio pratico che lo risolve, verificato", "fonte": "url"}],
+{"sintesi": "5-8 frasi: il quadro completo dell'argomento oggi",
+ "spunti": [{"tipo": "novita | tendenza | studio | come_funziona | strumento | tecnica | confronto | errore | mito | curiosita | caso_reale | problema | domanda", "cosa": "il fatto o l'idea, in una frase chiara", "perche_interessa": "perché chi scorre si ferma a guardarlo", "fonte": "url"}],
  "dati": [{"dato": "numero o risultato di uno studio o report di settore", "fonte": "url"}],
  "cosa_fa_crescere": ["cosa funziona oggi per far crescere una pagina su questo argomento (formati, ganci, tipi di contenuto), solo se trovato in una fonte"]}
-Da 6 a 10 problemi, ordinati dal più diffuso. Da 3 a 6 dati.`, 5);
-    if (!st || !(st.problemi || []).length) throw new Error('la ricerca non ha trovato problemi reali su questo argomento');
+Da 12 a 18 spunti, di ALMENO 6 tipi diversi: i problemi sono solo uno dei tipi. Da 3 a 6 dati.`, 6);
+    if (!st || !(st.spunti || []).length) throw new Error('la ricerca non ha trovato materiale su questo argomento');
     await run(env, 'UPDATE riunioni SET ricerca=?, blocco_fino=NULL, tentativi=0, aggiornato=? WHERE id=?', JSON.stringify({ ...st, fonti: [...fonti.entries()].slice(0, 25).map(([u, t]) => ({ u, t })) }), ora(), R.id);
-    await log(env, null, 'ricerca', `🔎 riunione #${R.id}: studio fatto, ${(st.problemi || []).length} problemi reali e ${(st.dati || []).length} dati di settore da ${fonti.size} fonti`);
+    await log(env, null, 'ricerca', `🔎 riunione #${R.id}: studio fatto, ${(st.spunti || []).length} spunti (${[...new Set((st.spunti || []).map((x) => x.tipo))].length} tipi diversi) e ${(st.dati || []).length} dati di settore da ${fonti.size} fonti`);
     return;
   }
   const studio = J(R.ricerca, null);
   const out = await S.claude(cfg, `Sei Alba, Direttrice di AGENZIA MOMENTO AI (agenzia di marketing, social media e creazione di contenuti). Johnny (il titolare) ti ha dato un comando.
 Fai la riunione operativa con i capireparto su QUEL cliente e prepara le 10 PROPOSTE MIGLIORI, dalla più forte alla più debole.${auto ? ` Johnny ti dà solo l'argomento e approva solo il contenuto finito: la proposta che indichi in "consigliata" PARTE DA SOLA, quindi sceglila con criterio.
-OBIETTIVO: far crescere i follower della pagina. Ogni proposta dà un consiglio pratico che RISOLVE uno dei problemi reali trovati nella RICERCA qui sotto: chi lo guarda deve pensare "questo è il mio problema" e seguire la pagina per averne altri.
-Ogni proposta indica il problema che risolve e la fonte (url della ricerca). Vietate le proposte che non partono dalla ricerca. "consigliata" è quella col problema più diffuso e il consiglio più utile e verificato.` : ' Sceglie lui: tu non fai partire niente.'}
+OBIETTIVO: far crescere i follower della pagina. Ogni proposta nasce da uno SPUNTO della RICERCA qui sotto e lascia a chi guarda qualcosa di utile o sorprendente, così segue la pagina per averne altri.
+Usa TUTTA la ricerca, non solo i problemi: le 10 proposte coprono tipi di spunto diversi (novità, tendenze, studi, come funziona, strumenti, tecniche, confronti, errori, miti, curiosità, casi reali, problemi). Al massimo 3 proposte sullo stesso tipo.
+Ogni proposta indica lo spunto da cui nasce e la fonte (url della ricerca). Vietate le proposte che non partono dalla ricerca. "consigliata" è quella con lo spunto più forte, utile e verificato per far crescere la pagina.` : ' Sceglie lui: tu non fai partire niente.'}
 REGOLA N.1: ogni proposta è un'idea DAVVERO diversa dalle altre nove (angolo, gancio, formato, struttura) e diversa da tutto ciò che l'agenzia ha già fatto, per questo cliente e per gli altri. Vietate le varianti della stessa idea.
 REGOLA N.2: niente fatti inventati. Le idee partono da ciò che è vero del cliente (scheda) e della sua nicchia; ciò che va verificato sul web lo scrivi in "da_verificare".
 Se Johnny chiede UN contenuto (un reel, un post, un carosello) le 10 proposte sono 10 idee per quel contenuto. Se chiede PIÙ contenuti o un periodo, sono 10 linee di calendario editoriale diverse (ognuna con i suoi contenuti in sintesi).`,
@@ -159,18 +162,18 @@ CLIENTI DELL'AGENZIA: ${clienti.map((c) => `#${c.id} ${c.nome}${c.nicchia ? ' ('
 ${C ? `CLIENTE SELEZIONATO DA JOHNNY: #${C.id} ${C.nome}\n${(C.scheda || '').slice(0, 3000)}` : ''}
 ${fatte.length ? `\nGIÀ PROPOSTO O FATTO DALL'AGENZIA (vietato riproporre o fare cose simili):\n- ${fatte.join('\n- ')}` : ''}
 ${precedente ? `\nPROPOSTE PRECEDENTI (Johnny le ha rimandate indietro: portane di nuove):\n${precedente}` : ''}
-${studio ? `\nRICERCA DI SOFIA (web, verificata; usa SOLO questi fatti):\nPROBLEMI REALI:\n${(studio.problemi || []).map((x, i) => `${i + 1}. ${x.problema}${x.chi ? ' [' + x.chi + ']' : ''} → ${x.soluzione || ''} (${x.fonte || ''})`).join('\n')}\nDATI DI SETTORE:\n${(studio.dati || []).map((x) => `- ${x.dato} (${x.fonte || ''})`).join('\n')}\nCOSA FA CRESCERE:\n${(studio.cosa_fa_crescere || []).map((x) => '- ' + x).join('\n')}` : ''}
+${studio ? `\nRICERCA DI SOFIA (web, verificata; usa SOLO questi fatti):\n${studio.sintesi || ''}\nSPUNTI:\n${(studio.spunti || []).map((x, i) => `${i + 1}. [${x.tipo || ''}] ${x.cosa || ''}${x.perche_interessa ? ' · interessa perché: ' + x.perche_interessa : ''} (${x.fonte || ''})`).join('\n')}\nDATI DI SETTORE:\n${(studio.dati || []).map((x) => `- ${x.dato} (${x.fonte || ''})`).join('\n')}\nCOSA FA CRESCERE:\n${(studio.cosa_fa_crescere || []).map((x) => '- ' + x).join('\n')}` : ''}
 
 RICHIESTA DI JOHNNY: ${R.richiesta}
 
 Rispondi SOLO JSON:
 {"titolo": "titolo breve del lavoro", "cliente_id": numero o null,
- "proposte": [{"titolo": "max 8 parole", "formato": "reel | carosello | post | calendario", "gancio": "la prima frase o immagine che ferma chi scorre", "sintesi": "2 frasi: cosa si vede e perché funziona per questa nicchia", "passi": ["3-4 passaggi del contenuto"], "problema": "il problema reale che risolve (dalla ricerca, se c'è)", "fonte": "url della ricerca su cui si basa, o null", "da_verificare": ["fatti da controllare sul web"]}],
+ "proposte": [{"titolo": "max 8 parole", "formato": "reel | carosello | post | calendario", "gancio": "la prima frase o immagine che ferma chi scorre", "sintesi": "2 frasi: cosa si vede e perché funziona per questa nicchia", "passi": ["3-4 passaggi del contenuto"], "spunto": "lo spunto della ricerca da cui nasce (se c'è la ricerca)", "tipo_spunto": "novita | tendenza | studio | ... | problema", "fonte": "url della ricerca su cui si basa, o null", "da_verificare": ["fatti da controllare sul web"]}],
  "consigliata": 0,
  "messaggio": "1-2 frasi di Alba a Johnny"}
 "proposte" ha ESATTAMENTE 10 voci.`, { maxTokens: 9000 });
   // nella pagina: il formato come etichetta, il gancio dentro la sintesi
-  const proposte = (out.proposte || []).slice(0, 10).map((x) => ({ ...x, tempi: x.formato || undefined, sintesi: `${x.problema ? 'Problema che risolve: ' + x.problema + '. ' : ''}${x.gancio ? 'Gancio: “' + x.gancio + '”. ' : ''}${x.sintesi || ''}${x.fonte ? ' Fonte: ' + x.fonte : ''}` }));
+  const proposte = (out.proposte || []).slice(0, 10).map((x) => ({ ...x, tempi: x.formato || undefined, sintesi: `${x.spunto ? 'Nasce da: ' + x.spunto + '. ' : ''}${x.gancio ? 'Gancio: “' + x.gancio + '”. ' : ''}${x.sintesi || ''}${x.fonte ? ' Fonte: ' + x.fonte : ''}` }));
   if (proposte.length < 2) throw new Error('la riunione non ha prodotto abbastanza proposte');
   await run(env, `UPDATE riunioni SET stato='proposte', titolo=?, verbale=?, proposte=?, consigliata=?, messaggio=?, cliente_id=COALESCE(cliente_id, ?), errore=NULL, blocco_fino=NULL, fine_visiva=?, aggiornato=? WHERE id=?`,
     String(out.titolo || R.titolo).slice(0, 120), '[]', JSON.stringify(proposte), Number(out.consigliata) || 0, String(out.messaggio || ''), Number(out.cliente_id) || null, ora(), ora(), R.id);
@@ -202,8 +205,8 @@ Nei brief scrivi sempre: "usa solo fatti trovati nella ricerca o nella scheda de
 ${REGOLE_PIANO}`,
   `${C ? `CLIENTE: #${C.id} ${C.nome}\n${(C.scheda || '').slice(0, 3000)}\n` : ''}RICHIESTA ORIGINALE DI JOHNNY: ${R.richiesta}
 PROPOSTA SCELTA: ${JSON.stringify(P)}${modifica ? `\nMODIFICHE DI JOHNNY (da rispettare alla lettera): ${modifica}` : ''}
-${(() => { const st = J(R.ricerca, null); if (!st) return ''; const pb = (st.problemi || []).find((x) => P.fonte && x.fonte === P.fonte) || (st.problemi || [])[0];
-  return `\nRICERCA GIÀ FATTA DA SOFIA (mettila nei brief: obiettivo crescita dei follower, il contenuto risolve questo problema con questo consiglio, citando solo questi fatti):\nPROBLEMA: ${P.problema || pb?.problema || ''}\nCONSIGLIO VERIFICATO: ${pb?.soluzione || ''}\nFONTE: ${P.fonte || pb?.fonte || ''}\nDATI DI SETTORE: ${(st.dati || []).slice(0, 5).map((x) => x.dato + ' (' + (x.fonte || '') + ')').join('; ')}`; })()}
+${(() => { const st = J(R.ricerca, null); if (!st) return ''; const pb = (st.spunti || []).find((x) => P.fonte && x.fonte === P.fonte);
+  return `\nRICERCA GIÀ FATTA DA SOFIA (mettila nei brief: obiettivo crescita dei follower, il contenuto sviluppa questo spunto citando solo questi fatti):\nQUADRO: ${st.sintesi || ''}\nSPUNTO: ${P.spunto || pb?.cosa || ''}\nPERCHÉ INTERESSA: ${pb?.perche_interessa || ''}\nFONTE: ${P.fonte || pb?.fonte || ''}\nDATI DI SETTORE: ${(st.dati || []).slice(0, 5).map((x) => x.dato + ' (' + (x.fonte || '') + ')').join('; ')}`; })()}
 
 Rispondi SOLO JSON: {"piano": ${SCHEMA_PIANO}, "messaggio": "1 frase: cosa parte"}`, { maxTokens: 8000 });
   if (!out.piano) throw new Error('piano non prodotto');

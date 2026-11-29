@@ -99,7 +99,7 @@ export async function claudeWeb(cfg, sistema, domanda, maxUses = 5) { // 5 ricer
 
 async function faseRicerca(env, cfg, A) {
   const { out, fonti } = await claudeWeb(cfg, `Sei Sofia, ricercatrice di AGENZIA MOMENTO AI. Ti documenti su un argomento per i reel del profilo Instagram di Johnny (video in cui parla il suo avatar).
-OBIETTIVO: far crescere i follower della pagina. I reel danno consigli pratici che risolvono problemi veri che le persone hanno su questo argomento: cerca quindi studi e report di settore, e i posti dove la gente racconta i suoi problemi (forum, domande frequenti, ricerche più comuni).
+OBIETTIVO: far crescere i follower della pagina. Studia l'argomento A TUTTO CAMPO, non solo i problemi: novità e notizie recenti, tendenze, studi e report di settore, come funziona davvero, strumenti e tecniche, confronti, errori, miti, curiosità, casi reali, e anche i problemi e le domande della gente.
 Cerca sul web fonti affidabili e recenti (in italiano e in inglese). Usa SOLO quello che trovi: niente numeri o fatti inventati; se un dato non è verificabile non metterlo.
 
 ===== SKILL: content-research-and-sourcing =====
@@ -114,7 +114,8 @@ Rispondi SOLO JSON:
  "errori_comuni": ["cosa sbaglia la gente su questo argomento"],
  "domande_della_gente": ["domande vere che la gente si fa"],
  "miti": ["convinzioni sbagliate da smontare"],
- "angoli": ["5-10 angoli diversi per un reel, ognuno con un problema concreto e la sua soluzione"]}`);
+ "novita": [{"cosa": "novità, tendenza o curiosità recente", "fonte": "url"}],
+ "angoli": ["5-10 angoli diversi per un reel, di tipi diversi tra loro: una novità, una curiosità, un come-funziona, un confronto, un mito da smontare, un errore, un problema con la sua soluzione"]}`);
   const valide = (x) => (x || []).filter((f) => !f.fonte || fonti.has(f.fonte) || [...fonti.keys()].some((u) => u.startsWith(String(f.fonte).slice(0, 40))));
   const ricerca = { ...out, fatti: valide(out.fatti), numeri: valide(out.numeri), fonti: [...fonti].slice(0, 25).map(([url, titolo]) => ({ url, titolo })) };
   await run(env, "UPDATE avatar_piani SET ricerca=?, fase='virali', errore=NULL, tentativi=0, blocco_fino=NULL, aggiornato=? WHERE id=?", JSON.stringify(ricerca), ora(), A.id);
