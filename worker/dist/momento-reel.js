@@ -5753,6 +5753,16 @@ ul{margin:6px 0;padding-left:20px}li{margin:3px 0}
 .ar-ant{display:flex;align-items:center;justify-content:center;aspect-ratio:1;background:var(--s2);border-radius:10px;overflow:hidden;font-size:34px}.ar-ant img{width:100%;height:100%;object-fit:cover}
 .ar-drop{border:2px dashed var(--line);border-radius:14px;padding:22px;text-align:center;color:var(--mut,#777);cursor:pointer}.ar-drop.su{border-color:var(--teal,#12a3a4);background:var(--tealbg)}
 .ar-riga{display:grid;grid-template-columns:1fr 120px 70px;gap:8px;align-items:center;font-size:13px;margin-top:6px}.ar-riga span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ar-bar{height:6px;background:#eee;border-radius:4px;overflow:hidden}.ar-bar i{display:block;height:100%;width:0;background:var(--teal,#12a3a4)}
+.giro{position:relative;margin-top:8px;border-radius:14px;overflow:hidden;background:#000;max-width:440px}
+.giro-p{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}.giro-p::-webkit-scrollbar{display:none}
+.giro-p img{flex:0 0 100%;width:100%;aspect-ratio:4/5;object-fit:cover;scroll-snap-align:center;scroll-snap-stop:always;display:block;cursor:zoom-in}
+.giro-n{position:absolute;top:10px;right:10px;background:#000a;color:#fff;font-size:12px;padding:3px 9px;border-radius:12px;pointer-events:none}
+.giro-d{display:flex;gap:5px;justify-content:center;padding:7px 0 2px;max-width:440px}.giro-d i{width:6px;height:6px;border-radius:50%;background:#0003}.giro-d i.on{background:var(--teal)}
+#vedi{position:fixed;inset:0;background:#000;z-index:9999;display:flex;flex-direction:column}
+#vedi .giro-p{flex:1;min-height:0;align-items:center}#vedi .giro-p img{height:100%;aspect-ratio:auto;object-fit:contain;cursor:default}
+#vedi .vd-su{display:flex;align-items:center;color:#fff;padding:10px 14px;gap:10px;font-size:14px}#vedi button{width:auto;background:#fff2;color:#fff;border:0;border-radius:20px;padding:6px 14px;font-size:16px}
+#vedi .vd-fr{position:absolute;top:50%;transform:translateY(-50%);font-size:22px;padding:10px 14px}@media (hover:none){#vedi .vd-fr{display:none}}
+.sl-fila img{cursor:zoom-in}
 .sl-fila{display:flex;gap:8px;overflow-x:auto;margin-top:8px;padding-bottom:4px}.sl-fila img{height:190px;aspect-ratio:4/5;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
 .nota-chiara{background:color-mix(in srgb,#ff7aa2 12%,var(--card));border:1px solid color-mix(in srgb,#ff7aa2 35%,var(--line));border-radius:12px;padding:8px 12px;font-size:14px;margin:8px 0}
 .cal{display:grid;grid-template-columns:300px 1fr;gap:18px;margin-top:14px;align-items:start}.cal-lato{background:var(--card);border:1px solid var(--line);border-radius:var(--r,16px);padding:6px 12px 14px;position:sticky;top:16px;max-height:calc(100vh - 40px);overflow:auto;box-shadow:var(--ombra)}
@@ -7157,7 +7167,7 @@ async function approvatiPagina() {
   const bPost = post.filter(Boolean).map((P) => {
     const per = {}; (P.slide_file || []).forEach((k) => { const m = k.match(/\\/(\\d+)-(\\d+)\\.png$/); if (m) (per[m[1]] ||= []).push([Number(m[2]), k]); });
     return ((P.contenuti || {}).post || []).filter((x) => x.finale === 'approvato').map((x) => '<div class="card ap" data-cli="' + e(String(P.cliente || '').toLowerCase()) + '"><label style="display:flex;gap:8px;align-items:flex-start;font-weight:700;margin:0"><input type="checkbox" class="pr_sel" data-tipo="post" data-p="' + P.id + '" data-n="' + x.n + '"' + (x.ig_id && !['pubblicato', 'in_elaborazione', 'errore'].includes(x.ig_stato) ? ' data-prog="1"' : '') + (x.ig_id ? ' data-r="1"' : '') + (x.ig_stato === 'in_elaborazione' ? ' data-esce="1"' : '') + (P.instagram && P.instagram.collegato && P.instagram.suo_profilo ? '' : ' data-noig="1"') + ' style="width:auto;margin-top:3px"><span>' + e(x.titolo || 'Post ' + x.n) + '</span></label><div class="mut" style="margin:4px 0 8px">' + e(P.cliente || '') + ' \xB7 ' + e(x.tipo || P.tipo || '') + ' \xB7 ' + giorno(P.aggiornato) + ' \xB7 <a href="#/post/' + P.id + '">apri</a> \xB7 <a href="#" class="pr_del" style="color:var(--err,#c0392b)">\u{1F5D1} elimina</a></div>' +
-      '<div style="display:flex;gap:6px;overflow-x:auto">' + (per[x.n] || []).filter((z) => z[0] < 100).sort((a, b) => a[0] - b[0]).map(([, k]) => '<a href="/api/post/' + P.id + '/slide/' + k.split('/')[1] + '" target="_blank" download><img loading="lazy" src="/api/post/' + P.id + '/slide/' + k.split('/')[1] + '" style="height:190px;border-radius:8px"></a>').join('') + '</div>' +
+      giroHTML((per[x.n] || []).filter((z) => z[0] < 100).sort((a, b) => a[0] - b[0]).map(([, k]) => '/api/post/' + P.id + '/slide/' + k.split('/')[1])) +
       ((per[x.n] || []).some((z) => z[0] >= 100) ? '<div class="mut" style="margin-top:8px">Storie del giorno d\u2019uscita' + ((x.ig_storie || []).length ? ': ' + x.ig_storie.length + ' in coda' : ': partono quando pubblichi o programmi il contenuto') + '</div><div style="display:flex;gap:6px;overflow-x:auto">' + (per[x.n] || []).filter((z) => z[0] >= 100).sort((a, b) => a[0] - b[0]).map(([, k]) => '<a href="/api/post/' + P.id + '/slide/' + k.split('/')[1] + '" target="_blank" download><img loading="lazy" src="/api/post/' + P.id + '/slide/' + k.split('/')[1] + '" style="height:150px;border-radius:8px"></a>').join('') + '</div>' : '') +
       '<div class="pubbl" style="margin-top:10px">' + (x.ig_id && x.ig_stato !== 'errore' ? '<span class="pill ' + (x.ig_stato === 'pubblicato' ? 'pronto' : 'corso') + '">' + (x.ig_stato === 'pubblicato' ? '\u2705 pubblicato su Instagram' : x.ig_stato === 'in_elaborazione' ? '\u23F3 Instagram lo sta pubblicando' : '\u{1F5D3} programmato per ' + new Date(x.ig_quando).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + '</span>' + (x.ig_stato !== 'pubblicato' && x.ig_stato !== 'in_elaborazione' ? ' <button class="sec an_prog" data-p="' + P.id + '" data-n="' + x.n + '" style="width:auto">\u2716 Annulla programmazione</button>' : '') + (x.ig_link ? ' <a href="' + e(x.ig_link) + '" target="_blank" rel="noopener">vedi il post</a>' : '') :
         !(P.instagram && P.instagram.collegato && P.instagram.suo_profilo) ? '<span class="mut">Instagram non collegato per questo cliente: collegalo dalla sua scheda, oppure scarica le slide.</span>' :
@@ -7253,6 +7263,42 @@ async function approvatiPagina() {
   document.querySelectorAll('.copia').forEach((b) => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.t); b.textContent = '\u2705 Copiato'; } catch (x) { b.textContent = 'Non riesco a copiare'; } });
 }
 
+// GUARDARE I CONTENUTI FINITI: il carosello si sfoglia col dito (destra/sinistra) come su Instagram; un tocco lo apre a tutto schermo
+function giroHTML(srcs) {
+  if (!srcs.length) return '<span class="mut">slide in preparazione\u2026</span>';
+  return '<div class="giro"><div class="giro-p">' + srcs.map((s) => '<img loading="lazy" src="' + s + '" alt="">').join('') + '</div>' + (srcs.length > 1 ? '<span class="giro-n">1/' + srcs.length + '</span>' : '') + '</div>' +
+    (srcs.length > 1 ? '<div class="giro-d">' + srcs.map((_, k) => '<i' + (k ? '' : ' class="on"') + '></i>').join('') + '</div>' : '');
+}
+function giroSegna(p) {
+  const n = p.children.length, k = Math.min(n - 1, Math.max(0, Math.round(p.scrollLeft / Math.max(1, p.clientWidth))));
+  const box = p.closest('.giro') || p.closest('#vedi'); if (!box) return;
+  const c = box.querySelector('.giro-n'); if (c) c.textContent = (k + 1) + '/' + n;
+  const d = box.nextElementSibling; if (d && d.classList.contains('giro-d')) [...d.children].forEach((x, j) => x.classList.toggle('on', j === k));
+  return k;
+}
+function apriVisore(srcs, da) {
+  chiudiVisore();
+  const v = document.createElement('div'); v.id = 'vedi';
+  v.innerHTML = '<div class="vd-su"><span class="giro-n" style="position:static;background:none;font-size:14px;flex:1">' + (da + 1) + '/' + srcs.length + '</span><button id="vd_x" aria-label="Chiudi">\u2715 Chiudi</button></div><div class="giro-p">' + srcs.map((s) => '<img src="' + s + '" alt="">').join('') + '</div>' +
+    (srcs.length > 1 ? '<button class="vd-fr" data-d="-1" style="left:8px" aria-label="Precedente">\u2039</button><button class="vd-fr" data-d="1" style="right:8px" aria-label="Successiva">\u203A</button>' : '');
+  document.body.appendChild(v); document.body.style.overflow = 'hidden';
+  const p = v.querySelector('.giro-p'); p.scrollLeft = da * p.clientWidth;
+  v.querySelector('#vd_x').onclick = chiudiVisore;
+  v.querySelectorAll('.vd-fr').forEach((b) => b.onclick = () => p.scrollBy({ left: Number(b.dataset.d) * p.clientWidth, behavior: 'smooth' }));
+}
+function chiudiVisore() { const v = document.getElementById('vedi'); if (v) { v.remove(); document.body.style.overflow = ''; } }
+document.addEventListener('scroll', (ev) => { if (ev.target && ev.target.classList && ev.target.classList.contains('giro-p')) giroSegna(ev.target); }, true);
+document.addEventListener('click', (ev) => {
+  if (ev.target.closest && ev.target.closest('#vedi')) return;
+  const img = ev.target.closest && ev.target.closest('.giro-p img, .sl-fila img'); if (!img) return;
+  ev.preventDefault();
+  const tutte = [...img.closest('.giro-p, .sl-fila').querySelectorAll('img')];
+  apriVisore(tutte.map((x) => x.src), tutte.indexOf(img));
+});
+document.addEventListener('keydown', (ev) => { const v = document.getElementById('vedi'); if (!v) return; const p = v.querySelector('.giro-p');
+  if (ev.key === 'Escape') chiudiVisore(); else if (ev.key === 'ArrowRight') p.scrollBy({ left: p.clientWidth, behavior: 'smooth' }); else if (ev.key === 'ArrowLeft') p.scrollBy({ left: -p.clientWidth, behavior: 'smooth' }); });
+window.addEventListener('hashchange', chiudiVisore);
+
 async function approvazioni() {
   if (!AGENTI.capo) { const R = await chiama('/api/azienda'); Object.assign(AGENTI, R.squadra); }
   const nulla = () => [];
@@ -7294,10 +7340,10 @@ async function approvazioni() {
       const daVedere = (Ct.post || []).filter((y) => y.stato === 'approvato' && !y.finale);
       if (!daVedere.length) return '';
       return '<div class="card ap"><b>\u{1F3A8} ' + e(P.cliente || '') + '</b><div class="mut" style="margin-bottom:8px">guardali e approva quelli che vanno bene \xB7 <a href="#/post/' + P.id + '">apri il lavoro</a></div>' +
-        daVedere.map((x) => { const tutte = per[x.n] || [], ks = tutte.filter((z) => z[0] < 100), stz = tutte.filter((z) => z[0] >= 100).sort((a, b) => a[0] - b[0]); return '<div class="ap-voce"><b>' + x.n + '. ' + e(x.titolo || '') + '</b> <span class="mut">' + e(x.tipo || '') + ' \xB7 ' + ks.length + ' slide</span><div class="sl-fila">' +
-          (ks.length ? ks.sort((a, b) => a[0] - b[0]).map(([, k]) => '<a href="/api/post/' + P.id + '/slide/' + k.split('/')[1] + '" target="_blank"><img loading="lazy" src="/api/post/' + P.id + '/slide/' + k.split('/')[1] + '"></a>').join('') : '<span class="mut">slide in preparazione\u2026</span>') + '</div>' +
+        daVedere.map((x) => { const tutte = per[x.n] || [], ks = tutte.filter((z) => z[0] < 100), stz = tutte.filter((z) => z[0] >= 100).sort((a, b) => a[0] - b[0]); return '<div class="ap-voce"><b>' + x.n + '. ' + e(x.titolo || '') + '</b> <span class="mut">' + (ks.length > 1 ? 'carosello \xB7 ' + ks.length + ' slide: scorri col dito' : 'post') + '</span>' +
+          giroHTML(ks.sort((a, b) => a[0] - b[0]).map(([, k]) => '/api/post/' + P.id + '/slide/' + k.split('/')[1])) +
           (stz.length ? '<div class="mut" style="margin-top:8px">Storie che lo accompagnano il giorno d\u2019uscita (' + stz.length + '): escono da sole attorno all\u2019ora del post</div><div class="sl-fila">' + stz.map(([, k]) => '<a href="/api/post/' + P.id + '/slide/' + k.split('/')[1] + '" target="_blank"><img loading="lazy" src="/api/post/' + P.id + '/slide/' + k.split('/')[1] + '" style="aspect-ratio:9/16"></a>').join('') + '</div>' : '') +
-          (x.caption ? '<details style="margin:6px 0"><summary>Caption</summary><div style="white-space:pre-wrap;font-size:14px;margin-top:6px">' + e(x.caption) + '</div></details>' : '') +
+          (x.caption ? '<div style="white-space:pre-wrap;font-size:14px;margin:8px 0 2px;max-width:440px">' + e(x.caption) + ((x.hashtag || []).length ? '\\n\\n' + e(x.hashtag.map((h) => '#' + String(h).replace(/^#/, '')).join(' ')) : '') + '</div>' : '') +
           '<div class="riga" style="gap:6px;flex-wrap:wrap;margin-top:6px"><button class="po_fin" data-p="' + P.id + '" data-n="' + x.n + '" data-a="approva" style="width:auto">\u2705 Approva</button><button class="rosso po_fin" data-p="' + P.id + '" data-n="' + x.n + '" data-a="scarta" style="width:auto">\u{1F5D1} Scarta</button></div>' +
           '<div class="riga" style="gap:8px;margin-top:6px"><input class="po_nota" data-p="' + P.id + '" data-n="' + x.n + '" placeholder="Cosa cambio? es. titolo pi\xF9 corto, togli la slide 3, colori pi\xF9 caldi" style="flex:1"><button class="sec po_fin" data-p="' + P.id + '" data-n="' + x.n + '" data-a="rifai" style="width:auto">\u270F\uFE0F Rifallo</button></div></div>'; }).join('') +
         '<div class="riga" style="gap:6px;margin-top:8px"><button class="sec po_rifai" data-p="' + P.id + '" style="width:auto">Rifai l\u2019impaginazione</button>' + btnDel('/api/post/' + P.id, 'i caroselli di ' + (P.cliente || '')) + '</div></div>'; }
