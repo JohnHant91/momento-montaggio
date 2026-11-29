@@ -56,9 +56,9 @@ export function richiestaProfilo(testo) {
   if (!/(mio\s+profilo|profilo\s+(personale|ig|instagram)|mio\s+(ig|instagram)|mia\s+pagina\s+(ig|instagram)|per\s+me\s+su\s+(ig|instagram))/i.test(t)) return null;
   const nm = t.match(/(\d+)\s*(reel|video|contenut|carosell|post|grafich)/i) || t.match(/\b(uno|due|tre|quattro|cinque|sei|sette|otto|nove|dieci)\s+(reel|video|contenut|carosell|post|grafich)/i);
   const parole = { uno: 1, due: 2, tre: 3, quattro: 4, cinque: 5, sei: 6, sette: 7, otto: 8, nove: 9, dieci: 10 };
-  const numero = Math.min(10, Math.max(1, nm ? Number(nm[1]) || parole[nm[1].toLowerCase()] : 5));
-  const am = t.match(/\b(?:(?:su|sul|sullo|sulla|sui|sugli|sulle|riguardo(?:\s+a(?:l|lla|gli|i)?)?|argomento:?|tema:?|parlando\s+di|che\s+parlano\s+di)\s+|sull['’]\s*)(.{2,})/i);
-  const argomento = am && (am[1].replace(/\s+/g, ' ').replace(/[.!?]+$/, '').trim().slice(0, 300));
+  const numero = Math.min(93, Math.max(1, nm ? Number(nm[1]) || parole[nm[1].toLowerCase()] : 5));
+  const am = t.match(/\b(?:(?:su|sul|sullo|sulla|sui|sugli|sulle|riguardo(?:\s+a(?:l|lla|gli|i)?)?|argomento:?|tema:?|parlando\s+di|che\s+parlano\s+di)\s+|sull['’]\s*)([\s\S]{2,})/i);
+  const argomento = am && (am[1].split(/\n\s*(?:\[|SENZA STORIE)/)[0].replace(/\s+/g, ' ').replace(/[.!?]+$/, '').trim().slice(0, 300));
   return { numero, argomento: argomento || null };
 }
 
@@ -264,7 +264,7 @@ async function faseMontaggio(env, cfg, A) {
 Argomento del piano (per la palette): ${A.argomento}
 Titolo: ${c.titolo}. Gancio: ${c.gancio}. Soluzione finale: ${c.soluzione}.
 Testo detto: ${c.testo}${A.cartella ? '\nJohnny ha caricato su pCloud delle clip SUE da usare (b-roll, foto, schermate): usale nei punti giusti del discorso, il parlato resta quello dell\'avatar.' : ''}
-Idee per le grafiche (concetto → parola su cui entra): ${(c.cartelli || []).map((k) => `${k.testo} → ${k.sulla_parola}`).join('; ')}${(String(A.note || '').match(/\[STILE DEL LAVORO[^\]]*\]/) || [''])[0] ? '\n' + String(A.note).match(/\[STILE DEL LAVORO[^\]]*\]/)[0] : ''}`;
+Idee per le grafiche (concetto → parola su cui entra): ${(c.cartelli || []).map((k) => `${k.testo} → ${k.sulla_parola}`).join('; ')}${(String(A.note || '').match(/\[(?:STILE DEL LAVORO|CALENDARIO)[^\]]*\]/g) || []).map((b) => '\n' + b).join('')}`;
     const rifFissi = await riferimentiCliente(env, (await configurazione(env)).IG_CLIENTE_ID); // i reel modello scelti da Johnny per il suo profilo
     const r = await one(env, "INSERT INTO lavori (prompt, link_rif, pcloud, fonte, stile, creato, aggiornato) VALUES (?,?,?,'url',?,?,?) RETURNING id",
       prompt, JSON.stringify(rifFissi), JSON.stringify([{ nome: `avatar_${A.id}_${v.n}.mp4`, url: v.url, durata: v.durata }, ...(A.cartella ? [{ cartella: A.cartella }] : [])]), JSON.stringify({ genere: formato === 'parole_dietro' ? 'dietro' : 'split', mood: [], avatar: true }), ora(), ora());

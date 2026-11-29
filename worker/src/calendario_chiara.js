@@ -42,10 +42,22 @@ async function occupati(env, C) {
 }
 
 // il primo posto libero per questo tipo di contenuto, da domani: 2 post al giorno, 1 carosello e 1 reel al giorno dal lunedì al venerdì (5 a settimana)
-export async function prossimoSlot(env, C, tipo) {
+export async function prossimoSlot(env, C, tipo, giorni = null) {
   if (!C) return null;
   const t = tipo === 'post' ? 'post' : tipo === 'reel' ? 'reel' : 'carosello';
   const orari = orariCliente(J(C.insight, null))[t], occ = await occupati(env, C), o = oggiRoma();
+  // Johnny ha chiesto giorni precisi (calendario del lavoro): si esce in quei giorni, all'ora migliore libera. Finiti quelli, si torna alla regola normale
+  if (giorni?.length) {
+    const ore = [...orari, ...['12:30', '15:00', '17:30', '19:00', '22:00'].filter((x) => !orari.includes(x))];
+    for (const g of [...new Set(giorni)]) {
+      const [y, m, d] = String(g).split('-').map(Number); if (!y || !m || !d) continue;
+      // in quel giorno escono tanti contenuti quante volte il giorno compare nel calendario: non di più
+      const slot = ore.map((hm) => { const [hh, mm] = hm.split(':').map(Number); return romaISO(y, m, d, hh, mm); });
+      if (slot.filter((iso) => occ.has(t + '|' + iso.slice(0, 16))).length >= giorni.filter((x) => x === g).length) continue;
+      const libero = slot.find((iso) => new Date(iso).getTime() > Date.now() + 20 * 60e3 && !occ.has(t + '|' + iso.slice(0, 16)));
+      if (libero) return libero;
+    }
+  }
   for (let g = 1; g <= 90; g++) {
     const d = new Date(Date.UTC(o.y, o.m - 1, o.d + g)), giorno = d.getUTCDay();
     if (t !== 'post' && (giorno === 0 || giorno === 6)) continue;

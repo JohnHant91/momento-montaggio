@@ -2,7 +2,7 @@
 // Ogni agente ha il suo metodo (le skill in ./skills, licenza MIT) e lavora sugli "incarichi".
 // Il cron fa partire insieme gli incarichi di agenti diversi: nessuno aspetta il collega, salvo quando
 // un incarico dipende dal lavoro di un altro (es. il copy aspetta la strategia).
-import { all, one, run, J, ora, configurazione, log, riferimentiCliente, CTX } from './db.js';
+import { all, one, run, J, ora, configurazione, log, riferimentiCliente, CTX, BLOCCO_CAL } from './db.js';
 import * as S from './servizi.js';
 import { SKILL } from './skill_testi.js';
 import { nuovoPianoAvatar, instagram } from './avatar.js';
@@ -380,6 +380,9 @@ export async function eseguiPiano(env, out, testo, clienteId, origine = '') {
   if (/SENZA STORIE/.test(String(testo)) && out.post && !/SENZA STORIE/.test(String(out.post.brief || ''))) out.post.brief = String(out.post.brief || '') + '\nSENZA STORIE.';
   const stL = stileDelLavoro(testo);
   if (stL) { for (const k of [['reel', 'prompt'], ['post', 'brief'], ['avatar', 'note']]) if (out[k[0]] && !BLOCCO_STILE.test(String(out[k[0]][k[1]] || ''))) out[k[0]][k[1]] = String(out[k[0]][k[1]] || '') + '\n' + stL.blocco; }
+  // il calendario chiesto da Johnny (giorni di uscita, storie per contenuto) segue ogni lavoro che nasce dalla richiesta
+  const calL = (String(testo || '').match(BLOCCO_CAL) || [])[0];
+  if (calL) { for (const k of [['reel', 'prompt'], ['post', 'brief'], ['avatar', 'note']]) if (out[k[0]] && !BLOCCO_CAL.test(String(out[k[0]][k[1]] || ''))) out[k[0]][k[1]] = String(out[k[0]][k[1]] || '') + '\n' + calL; }
   let reel = null, piano = null;
   if (out.reel?.prompt) {
     const C2 = await cliente(env, cid);

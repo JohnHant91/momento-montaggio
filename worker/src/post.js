@@ -4,7 +4,7 @@
 //  3. Ada guarda le foto che Johnny ha scattato (cartella pCloud) e sceglie le migliori, con lo spazio per i testi.
 //  4. Pietro scrive i caroselli slide per slide (con la foto di ogni slide), Giulia caption e hashtag. Johnny approva.
 //  5. Canva: i caroselli si impaginano su Canva (li crea Claude con Canva collegato) e tornano qui come PNG + link modificabile.
-import { all, one, run, J, ora, configurazione, log, intermedie } from './db.js';
+import { all, one, run, J, ora, configurazione, log, intermedie, calendarioDelLavoro } from './db.js';
 import * as S from './servizi.js';
 import { SKILL } from './skill_testi.js';
 import { chi } from './consumi.js';
@@ -187,7 +187,7 @@ ${descriviTemi()}
 MODELLI DI SLIDE (scegli per ogni slide quello giusto, la copertina con foto se c'è una foto buona):
 ${Object.entries(MODELLI).map(([k, v]) => '- ' + k + ': ' + v).join('\n')}
 Se la richiesta dice "SENZA STORIE", lascia "storie" vuoto in ogni contenuto.
-STORIE: per ogni contenuto scrivi anche le STORIE Instagram che lo accompagnano nel giorno in cui esce (campo "storie"): 5 per un carosello, 3 per un post. Hanno un solo scopo: far andare le persone a vedere quel contenuto nel feed.
+${(() => { const cal = calendarioDelLavoro(P.brief); if (!cal) return ''; return (cal.giorni.length ? `CALENDARIO DI QUESTO LAVORO: i contenuti escono uno dopo l'altro nei giorni dal ${cal.giorni[0]} al ${cal.giorni[cal.giorni.length - 1]} (vedi [CALENDARIO] nella richiesta). È una serie: ogni contenuto ha un'idea, un gancio e una chiamata all'azione DIVERSI dagli altri, e insieme accompagnano il periodo dall'inizio alla fine (apertura, giorni centrali, ultimi giorni). Non scrivere date precise nei testi se la richiesta non le dà.\n` : '') + (cal.storie ? `STORIE DI QUESTO LAVORO: Johnny ne vuole ESATTAMENTE ${cal.storie} per ogni contenuto (vale questo numero, non 5 e non 3).${cal.storie === 1 ? ' L\'unica storia dice che il contenuto è uscito e chiude con la chiamata all\'azione.' : cal.storie === 2 ? ' La prima apre la curiosità prima dell\'uscita, la seconda dice che è uscito e chiude con la chiamata all\'azione.' : ''}\n` : ''); })()}STORIE: per ogni contenuto scrivi anche le STORIE Instagram che lo accompagnano nel giorno in cui esce (campo "storie"): 5 per un carosello, 3 per un post. Hanno un solo scopo: far andare le persone a vedere quel contenuto nel feed.
 Sequenza per un carosello: 1) gancio o domanda che apre la curiosità senza svelare la risposta; 2) anteprima: un pezzo vero del contenuto, lasciato a metà; 3) "è uscito adesso": dice che il contenuto è nel feed; 4) un valore in più o una curiosità che NEL post non c'è; 5) chiamata all'azione finale. Per un post: gancio, "è uscito adesso", chiamata all'azione.
 Le storie escono in automatico, quindi NON esistono adesivi, sondaggi né link da toccare: la chiamata all'azione è scritta nel testo ("Lo trovi adesso nel mio feed: tocca la foto profilo", "Rispondi a questa storia con una parola", "Salvalo: ti serve"). Ogni storia una sola idea, titolo di massimo 8 parole, testo di massimo 18, niente emoji, mai la stessa formula su due contenuti diversi.
 REGOLE: ogni slide ha UNA idea; copertina con gancio forte e corto; testi brevi (rispetta il massimo di parole per slide); l'ultima slide chiude con una CTA chiara;
@@ -212,7 +212,8 @@ Rispondi SOLO JSON:
    "storie": [{"ruolo": "gancio | anteprima | uscito | valore | cta", "modello": "copertina_titolo | testo | lista | numero | citazione | cta", "titolo": "testo grande", "testo": "testo piccolo o vuoto"}],
    "caption": "caption completa con gancio e CTA", "hashtag": ["8-12 hashtag senza #"], "alt": "testo alternativo"}]}`, { maxTokens: 22000 });
   const senzaStorie = /SENZA STORIE/.test(String(P.brief || '')); // Johnny ha tolto la spunta delle storie per questo lavoro
-  const post = (out.post || []).slice(0, P.numero).map((p, i) => ({ ...p, ...(senzaStorie ? { storie: [] } : {}), n: i + 1, stato: 'da_approvare' }));
+  const nStorie = calendarioDelLavoro(P.brief)?.storie; // quante storie per contenuto ha chiesto Johnny (se l'ha detto)
+  const post = (out.post || []).slice(0, P.numero).map((p, i) => ({ ...p, ...(senzaStorie ? { storie: [] } : nStorie ? { storie: (p.storie || []).slice(0, nStorie) } : {}), n: i + 1, stato: 'da_approvare' }));
   // Chiara ripassa ogni post prima che arrivi a Johnny
   for (const x of post) x.nota_chiara = await ripassoChiara(env, cfg, C, x.tipo || 'carosello', { titolo: x.titolo, slide: (x.slide || []).map((s) => [s.titolo, s.testo].filter(Boolean).join(' — ')), caption: x.caption });
   if (post.some((x) => x.nota_chiara)) await log(env, null, 'smm', `📣 Chiara ha ripassato ${post.length} contenuti di ${P.cliente}: le sue note sono in Approvazioni`);
@@ -346,7 +347,7 @@ export async function apiPost(req, env, p, m, json) {
     if (!x) return json({ errore: 'post non trovato' }, 404);
     if (d.azione === 'approva') { x.finale = 'approvato'; x.approvato_il = ora();
       // Chiara gli assegna il primo posto libero del calendario; se c'era già una data futura (dal piano) resta quella
-      if (!(x.data_proposta && new Date(x.data_proposta) > new Date())) { try { const Cq = P.cliente_id ? await one(env, 'SELECT * FROM clienti WHERE id=?', P.cliente_id) : null; if (Cq) { await run(env, 'UPDATE post_lavori SET contenuti=? WHERE id=?', JSON.stringify(Ct), P.id); const q = await prossimoSlot(env, Cq, x.tipo === 'post' ? 'post' : 'carosello'); if (q) x.data_proposta = q; } } catch (e) { console.log('slot post', e.message); } } }
+      if (!(x.data_proposta && new Date(x.data_proposta) > new Date())) { try { const Cq = P.cliente_id ? await one(env, 'SELECT * FROM clienti WHERE id=?', P.cliente_id) : null; if (Cq) { await run(env, 'UPDATE post_lavori SET contenuti=? WHERE id=?', JSON.stringify(Ct), P.id); const tq = x.tipo === 'post' ? 'post' : 'carosello'; const q = await prossimoSlot(env, Cq, tq, calendarioDelLavoro(P.brief)?.[tq]); if (q) x.data_proposta = q; } } catch (e) { console.log('slot post', e.message); } } }
     else if (d.azione === 'scarta') x.finale = 'scartato';
     else if (d.azione === 'rifai') {
       const nota = String(d.nota || '').trim().slice(0, 1500);
@@ -425,7 +426,7 @@ export async function apiPost(req, env, p, m, json) {
         Object.assign(x, { ig_id: it.id, ig_quando: it.publish_at }); fatti.push({ n: x.n, quando: it.publish_at });
         // le storie del contenuto escono lo stesso giorno, attorno all'ora del post: prima per creare attesa, poi per mandare al feed
         const ks = [101, 102, 103, 104, 105].map((j) => `${x.n}-${j}`).filter((k) => file[`post-${P.id}/${k}.png`]);
-        const MIN = ks.length <= 3 ? [-120, 10, 240] : [-180, -60, 10, 180, 360];
+        const MIN = { 1: [10], 2: [-120, 180], 3: [-120, 10, 240], 4: [-180, -60, 10, 240] }[ks.length] || [-180, -60, 10, 180, 360];
         x.ig_storie = [];
         for (const [j, k] of ks.entries()) {
           const t = new Date(Math.max(Date.now() + 60e3, new Date(it.publish_at).getTime() + MIN[j] * 60e3)).toISOString();

@@ -1347,22 +1347,71 @@ async function nuovoArgomento() {
     '<div class="card"><label>Argomento</label><textarea id="na_t" style="min-height:110px" placeholder="es. come l’intelligenza artificiale cambia il lavoro di un fotografo"></textarea>' +
     '<div class="riga" style="gap:10px;flex-wrap:wrap;align-items:flex-end"><div style="flex:2;min-width:180px"><label>Per chi</label><select id="na_c"><option value="mio">Il mio profilo Instagram</option>' + clienti.map((c) => '<option value="' + c.id + '">' + e(c.nome) + '</option>').join('') + '</select></div>' +
     '</div><label style="margin-top:12px">Cosa deve produrre</label><div class="riga" style="gap:8px;flex-wrap:wrap">' +
-    [['reel', 'Reel', true], ['carosello', 'Carosello', false], ['post', 'Post', false]].map(([k, t, on]) => '<label style="display:flex;gap:8px;align-items:center;margin:0;font-weight:400;border:1px solid #0002;border-radius:10px;padding:8px 10px;flex:1;min-width:230px"><input type="checkbox" class="na_k" data-k="' + k + '"' + (on ? ' checked' : '') + ' style="width:auto"><span style="flex:1">' + t + '</span><select class="na_q" data-k="' + k + '" style="width:auto" aria-label="Quanti ' + t + '">' + [1, 2, 3, 4, 5, 7, 10].map((n) => '<option>' + n + '</option>').join('') + '</select></label>').join('') +
-    '<label style="display:flex;gap:8px;align-items:center;margin:0;font-weight:400;border:1px solid #0002;border-radius:10px;padding:8px 10px;flex:1;min-width:230px"><input type="checkbox" id="na_s" checked style="width:auto"><span>Storie (accompagnano post e caroselli)</span></label></div>' +
+    [['reel', 'Reel', true], ['carosello', 'Carosello', false], ['post', 'Post', false]].map(([k, t, on]) => '<label style="display:flex;gap:8px;align-items:center;margin:0;font-weight:400;border:1px solid #0002;border-radius:10px;padding:8px 10px;flex:1;min-width:230px"><input type="checkbox" class="na_k" data-k="' + k + '"' + (on ? ' checked' : '') + ' style="width:auto"><span style="flex:1">' + t + '</span><input type="number" class="na_q" data-k="' + k + '" min="1" max="93" value="1" inputmode="numeric" style="width:64px" aria-label="Quanti ' + t + '"><select class="na_f" data-k="' + k + '" style="width:auto" aria-label="' + t + ': in tutto o al giorno"><option value="tutto">in tutto</option><option value="giorno">al giorno</option></select></label>').join('') +
+    '<label style="display:flex;gap:8px;align-items:center;margin:0;font-weight:400;border:1px solid #0002;border-radius:10px;padding:8px 10px;flex:1;min-width:230px"><input type="checkbox" id="na_s" checked style="width:auto"><span style="flex:1">Storie (accompagnano post e caroselli)</span><select id="na_sn" style="width:auto" aria-label="Quante storie per ogni contenuto"><option value="">decide l’agenzia</option>' + [1, 2, 3, 4, 5].map((n) => '<option value="' + n + '">' + n + ' per contenuto</option>').join('') + '</select></label></div>' +
+    '<label style="margin-top:12px">Periodo di uscita (serve se chiedi contenuti «al giorno»)</label><div class="riga" style="gap:8px;flex-wrap:wrap;align-items:center"><span class="mut">dal</span><input type="date" id="na_d1" style="width:auto;flex:1;min-width:140px"><span class="mut">al</span><input type="date" id="na_d2" style="width:auto;flex:1;min-width:140px"></div>' +
+    '<div id="na_tot" class="mut" style="margin-top:8px"></div>' +
     '<details style="margin-top:10px"><summary>Ho clip girate da me</summary><p class="mut" style="margin:6px 0">Di norma nei reel del tuo profilo parla l’avatar. Se invece hai girato tu, carica le clip in <a href="#/archivio">Archivio</a> e scegli qui la cartella: il reel si monta da quelle.</p><label>Cartella in Archivio</label><select id="na_p"><option value="">Nessuna: fa tutto l’agenzia</option>' + Ar.map((x) => '<option>' + e(x.percorso) + '</option>').join('') + '</select></details>' +
     '<details style="margin-top:10px"><summary>Ho una copertina o un’immagine di stile per questo lavoro</summary><p class="mut" style="margin:6px 0">Caricala: i post, i caroselli, le storie e i reel che nascono da questa richiesta prendono quello stile (colori, atmosfera, tipo di scritte). Vale solo per questo lavoro.</p><input type="file" id="na_i" accept="image/*"></details>' +
     '<button id="na_go" style="margin-top:14px">🚀 Avvia</button><div id="na_r" style="margin-top:10px"></div></div>' +
     '<div class="riga" style="gap:10px;flex-wrap:wrap;margin-top:14px;align-items:stretch">' + cas(K.lavorazione, 'In lavorazione', '#/lavorazione', 'cosa sta facendo l’agenzia') + cas(K.approvare, 'Da approvare', '#/approvazioni', 'contenuti finiti da guardare') + cas('→', 'Pronti', '#/approvati', 'pubblica, programma o annulla') + '</div>';
+  // i conti del lavoro: quanti contenuti in tutto, in quanti giorni, quante storie. Li vede Johnny PRIMA di avviare
+  const nomeT = (k, n) => ({ reel: 'reel', carosello: n === 1 ? 'carosello' : 'caroselli', post: 'post' }[k]);
+  const conti = () => {
+    const d1 = $('#na_d1').value, d2 = $('#na_d2').value, giorni = d1 && d2 && d2 >= d1 ? Math.round((new Date(d2) - new Date(d1)) / 86400e3) + 1 : 0;
+    const scelti = [...document.querySelectorAll('.na_k:checked')].map((x) => { const k = x.dataset.k, n = Math.max(1, Math.round(Number(document.querySelector('.na_q[data-k="' + k + '"]').value) || 1)), f = document.querySelector('.na_f[data-k="' + k + '"]').value; return { k, per: n, f, n: f === 'giorno' ? n * giorni : n }; });
+    const sn = Number($('#na_sn').value) || 0, feed = scelti.filter((x) => x.k !== 'reel');
+    return { d1, d2, giorni, scelti, sn, feed, storie: $('#na_s').checked && feed.length };
+  };
+  const mostraConti = () => {
+    const K = conti(), manca = K.scelti.some((x) => x.f === 'giorno') && !K.giorni;
+    if (!K.scelti.length) { $('#na_tot').innerHTML = ''; return; }
+    const tot = K.scelti.map((x) => '<b>' + x.n + ' ' + nomeT(x.k, x.n) + '</b>').join(' + '), nf = K.feed.reduce((a, x) => a + x.n, 0);
+    $('#na_tot').innerHTML = manca ? '<span style="color:#c0392b">Hai scelto «al giorno»: indica il periodo (dal… al…).</span>'
+      : 'Parte: ' + tot + (K.giorni ? ' in ' + K.giorni + ' giorni' : '') + (K.storie ? (K.sn ? ', con <b>' + (K.sn * nf) + ' storie</b> (' + K.sn + ' per contenuto)' : ', con le storie') : '') + '.' + (K.scelti.some((x) => x.n > 10) ? ' I lavori grandi si dividono in blocchi da 10: li vedi tutti in In lavorazione.' : '');
+  };
+  // se nell'argomento Johnny scrive il periodo ("dal 1 dicembre al 23 dicembre", "due storie al giorno"), lo leggo e riempio io i campi: lui controlla i conti qui sotto
+  const toccati = {};
+  const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'], NUM = { un: 1, uno: 1, una: 1, due: 2, tre: 3, quattro: 4, cinque: 5 };
+  const leggiTesto = () => {
+    const t = $('#na_t').value.toLowerCase();
+    const m = t.match(/dal(?:l[’'])?\\s*(\\d{1,2})°?\\s*([a-zàèéìòù]+)?\\s+al(?:l[’'])?\\s*(\\d{1,2})°?\\s*([a-zàèéìòù]+)/);
+    if (m && !toccati.date) {
+      const m2 = MESI.indexOf(m[4]), m1 = m[2] && MESI.indexOf(m[2]) >= 0 ? MESI.indexOf(m[2]) : m2;
+      if (m2 >= 0) {
+        const oggi = new Date(), iso = (y, mo, d) => y + '-' + String(mo + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+        let y2 = oggi.getFullYear(); if (new Date(y2, m2, Number(m[3]), 23, 59) < oggi) y2++;
+        const y1 = m1 > m2 ? y2 - 1 : y2;
+        $('#na_d1').value = iso(y1, m1, Number(m[1])); $('#na_d2').value = iso(y2, m2, Number(m[3]));
+        if (!toccati.freq) document.querySelectorAll('.na_f').forEach((s) => { s.value = 'giorno'; });
+      }
+    }
+    const s = t.match(/(\\d+|un|uno|una|due|tre|quattro|cinque)\\s+stor\\w+\\s+(?:al|ogni)\\s+giorno/);
+    if (s && !toccati.storie) { const n = Math.min(5, Number(s[1]) || NUM[s[1]] || 0); if (n) { $('#na_s').checked = true; $('#na_sn').value = String(n); } }
+    mostraConti();
+  };
+  $('#na_t').addEventListener('input', leggiTesto);
+  ['#na_d1', '#na_d2'].forEach((q) => $(q).addEventListener('change', () => { toccati.date = 1; mostraConti(); }));
+  document.querySelectorAll('.na_f').forEach((s) => s.addEventListener('change', () => { toccati.freq = 1; mostraConti(); }));
+  $('#na_sn').addEventListener('change', () => { toccati.storie = 1; mostraConti(); });
+  document.querySelectorAll('.na_k,.na_q,#na_s').forEach((x) => { x.addEventListener('change', mostraConti); x.addEventListener('input', mostraConti); });
+  mostraConti();
   $('#na_go').onclick = async () => {
-    const arg = $('#na_t').value.trim(), c = $('#na_c').value, pc = ($('#na_p').value || '').trim(), conStorie = $('#na_s').checked;
-    const scelti = [...document.querySelectorAll('.na_k:checked')].map((x) => ({ k: x.dataset.k, n: Number(document.querySelector('.na_q[data-k="' + x.dataset.k + '"]').value) || 1 }));
+    // se nel campo è finita una richiesta già composta (copiata da un lavoro), tengo solo l'argomento vero
+    const arg = $('#na_t').value.trim().replace(/^brief\\s*\\n+/i, '').replace(/^per il mio profilo \\d+ \\w+ su /i, '').trim(), c = $('#na_c').value, pc = ($('#na_p').value || '').trim(), conStorie = $('#na_s').checked;
+    const K = conti(), scelti = K.scelti;
     if (arg.length < 3) { $('#na_r').innerHTML = '<div class="err">Scrivi l’argomento.</div>'; return; }
+    if (scelti.some((x) => x.f === 'giorno') && !K.giorni) { $('#na_r').innerHTML = '<div class="err">Hai scelto «al giorno»: indica il periodo di uscita (dal… al…).</div>'; return; }
+    if (scelti.some((x) => x.n > 93)) { $('#na_r').innerHTML = '<div class="err">Sono troppi contenuti in una richiesta sola (massimo 93 per tipo): accorcia il periodo o dividi in due richieste.</div>'; return; }
     if (!scelti.length) { $('#na_r').innerHTML = '<div class="err">' + (conStorie ? 'Le storie nascono insieme a un post o a un carosello: spunta anche uno dei due.' : 'Spunta almeno una cosa da produrre.') + '</div>'; return; }
-    const nome = (k, n) => ({ reel: 'reel', carosello: n === 1 ? 'carosello' : 'caroselli', post: 'post' }[k]);
+    const nome = nomeT;
+    // il calendario chiesto viaggia con la richiesta: giorni di uscita e storie per contenuto
+    const calP = [K.giorni ? 'dal ' + K.d1 + ' al ' + K.d2 : '', ...(K.giorni ? scelti.map((x) => x.k + ' ' + x.per + ' ' + (x.f === 'giorno' ? 'al giorno' : 'in tutto')) : []), K.storie && K.sn ? 'storie ' + K.sn + ' per contenuto' : ''].filter(Boolean);
+    const cal = calP.length ? '\\n[CALENDARIO: ' + calP.join('; ') + ']' : '';
     const clip = pc ? ' (uso clip girate da me, archivio: ' + pc + ')' : '', feed = scelti.some((x) => x.k !== 'reel'), storie = feed ? (conStorie ? '' : '\\nSENZA STORIE.') : '';
     // il mio profilo: una richiesta per tipo (ognuno ha il suo comparto). Un cliente: una richiesta sola con tutto, la riunione divide il lavoro
-    const richieste = c === 'mio' ? scelti.map((x) => 'Per il mio profilo ' + x.n + ' ' + nome(x.k, x.n) + (x.k === 'reel' ? clip : '') + ' su ' + arg + (x.k === 'reel' ? '' : storie))
-      : ['Cliente: ' + (clienti.find((x) => String(x.id) === c) || {}).nome + '. ' + scelti.map((x) => x.n + ' ' + nome(x.k, x.n)).join(' + ') + clip + ' su ' + arg + storie];
+    const richieste = c === 'mio' ? scelti.map((x) => 'Per il mio profilo ' + x.n + ' ' + nome(x.k, x.n) + (x.k === 'reel' ? clip : '') + ' su ' + arg + (x.k === 'reel' ? '' : storie) + cal)
+      : ['Cliente: ' + (clienti.find((x) => String(x.id) === c) || {}).nome + '. ' + scelti.map((x) => x.n + ' ' + nome(x.k, x.n)).join(' + ') + clip + ' su ' + arg + storie + cal];
     $('#na_go').disabled = true; $('#na_r').innerHTML = '<p class="mut">Avvio il lavoro…</p>';
     try {
       let stile = '';

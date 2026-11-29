@@ -1,7 +1,7 @@
 import { REGOLE_REEL_BASE } from './lavoro.js';
 import { persone } from './persone.js';
 // Momento Reel · Worker Cloudflare: pagina regia + API + cron che fa lavorare gli agenti.
-import { CHIAVI_OPZIONI, CHIAVI_SEGRETE, CTX, J, all, configurazione, log, one, ora, run, schema } from './db.js';
+import { CHIAVI_OPZIONI, CHIAVI_SEGRETE, CTX, J, all, calendarioDelLavoro, configurazione, log, one, ora, run, schema } from './db.js';
 import { avanza, ricordaScartato, pezziReel, applicaTagli } from './lavoro.js';
 import { rilevaStile } from './stili.js';
 import { apiPiani, avanzaPiani, schemaPiani } from './copioni.js';
@@ -347,7 +347,7 @@ async function api(req, env, url) {
       let programmato = null;
       try { await schemaChiara(env); const La = await one(env, "SELECT id, prompt, stile, data_proposta, pubblicazione, approvato FROM lavori WHERE id=? AND stato='pronto'", id);
         if (La?.approvato && !J(La.pubblicazione, null)?.ig_id) {
-          const Cq = await clienteDelReel(env, La), q = La.data_proposta && new Date(La.data_proposta) > new Date() ? La.data_proposta : (Cq ? await prossimoSlot(env, Cq, 'reel') : null);
+          const Cq = await clienteDelReel(env, La), q = La.data_proposta && new Date(La.data_proposta) > new Date() ? La.data_proposta : (Cq ? await prossimoSlot(env, Cq, 'reel', calendarioDelLavoro(La.prompt)?.reel) : null);
           if (q) {
             await run(env, 'UPDATE lavori SET data_proposta=? WHERE id=?', q, id);
             const quando = new Date(q).toLocaleString('it-IT', { timeZone: 'Europe/Rome', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });

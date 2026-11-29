@@ -80,3 +80,22 @@ export async function riferimentiCliente(env, id) {
 export async function intermedie(env) {
   return (await one(env, "SELECT valore FROM impostazioni WHERE chiave='APPROVAZIONI_INTERMEDIE'").catch(() => null))?.valore === 'si';
 }
+
+// IL CALENDARIO DEL LAVORO: quando Johnny chiede contenuti "al giorno" in un periodo, la richiesta porta un blocco
+// [CALENDARIO: dal 2026-12-01 al 2026-12-23; post 1 al giorno; storie 2 per contenuto]. Da qui: i giorni di uscita per tipo e quante storie.
+export const BLOCCO_CAL = /\[CALENDARIO:[^\]]*\]/;
+export function calendarioDelLavoro(testo) {
+  const b = (String(testo || '').match(BLOCCO_CAL) || [])[0]; if (!b) return null;
+  const p = b.match(/dal (\d{4})-(\d\d)-(\d\d) al (\d{4})-(\d\d)-(\d\d)/), giorni = [];
+  if (p) { const a = Date.UTC(+p[1], p[2] - 1, +p[3]), z = Date.UTC(+p[4], p[5] - 1, +p[6]); for (let t = a; t <= z && giorni.length < 93; t += 86400e3) giorni.push(new Date(t).toISOString().slice(0, 10)); }
+  const out = { blocco: b, giorni, storie: null };
+  for (const k of ['post', 'carosello', 'reel']) {
+    const m = b.match(new RegExp(k + ' (\\d+) (al giorno|in tutto)')); if (!m || !giorni.length) continue;
+    const n = Math.max(1, +m[1]);
+    out[k] = m[2] === 'al giorno' ? giorni.flatMap((g) => Array(n).fill(g)) : Array.from({ length: n }, (_, i) => giorni[Math.min(giorni.length - 1, Math.floor(i * giorni.length / n))]);
+  }
+  const st = b.match(/storie (\d+) per contenuto/); if (st) out.storie = Math.min(5, Math.max(1, +st[1]));
+  return out;
+}
+// divide una quantità grande in più lavori (i tetti per lavoro non tagliano niente)
+export const parti = (tot, per) => { const n = Math.ceil(tot / per); return Array.from({ length: n }, (_, k) => Math.min(per, tot - k * per)); };

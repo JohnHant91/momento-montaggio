@@ -3,7 +3,7 @@ import { inviaPush } from './notifiche.js';
 // 1) Ogni sua richiesta: Alba convoca i capireparto in SALA MEETING, discutono e preparano 2-3 proposte.
 //    Johnny ne sceglie una (o la modifica) e solo allora partono gli uffici.
 // 2) Ogni lunedì mattina: riunione operativa in DIREZIONE sull'andamento dell'agenzia, con report per Johnny.
-import { all, one, run, J, ora, configurazione, log, intermedie } from './db.js';
+import { all, one, run, J, ora, configurazione, log, intermedie, parti } from './db.js';
 import * as S from './servizi.js';
 import { SQUADRA, DELEGABILI, agId, cliente, eseguiPiano, HA_CLIP } from './agenzia.js';
 import { GENERI } from './stili.js';
@@ -76,15 +76,20 @@ export async function chiediDirettrice(env, testo, clienteId) {
     const cfgP = await configurazione(env);
     const tipo = /carosell|slide/i.test(testo) ? 'carosello' : 'post';
     const pc = (testo.match(/https:\/\/\S*pcloud\S*code=\S+/) || [])[0] || null;
-    const id = await nuovoLavoroPost(env, { cliente_id: Number(cfgP.IG_CLIENTE_ID) || null, cliente: 'Johnny · profilo Instagram', tipo, numero: prof.numero, brief: testo, pcloud: pc });
-    const risposta = `Ricevuto: ${prof.numero} ${tipo === 'carosello' ? 'caroselli' : 'post'} per il tuo profilo su "${prof.argomento}". Ines e Tea cercano i più virali della nicchia, Iris li studia${pc ? ', Ada sceglie le tue foto' : ''}, Pietro e Giulia scrivono slide e caption. Te li porto da approvare in "Tocca a te", poi si impaginano su Canva e decidi tu quando pubblicarli.`;
+    // più di 10 contenuti: più lavori da 10 (un lavoro solo ne taglierebbe una parte), ognuno sa di essere una parte della serie
+    const Pz = parti(prof.numero, 10), ids = [];
+    for (const [k, n] of Pz.entries()) ids.push(await nuovoLavoroPost(env, { cliente_id: Number(cfgP.IG_CLIENTE_ID) || null, cliente: 'Johnny · profilo Instagram', tipo, numero: n, brief: (Pz.length > 1 ? `PARTE ${k + 1} DI ${Pz.length} di una serie di ${prof.numero}: questi ${n} contenuti devono essere diversi da quelli delle altre parti (angoli, ganci e temi diversi). ` : '') + testo, pcloud: pc }));
+    const id = ids[0];
+    const risposta = `Ricevuto: ${prof.numero} ${tipo === 'carosello' ? 'caroselli' : 'post'} per il tuo profilo su "${prof.argomento}"${Pz.length > 1 ? ` (divisi in ${Pz.length} lavori, li trovi tutti in In lavorazione)` : ''}. Ines e Tea cercano i più virali della nicchia, Iris li studia${pc ? ', Ada sceglie le tue foto' : ''}, Pietro e Giulia scrivono slide e caption. Te li porto da approvare in "Tocca a te", poi si impaginano su Canva e decidi tu quando pubblicarli.`;
     await run(env, 'INSERT INTO chat (canale, ruolo, testo, quando) VALUES (?,?,?,?)', 'capo', 'assistant', risposta, ora());
-    await log(env, null, 'capo', `🗂️ profilo IG di Johnny: lavoro post #${id}, ${prof.numero} ${tipo} su "${prof.argomento.slice(0, 60)}"`);
-    return { risposta, post: id, incarichi: [] };
+    await log(env, null, 'capo', `🗂️ profilo IG di Johnny: ${ids.length === 1 ? 'lavoro post #' + id : 'lavori post #' + ids.join(', #')}, ${prof.numero} ${tipo} su "${prof.argomento.slice(0, 60)}"`);
+    return { risposta, post: id, post_tutti: ids, incarichi: [] };
   }
   if (prof) {
-    const id = await nuovoPianoAvatar(env, prof.argomento, prof.numero, testo);
-    const risposta = `Ricevuto: ${prof.numero} reel per il tuo profilo su "${prof.argomento}". Parte subito la catena: Sofia si documenta, Zoe studia i video simili e i virali, Nora scrive i copioni (gancio → sviluppo → problema → sviluppo → risoluzione). Quando sono pronti te li porto in "Tocca a te" da approvare; poi Ava genera i video col tuo avatar, il comparto Reel li monta e tu decidi quando pubblicarli.`;
+    const Pz = parti(Math.min(31, prof.numero), 5), ids = [];
+    for (const [k, n] of Pz.entries()) ids.push(await nuovoPianoAvatar(env, prof.argomento, n, (Pz.length > 1 ? `PARTE ${k + 1} DI ${Pz.length} di una serie: questi ${n} reel devono essere diversi da quelli delle altre parti (angoli, ganci e temi diversi). ` : '') + testo));
+    const id = ids[0];
+    const risposta = `Ricevuto: ${Math.min(31, prof.numero)} reel per il tuo profilo su "${prof.argomento}"${Pz.length > 1 ? ` (divisi in ${Pz.length} lavori)` : ''}. Parte subito la catena: Sofia si documenta, Zoe studia i video simili e i virali, Nora scrive i copioni (gancio → sviluppo → problema → sviluppo → risoluzione). Quando sono pronti te li porto in "Tocca a te" da approvare; poi Ava genera i video col tuo avatar, il comparto Reel li monta e tu decidi quando pubblicarli.`;
     await run(env, 'INSERT INTO chat (canale, ruolo, testo, quando) VALUES (?,?,?,?)', 'capo', 'assistant', risposta, ora());
     await log(env, null, 'capo', `📱 profilo IG di Johnny: piano #${id}, ${prof.numero} reel su "${prof.argomento.slice(0, 60)}"`);
     return { risposta, avatar: id, incarichi: [] };
