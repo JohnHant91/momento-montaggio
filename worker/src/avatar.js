@@ -94,7 +94,12 @@ export async function claudeWeb(cfg, sistema, domanda, maxUses = 5) { // 5 ricer
   const fonti = new Map();
   for (const b of d.content || []) if (b.type === 'web_search_tool_result' && Array.isArray(b.content)) b.content.forEach((x) => x.url && fonti.set(x.url, x.title || ''));
   const testo = (d.content || []).filter((b) => b.type === 'text').map((b) => b.text).join(''); // con le citazioni il testo arriva spezzato in più blocchi, anche a metà di una stringa
-  return { out: S.estraiJson(testo), fonti };
+  // la ricerca è la voce più cara: se il JSON arriva rotto (virgolette dentro un testo, risposta troncata) NON si rifà la ricerca, si ripara il testo
+  let out;
+  try { out = S.estraiJson(testo); } catch (e) {
+    out = await S.claude(cfg, `Ricevi un testo che doveva essere un JSON ma non si riesce a leggere (virgolette non protette dentro i valori, oppure finisce a metà). Restituisci SOLO lo stesso contenuto come JSON valido: stesse chiavi, stessi valori, nessuna aggiunta. Dentro i valori usa apici singoli al posto delle virgolette doppie. Se il testo è troncato, chiudi all'ultimo elemento completo.`, testo.slice(0, 45000), { maxTokens: 12000 });
+  }
+  return { out, fonti };
 }
 
 async function faseRicerca(env, cfg, A) {
