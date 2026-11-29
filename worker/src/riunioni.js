@@ -112,9 +112,12 @@ const REGOLE_PIANO = `CAPIREPARTO PRESENTI E I LORO UFFICI:
 ${squadraTesto()}
 
 STILI DI VIDEO CHE IL COMPARTO REEL SA MONTARE (nel "prompt" del reel scrivi il nome dello stile): ${Object.values(GENERI).map((g) => g.nome).join(', ')}.
-Per un "Talking head educativo con grafiche" la proposta include: copione di Nora (gancio, 3 punti numerati, limiti, CTA), set da preparare (luci colorate, scrivania, tazza col logo), elenco di screenshot/foto da caricare con il girato; Johnny gira, il comparto Reel monta.
+Solo per i CLIENTI (mai per il profilo di Johnny, che usa l'avatar): per un "Talking head educativo con grafiche" la proposta include: copione di Nora (gancio, 3 punti numerati, limiti, CTA), set da preparare (luci colorate, scrivania, tazza col logo), elenco di screenshot/foto da caricare con il girato; Johnny gira, il comparto Reel monta.
 
 REGOLE
+- PROFILO PERSONALE DI JOHNNY: Johnny NON gira mai niente. Al suo posto parla il suo AVATAR. Per il suo profilo i reel vanno SEMPRE e SOLO in "avatar" (mai in "reel", mai "Johnny gira", mai set da preparare o liste di riprese).
+- QUANTITÀ: in "numero" scrivi il totale VERO dei pezzi chiesti, contando giorni e settimane (5 reel a settimana per un mese = 20; 2 post al giorno più 4 caroselli a settimana per un mese = 62 + 16 = 78 con tipo "misto", e nel brief scrivi quanti post e quanti caroselli). Non ridurre le quantità: il sistema divide da solo il lavoro in più parti.
+- Non creare incarichi che scrivono post, caroselli o reel come semplici testi di calendario quando esiste il comparto che li produce finiti ("post", "avatar", "reel"): i contenuti si producono, non si elencano.
 - Il piano deve essere fattibile con gli agenti che esistono. Attiva SOLO i reparti che servono al comando.
 - Se mancano informazioni, scegli tu la soluzione più ragionevole e scrivila in "domande"; non inventare dati del cliente.
 - Se il cliente non ha la scheda, il primo incarico del piano è a "brand" e gli altri che ne hanno bisogno lo aspettano ("dopo").
@@ -155,6 +158,7 @@ OBIETTIVO: far crescere i follower della pagina. Ogni proposta nasce da uno SPUN
 Usa TUTTA la ricerca, non solo i problemi: le 10 proposte coprono tipi di spunto diversi (novità, tendenze, studi, come funziona, strumenti, tecniche, confronti, errori, miti, curiosità, casi reali, problemi). Al massimo 3 proposte sullo stesso tipo.
 Ogni proposta indica lo spunto da cui nasce e la fonte (url della ricerca). Vietate le proposte che non partono dalla ricerca. "consigliata" è quella con lo spunto più forte, utile e verificato per far crescere la pagina.` : ' Sceglie lui: tu non fai partire niente.'}
 REGOLA N.1: ogni proposta è un'idea DAVVERO diversa dalle altre nove (angolo, gancio, formato, struttura) e diversa da tutto ciò che l'agenzia ha già fatto, per questo cliente e per gli altri. Vietate le varianti della stessa idea.
+REGOLA N.3: se il lavoro è per il PROFILO PERSONALE DI JOHNNY, lui non gira mai niente: nei reel parla il suo avatar. Nessuna proposta può chiedergli riprese, set o girato.
 REGOLA N.2: niente fatti inventati. Le idee partono da ciò che è vero del cliente (scheda) e della sua nicchia; ciò che va verificato sul web lo scrivi in "da_verificare".
 Se Johnny chiede UN contenuto (un reel, un post, un carosello) le 10 proposte sono 10 idee per quel contenuto. Se chiede PIÙ contenuti o un periodo, sono 10 linee di calendario editoriale diverse (ognuna con i suoi contenuti in sintesi).`,
   `OGGI: ${new Date().toISOString().slice(0, 10)}

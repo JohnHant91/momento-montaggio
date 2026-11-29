@@ -1376,6 +1376,7 @@ async function lavorazionePagina() {
   const voci = [
     ...Ri.filter((x) => ['in_corso', 'errore'].includes(x.stato)).map((x) => ({ ic: '🧭', t: x.titolo || x.richiesta || 'Riunione', cli: x.cliente, f: x.tipo === 'settimanale' ? 'Riunione operativa settimanale' : 'Sofia studia l’argomento, poi Alba sceglie l’idea e fa partire il lavoro', p: 50, st: x.stato, err: x.errore, q: x.aggiornato, link: '#/riunione/' + x.id })),
     ...Re.filter((x) => ['in_corso', 'errore', 'pausa'].includes(x.stato)).map((x) => ({ ic: '🎬', t: '#' + x.id + ' · ' + (x.titolo || (x.prompt || '').slice(0, 80)), cli: (/^Cliente: ([^.·\\n]+)/.exec(x.prompt || '') || [])[1], f: x.stato === 'pausa' ? 'Aspetta un tuo taglio' : (FASI_REEL[x.fase] || [x.fase, 50])[0], p: (FASI_REEL[x.fase] || [0, 50])[1], st: x.stato, err: x.errore, q: x.aggiornato, link: '#/lavoro/' + x.id, rip: '/api/lavori/' + x.id + '/riprova' })),
+    ...Re.filter((x) => x.stato === 'pronto' && x.mstato === 'senza_girato').map((x) => ({ ic: '🎬', t: '#' + x.id + ' · ' + (x.titolo || (x.prompt || '').slice(0, 80)), cli: (/^Cliente: ([^.·\\n]+)/.exec(x.prompt || '') || [])[1], f: 'Aspetta le clip', st: 'errore', err: 'Non c’è girato: il montaggio parte quando carichi le clip (apri il lavoro). Se non serve più, aprilo ed eliminalo.', q: x.aggiornato, link: '#/lavoro/' + x.id })),
     ...Po.filter((x) => ['in_corso', 'errore'].includes(x.stato)).map((x) => ({ ic: '🗂️', t: x.titolo || (x.tipo === 'post' ? 'Post' : 'Caroselli') + ' · ' + (x.numero || ''), cli: x.cliente, f: (FASI_POST[x.fase] || [x.fase, 50])[0], p: (FASI_POST[x.fase] || [0, 50])[1], st: x.stato, err: x.errore, q: x.aggiornato, link: '#/post/' + x.id, rip: '/api/post/' + x.id + '/riprova' })),
     ...Av.filter((x) => ['in_corso', 'errore', 'attende_avatar'].includes(x.stato)).map((x) => ({ ic: '🎭', t: x.argomento || 'Reel con avatar', cli: 'Profilo di Johnny', f: x.stato === 'attende_avatar' ? 'Aspetta il video dell’avatar' : (FASI_AV[x.fase] || [x.fase, 50])[0], p: (FASI_AV[x.fase] || [0, 50])[1], st: x.stato, err: x.errore, q: x.aggiornato, link: '#/profilo/' + x.id, rip: '/api/avatar/' + x.id + '/riprova' })),
     ...Pi.filter((x) => ['in_corso', 'errore'].includes(x.stato)).map((x) => ({ ic: '📝', t: x.titolo || 'Copioni', cli: x.cliente, f: x.fase === 'strategia' ? 'Nora studia la strategia' : 'Nora scrive i copioni', p: x.fase === 'strategia' ? 25 : 65, st: x.stato, err: x.errore, q: x.aggiornato || x.creato, link: '#/copioni/' + x.id })),
@@ -1398,7 +1399,7 @@ async function lavorazionePagina() {
 async function approvatiPagina() {
   const nulla = () => [];
   const [Re, Po, Co, Pi, Av] = await Promise.all([chiama('/api/lavori').catch(nulla), chiama('/api/post').catch(nulla), chiama('/api/contenuti').catch(nulla), chiama('/api/piani').catch(nulla), chiama('/api/avatar').catch(nulla)]);
-  const reel = Re.filter((l) => l.approvato);
+  const reel = Re.filter((l) => l.approvato && l.mstato !== 'senza_girato');
   const CODA = reel.some((l) => l.pubblicazione) ? (await chiama('/api/avatar/instagram').catch(() => ({}))).coda || [] : [];
   const post = await Promise.all(Po.filter((x) => x.approvati > 0).slice(0, 20).map((x) => chiama('/api/post/' + x.id).catch(() => null)));
   const testi = Co.filter((c) => ['approvato', 'da_pubblicare', 'pubblicato'].includes(c.stato));
@@ -1510,7 +1511,7 @@ async function approvazioni() {
   const nulla = () => [];
   const [L, Av, Po, Re, Pi, Ri, Doc] = await Promise.all([chiama('/api/contenuti'), chiama('/api/avatar').catch(nulla), chiama('/api/post').catch(nulla), chiama('/api/lavori').catch(nulla),
     chiama('/api/piani').catch(nulla), chiama('/api/riunioni').catch(nulla), chiama('/api/approvazioni/documenti').catch(nulla)]);
-  const reel = Re.filter((l) => l.stato === 'pronto' && !l.approvato);
+  const reel = Re.filter((l) => l.stato === 'pronto' && !l.approvato && l.mstato !== 'senza_girato'); // senza girato non c'è un reel da guardare
   const [avD, piD, poD, riD] = await Promise.all([
     Promise.all(Av.filter((x) => x.stato === 'da_approvare').map((x) => chiama('/api/avatar/' + x.id).catch(() => null))),
     Promise.all(Pi.filter((x) => x.stato === 'pronto' && !x.approvato).map((x) => chiama('/api/piani/' + x.id).catch(() => null))),

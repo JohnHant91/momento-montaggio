@@ -335,6 +335,14 @@ export async function eseguiPiano(env, out, testo, clienteId, origine = '') {
       x.agente, cid, String(x.titolo || '').slice(0, 200), String(x.brief || '') + (origine ? '\n\n' + origine : ''), dip, ora(), ora());
     creati.push(r.id);
   }
+  // PROFILO DI JOHNNY: lui non gira niente, al suo posto c'è l'avatar. Un reel "da girare" senza cartella di clip diventa un reel con avatar.
+  const cfgP = await configurazione(env), suo = cid && String(cid) === String(cfgP.IG_CLIENTE_ID);
+  if (suo && out.reel?.prompt && !/code=/.test(out.reel.pcloud || '')) {
+    const quanti = Number((String(out.reel.prompt).match(/(\d+)\s*reel/i) || [])[1]) || 1;
+    if (!out.avatar?.argomento) out.avatar = { argomento: String(testo).replace(/\s+/g, ' ').slice(0, 280), numero: quanti, note: String(out.reel.prompt).replace(/Johnny gira[^.]*\./gi, '').slice(0, 1800) };
+    out.reel = null;
+    await log(env, null, 'capo', '🎭 profilo di Johnny: il reel si fa con l’avatar, non con riprese sue');
+  }
   let reel = null, piano = null;
   if (out.reel?.prompt) {
     const C2 = await cliente(env, cid);
@@ -350,12 +358,22 @@ export async function eseguiPiano(env, out, testo, clienteId, origine = '') {
     const r = await one(env, 'INSERT INTO piani (cliente, dati, creato, aggiornato) VALUES (?,?,?,?) RETURNING id', dati.cliente, JSON.stringify(dati), ora(), ora());
     piano = r.id;
   }
-  let avatar = null;
-  if (out.avatar?.argomento) avatar = await nuovoPianoAvatar(env, out.avatar.argomento, out.avatar.numero, out.avatar.note);
-  let post = null;
-  if (out.post?.brief) post = await nuovoLavoroPost(env, { ...out.post, cliente_id: cid || null, cliente: (cid ? (await cliente(env, cid))?.nome : '') || 'Cliente', pcloud: /code=/.test(out.post.pcloud || '') ? out.post.pcloud : null });
-  await log(env, null, 'capo', `🧭 ${creati.length} incarichi assegnati${reel ? ', 1 reel' : ''}${piano ? ', 1 piano copioni' : ''}${avatar ? ', reel con avatar' : ''}${post ? ', post e caroselli' : ''}: ${String(testo).slice(0, 80)}`);
-  return { cliente_id: cid, incarichi: creati, reel, piano, avatar, post };
+  // QUANTITÀ GRANDI (un mese di contenuti): si dividono in più lavori, così i tetti per lavoro non tagliano niente
+  const parti = (tot, per) => { const n = Math.ceil(tot / per); return Array.from({ length: n }, (_, k) => Math.min(per, tot - k * per)); };
+  let avatar = null; const avatarTutti = [];
+  if (out.avatar?.argomento) {
+    const P = parti(Math.min(31, Math.max(1, Number(out.avatar.numero) || 1)), 5);
+    for (const [k, n] of P.entries()) avatarTutti.push(await nuovoPianoAvatar(env, out.avatar.argomento, n, (P.length > 1 ? `PARTE ${k + 1} DI ${P.length} di una serie: questi ${n} reel devono essere diversi da quelli delle altre parti (angoli, ganci e temi diversi). ` : '') + (out.avatar.note || '')));
+    avatar = avatarTutti[0];
+  }
+  let post = null; const postTutti = [];
+  if (out.post?.brief) {
+    const nomeC = (cid ? (await cliente(env, cid))?.nome : '') || 'Cliente', P = parti(Math.min(100, Math.max(1, Number(out.post.numero) || 3)), 10);
+    for (const [k, n] of P.entries()) postTutti.push(await nuovoLavoroPost(env, { ...out.post, numero: n, brief: (P.length > 1 ? `PARTE ${k + 1} DI ${P.length} di una serie: questi ${n} contenuti devono essere diversi da quelli delle altre parti. ` : '') + out.post.brief, cliente_id: cid || null, cliente: nomeC, pcloud: /code=/.test(out.post.pcloud || '') ? out.post.pcloud : null }));
+    post = postTutti[0];
+  }
+  await log(env, null, 'capo', `🧭 ${creati.length} incarichi assegnati${reel ? ', 1 reel' : ''}${piano ? ', 1 piano copioni' : ''}${avatarTutti.length ? `, reel con avatar in ${avatarTutti.length} ${avatarTutti.length === 1 ? 'lavoro' : 'lavori'}` : ''}${postTutti.length ? `, post e caroselli in ${postTutti.length} ${postTutti.length === 1 ? 'lavoro' : 'lavori'}` : ''}: ${String(testo).slice(0, 80)}`);
+  return { cliente_id: cid, incarichi: creati, reel, piano, avatar, post, avatar_tutti: avatarTutti, post_tutti: postTutti };
 }
 
 // ------------------------------------------------------------------ API
@@ -377,7 +395,7 @@ export async function apiAgenzia(req, env, p, m, json) {
     const feed = await all(env, 'SELECT agente, messaggio, livello, quando, lavoro_id FROM registro ORDER BY id DESC LIMIT 40');
     // tutto quello che aspetta Johnny (sezione Approvazioni unica)
     const n = async (sql) => (await one(env, sql).catch(() => null))?.n || 0;
-    approvare.n += await n("SELECT COUNT(*) AS n FROM lavori WHERE stato='pronto' AND approvato IS NULL") + await n("SELECT COUNT(*) AS n FROM avatar_piani WHERE stato='da_approvare'") +
+    approvare.n += await n("SELECT COUNT(*) AS n FROM lavori WHERE stato='pronto' AND approvato IS NULL AND COALESCE(json_extract(montaggio,'$.stato'),'') != 'senza_girato'") + await n("SELECT COUNT(*) AS n FROM avatar_piani WHERE stato='da_approvare'") +
       await n("SELECT COUNT(*) AS n FROM post_lavori p WHERE p.stato IN ('da_approvare','attende_canva') OR (p.stato IN ('fatto','da_vedere') AND EXISTS (SELECT 1 FROM json_each(p.contenuti, '$.post') WHERE json_extract(value, '$.stato')='approvato' AND json_extract(value, '$.finale') IS NULL))") + await n("SELECT COUNT(*) AS n FROM piani WHERE stato='pronto' AND approvato IS NULL") +
       await n("SELECT COUNT(*) AS n FROM riunioni WHERE stato='proposte'") + await n("SELECT COUNT(*) AS n FROM incarichi WHERE stato IN ('fatto','da_approvare') AND visto IS NULL AND esito LIKE '%documento%'");
     return json({ adesso, uffici: UFFICI, squadra: SQUADRA, attivi, recenti, da_approvare: approvare.n, conti, clienti: clienti.n, reel: reelAttivi, piani: pianiAttivi, profilo, postl, feed, gestionale: !!env.GEST });

@@ -54,7 +54,7 @@ export async function controllaApprovazioni(env) {
   if (!env.VAPID_PRIVATA) return;
   const q = (sql) => all(env, sql).catch(() => []);
   const [reel, avatar, post, piani, cont, riun, doc] = await Promise.all([
-    q("SELECT id, COALESCE(json_extract(scheda, '$.titolo_lavoro'), substr(prompt, 1, 60)) AS t FROM lavori WHERE stato='pronto' AND approvato IS NULL"),
+    q("SELECT id, COALESCE(json_extract(scheda, '$.titolo_lavoro'), substr(prompt, 1, 60)) AS t FROM lavori WHERE stato='pronto' AND approvato IS NULL AND COALESCE(json_extract(montaggio,'$.stato'),'') != 'senza_girato'"),
     q("SELECT id, argomento AS t FROM avatar_piani WHERE stato='da_approvare'"),
     q("SELECT id, COALESCE(cliente, 'caroselli') AS t FROM post_lavori WHERE stato IN ('da_approvare','attende_canva','da_vedere')"),
     q("SELECT id, cliente AS t FROM piani WHERE stato='pronto' AND approvato IS NULL"),
