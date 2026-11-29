@@ -42,6 +42,18 @@ export const MANUALE_REGISTA = `MANUALE DEL REGISTA (dalle skill capcut + short-
 - Alterna i piani (totale, dettaglio, primo piano) e i movimenti; non ripetere lo stesso momento.
 - Il finale deve poter "chiudere il cerchio" con l'inizio (stessa inquadratura, stesso gesto o movimento che riparte).
 - Ogni clip deve stare in piedi da sola nel suo pezzo, con il soggetto inquadrato nel 9:16.
+NUMERI DEL MESTIERE (dai dati sui reel che tengono la gente fino alla fine; il revisore li controlla):
+- GANCIO in 1,5 secondi: la prima immagine è la più forte e, se serve una scritta, entra subito. Nessuna premessa, nessun logo.
+- Dopo il gancio si mantiene la promessa SUBITO: il secondo pezzo è già il contenuto, non un'introduzione.
+- Un cambio visivo ogni 2-4 s. Nessun pezzo fermo oltre 4 s (chiusura sul risultato: fino a 6 s).
+- Ogni taglio ha un motivo: accorcia, chiarisce o tiene l'attenzione. Se non fa nessuna delle tre cose, non si fa.
+- Parlato: via i silenzi oltre 0,3 s, i riempitivi e le ripetizioni. Il ritmo sta un po' più veloce di come viene naturale.
+- Si deve capire SENZA AUDIO: scritte o sottotitoli portano il messaggio, leggibili in un colpo d'occhio, massimo 2 righe.
+- Scritte dentro la zona sicura: mai nel 15% alto né nel 15% basso dello schermo; il soggetto resta al centro.
+- Musica: i tagli cadono sulla battuta; la voce si sente sempre sopra la musica; effetti sonori leggeri sulle scritte che entrano e sui tagli forti, mai a tappeto.
+- Colore: prima si pareggiano esposizione e bianco tra i pezzi, poi un solo look per tutto il reel.
+- Durata: la più corta che dice tutto. Un reel corto visto fino in fondo batte un reel lungo abbandonato.
+- Un'idea sola per reel.
 REGOLE DA MONTATORE PROFESSIONISTA (valgono sempre):
 - Taglia SULL'AZIONE: il taglio cade a metà di un gesto (mano che versa, porta che si apre, tazza che si alza) e il
   pezzo dopo continua lo stesso movimento da un'altra inquadratura. È il taglio che non si vede.

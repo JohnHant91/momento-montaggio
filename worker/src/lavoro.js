@@ -697,7 +697,7 @@ Rispondi SOLO JSON: {"correzioni": [{"id": n, "testo": "testo corretto, oppure \
 // regole fisse di Johnny per tutti i reel (modificabili in Impostazioni): Rocco le legge in ogni piano
 export const REGOLE_REEL_BASE = `- Vale per QUALSIASI cliente e prodotto (cibo, moda, locali, servizi, oggetti): lo stile è questo, il soggetto cambia.
 - Reel di PRODOTTO (misurato sul montaggio vero di Johnny, panettone Nonno Enrico: 48 s, 16 pezzi): 30-50 secondi, 12-16 pezzi.
-  APERTURA lenta e d'atmosfera: una inquadratura lunga 4-8 s sulla lavorazione. CENTRO a ritmo: pezzi da 1-3 s che seguono il processo in ordine
+  APERTURA sul gancio: l'immagine più forte del girato, al massimo 2,5 s (chi scorre decide in meno di 2 secondi). CENTRO a ritmo: pezzi da 1-3 s che seguono il processo in ordine
   (lavorazione → trasformazione → prodotto finito). CHIUSURA sul prodotto confezionato: 2 inquadrature lunghe da 4-6 s (la scatola, il prodotto in mano/portato verso la camera).
   Momenti che NON possono mancare se sono nel girato: il prodotto che viene spostato/portato, la decorazione finale (granella, glassa), la confezione.
 - Il PRODOTTO è il protagonista di ogni pezzo: si vede sempre, al centro dell'attenzione. In ogni clip si prende il momento in cui il prodotto si muove o viene lavorato (glassa che cola, panettone spostato, mani che impastano), mai il prodotto fermo se nella clip c'è il gesto. Usa le AZIONI viste dall'occhio (campo "occhio" delle clip: tempi esatti dei gesti).
@@ -1001,6 +1001,16 @@ almeno metà dei pezzi da clip diverse o da momenti diversi delle stesse clip (l
     }
     // GANCIO: il primo pezzo non resta fermo sulla stessa immagine. Massimo 2,5 secondi, poi si taglia (a meno che l'abbia scelto Johnny).
     if (S2[0] && !S2[0].in_bloccato && S2[0].durata > 2.5 && S2.length > 4) { S2[0].durata = 2.5; note.push('apertura accorciata a 2,5 s'); }
+    // RITMO: nei reel montati a pezzi l'occhio deve avere un cambio ogni 2-4 s. Un pezzo fermo più lungo perde chi guarda:
+    // i pezzi centrali si fermano a 4 s, gli ultimi due (la chiusura sul risultato) a 6 s. Non si toccano i tagli scelti da Johnny né i rallenty.
+    if ((piano.formato || 'montaggio') === 'montaggio' && S2.length > 4) {
+      let lunghi = 0;
+      S2.forEach((x, i) => { const tetto = i >= S2.length - 2 ? 6 : 4; if (i > 0 && !x.in_bloccato && !x.rallenty && Number(x.durata) > tetto) { x.durata = tetto; lunghi++; } });
+      if (lunghi) note.push(`${lunghi} pezzi troppo lunghi accorciati: un cambio ogni 2-4 s`);
+      // PAGELLA DEL MONTATORE: i numeri del piano, scritti nel registro. Si vede subito se il reel rispetta le regole del mestiere.
+      const dur = S2.reduce((t, x) => t + (Number(x.durata) || 0), 0), media = dur / S2.length, trans = S2.filter((x, i) => i > 0 && x.transizione_in && !/^(taglio|nessuna|none)$/i.test(x.transizione_in)).length;
+      note.push(`pagella: gancio ${Number(S2[0].durata).toFixed(1)} s, ${S2.length} pezzi in ${Math.round(dur)} s (media ${media.toFixed(1)} s), pezzo più lungo ${Math.max(...S2.map((x) => Number(x.durata) || 0)).toFixed(1)} s, ${trans} transizioni su ${S2.length - 1} tagli, effetti sonori ${piano.sfx ? 'sì' : 'no'}`);
+    }
     // 0) NIENTE DOPPIONI: mai due pezzi di fila dalla stessa clip (è la stessa inquadratura) e i primi 4 pezzi tutti da clip diverse:
     //    l'apertura deve cambiare immagine a ogni taglio. Il pezzo ripetuto scambia posto con il primo più avanti che non crea doppioni.
     let scambi = 0;
@@ -1112,7 +1122,7 @@ RACCONTO PREVISTO: ${JSON.stringify(scheda.racconto || scheda.struttura || sched
 PEZZI MONTATI (clip @ secondo): ${(m.revisore?.tratti || []).map((t) => `${t.nome}@${t.in}s/${t.dur}s`).join(', ')}
 CONTROLLI AUTOMATICI DEL MOTORE: ${JSON.stringify((m.revisore?.problemi || []).slice(0, 10))}
 
-Controlla: 1) il prodotto è protagonista e si vede bene; 2) il racconto è lineare e comprensibile (preparazione → trasformazione → prodotto finito → confezione/chiusura); 3) niente pezzi mossi, sfocati, bui, inquadrature di pavimento/soffitto/schiene; 4) niente due pezzi quasi uguali; 5) colore omogeneo fra i pezzi; 6) testi leggibili e non sopra la faccia o il prodotto; 7) il primo secondo aggancia.
+Controlla, da montatore che confronta il lavoro con i migliori reel di Instagram: 0) GANCIO: nel fotogramma del secondo 0 e del secondo 1 c'è già l'immagine più forte o una scritta che fa capire di cosa parla (chi scorre decide in meno di 2 secondi); niente logo, niente apertura lenta; RITMO: c'è un cambio visivo almeno ogni 2-4 secondi (taglio, cambio di piano, testo che entra): segna come difetto ogni tratto in cui 4 o più fotogrammi di fila sono quasi uguali; SENZA AUDIO: guardando solo le immagini e le scritte si capisce il messaggio; ZONE SICURE: nessuna scritta nel 15% in alto o nel 15% in basso, dove Instagram mette nome e pulsanti; FINALE: chiude sul risultato o su un invito chiaro, non a metà di un gesto. Poi: 1) il prodotto è protagonista e si vede bene; 2) il racconto è lineare e comprensibile (preparazione → trasformazione → prodotto finito → confezione/chiusura); 3) niente pezzi mossi, sfocati, bui, inquadrature di pavimento/soffitto/schiene; 4) niente due pezzi quasi uguali; 5) colore omogeneo fra i pezzi; 6) testi leggibili e non sopra la faccia o il prodotto; 7) il primo secondo aggancia.
 JSON: {"voto": 1-10, "passa": true se voto >= 7 e nessun difetto grave, "difetti": [{"secondo": n, "problema": "...", "gravita": "grave|medio|lieve"}], "correzioni": "istruzioni precise per il Regista per rimontarlo (quali pezzi cambiare e con cosa), vuoto se passa"}`;
   const q = await S.claudeVisione(cfg, cfg.CLAUDE_MODEL, SISTEMA_QA, testo, [{ cosa: 'foglio del reel finito, un fotogramma al secondo', jpeg: btoa(b) }], 6000);
   return { passa: !!q?.passa && (Number(q.voto) || 0) >= 7, voto: Number(q?.voto) || null, difetti: (q?.difetti || []).slice(0, 8), correzioni: String(q?.correzioni || '').slice(0, 700) };
