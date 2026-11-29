@@ -2,7 +2,7 @@
 // Ogni agente ha il suo metodo (le skill in ./skills, licenza MIT) e lavora sugli "incarichi".
 // Il cron fa partire insieme gli incarichi di agenti diversi: nessuno aspetta il collega, salvo quando
 // un incarico dipende dal lavoro di un altro (es. il copy aspetta la strategia).
-import { all, one, run, J, ora, configurazione, log, riferimentiCliente } from './db.js';
+import { all, one, run, J, ora, configurazione, log, riferimentiCliente, CTX } from './db.js';
 import * as S from './servizi.js';
 import { SKILL } from './skill_testi.js';
 import { nuovoPianoAvatar, instagram } from './avatar.js';
@@ -573,14 +573,27 @@ export async function apiAgenzia(req, env, p, m, json) {
   // BIANCA FA LE DOMANDE prima di scrivere la scheda: solo quello che manca davvero, poi scrive con le risposte di Johnny
   // IMMAGINE DI STILE: Johnny carica un'immagine d'esempio (anche fatta altrove) e da lì nascono le direttive grafiche dei post del cliente.
   // L'immagine la guarda Claude una volta sola; restano salvate le regole (e una copia dell'immagine, per rivederla nella scheda).
-  if (p === '/api/stile-immagine' && m === 'POST') { // la copertina di UN lavoro: restituisce il blocco di stile da allegare alla richiesta
+  // LA COPERTINA DI UN LAVORO. La lettura dura una quindicina di secondi: per non tenere appeso il telefono (dove una richiesta lunga
+  // cade facilmente) si risponde subito con un numero, il lavoro continua da solo e la pagina chiede ogni due secondi se è pronto.
+  const kq = p.match(/^\/api\/stile-immagine\/([a-f0-9-]{36})$/);
+  if (kq && m === 'GET') return json((await env.VIDEO.get('stile-lavoro-' + kq[1], 'json')) || { stato: 'errore', errore: 'lettura non trovata: ricarica la copertina' });
+  if (p === '/api/stile-immagine' && m === 'POST') {
     const d = await req.json().catch(() => ({})), mt = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(d.immagine || ''));
     if (!mt) return json({ errore: 'carica un\'immagine JPG, PNG o WEBP' }, 400);
     if (mt[2].length > 6e6) return json({ errore: 'immagine troppo pesante: massimo 4 MB' }, 400);
-    const stile = await leggiStileImmagine(env, mt, null, true); if (!stile) return json({ errore: 'non sono riuscita a leggere l\'immagine: riprova' }, 500);
-    const P = stile.palette, blocco = `[STILE DEL LAVORO, dalla copertina caricata da Johnny: ${stile.descrizione.replace(/[\[\]\n]/g, ' ')} Direttive: ${stile.direttive.join('; ').replace(/[\[\]\n]/g, ' ')}.${stile.tema ? ' Tema grafico: ' + stile.tema + '.' : ''} Colori:${P.chiaro ? ' chiaro ' + P.chiaro : ''}${P.scuro ? ' scuro ' + P.scuro : ''}${P.accento ? ' accento ' + P.accento : ''}${P.secondario ? ' secondario ' + P.secondario : ''}]`;
-    await log(env, null, 'smm', `🖼 copertina di un lavoro letta: ${stile.descrizione.slice(0, 110)}`);
-    return json({ ok: true, stile, blocco });
+    const idq = crypto.randomUUID(), chiaveq = 'stile-lavoro-' + idq, scrivi = (o) => env.VIDEO.put(chiaveq, JSON.stringify(o), { expirationTtl: 3600 });
+    const lavoro = async () => {
+      try {
+        const stile = await leggiStileImmagine(env, mt, null, true); if (!stile) return scrivi({ stato: 'errore', errore: 'non sono riuscita a leggere l\'immagine: riprova' });
+        const P = stile.palette, blocco = `[STILE DEL LAVORO, dalla copertina caricata da Johnny: ${stile.descrizione.replace(/[\[\]\n]/g, ' ')} Direttive: ${stile.direttive.join('; ').replace(/[\[\]\n]/g, ' ')}.${stile.tema ? ' Tema grafico: ' + stile.tema + '.' : ''} Colori:${P.chiaro ? ' chiaro ' + P.chiaro : ''}${P.scuro ? ' scuro ' + P.scuro : ''}${P.accento ? ' accento ' + P.accento : ''}${P.secondario ? ' secondario ' + P.secondario : ''}]`;
+        await log(env, null, 'smm', `🖼 copertina di un lavoro letta: ${stile.descrizione.slice(0, 110)}`);
+        return scrivi({ stato: 'fatto', stile, blocco });
+      } catch (e) { return scrivi({ stato: 'errore', errore: String(e.message || e).slice(0, 200) }); }
+    };
+    await scrivi({ stato: 'in_corso' });
+    const ctx = CTX.get(req);
+    if (ctx) { ctx.waitUntil(lavoro()); return json({ ok: true, id: idq }); }
+    await lavoro(); return json({ ok: true, id: idq, ...((await env.VIDEO.get(chiaveq, 'json')) || {}) });
   }
   const ki = p.match(/^\/api\/clienti\/(\d+)\/stile-immagine$/);
   if (ki) {

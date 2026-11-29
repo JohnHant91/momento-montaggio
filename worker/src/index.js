@@ -1,7 +1,7 @@
 import { REGOLE_REEL_BASE } from './lavoro.js';
 import { persone } from './persone.js';
 // Momento Reel · Worker Cloudflare: pagina regia + API + cron che fa lavorare gli agenti.
-import { CHIAVI_OPZIONI, CHIAVI_SEGRETE, J, all, configurazione, log, one, ora, run, schema } from './db.js';
+import { CHIAVI_OPZIONI, CHIAVI_SEGRETE, CTX, J, all, configurazione, log, one, ora, run, schema } from './db.js';
 import { avanza, ricordaScartato, pezziReel, applicaTagli } from './lavoro.js';
 import { rilevaStile } from './stili.js';
 import { apiPiani, avanzaPiani, schemaPiani } from './copioni.js';
@@ -510,7 +510,8 @@ const APP = {
         { status: 500, headers: { 'content-type': api ? 'application/json; charset=utf-8' : 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
     }
   },
-  async gestisci(req, env) {
+  async gestisci(req, env, ctx) {
+    if (ctx) CTX.set(req, ctx);
     await schema(env);
     await schemaPiani(env);
     await schemaAgenzia(env);

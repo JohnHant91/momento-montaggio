@@ -70,6 +70,8 @@ export async function configurazione(env) {
 // Per rimettere le approvazioni intermedie: impostazione APPROVAZIONI_INTERMEDIE = si
 // REEL DI RIFERIMENTO FISSI di un cliente: i link che Johnny indica come "il livello da raggiungere". Entrano in ogni suo reel
 // come riferimenti diretti: il motore li guarda (una volta, poi restano in memoria) e il montaggio prende ritmo e stile da lì.
+// il contesto della richiesta in corso (serve a far continuare un lavoro dopo aver già risposto al telefono)
+export const CTX = new WeakMap();
 export async function riferimentiCliente(env, id) {
   if (!id) return [];
   const r = await one(env, 'SELECT riferimenti FROM clienti WHERE id=?', id).catch(() => null);

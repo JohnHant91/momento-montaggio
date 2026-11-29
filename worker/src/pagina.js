@@ -1371,7 +1371,14 @@ async function nuovoArgomento() {
         $('#na_r').innerHTML = '<p class="mut">Leggo la copertina e ne ricavo lo stile… (circa 20 secondi)</p>';
         const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('non riesco ad aprire questa immagine')); i.src = URL.createObjectURL(fi); });
         const k = Math.min(1, 1400 / Math.max(img.width, img.height)), cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-        stile = (await chiama('/api/stile-immagine', { method: 'POST', body: { immagine: cv.toDataURL('image/jpeg', 0.86) } })).blocco || '';
+        // invio breve + attesa a piccoli passi: sul telefono una richiesta lunga cade ("Load failed"); se un passo salta, si riprova
+        const immagine = cv.toDataURL('image/jpeg', 0.86), pausa = (ms) => new Promise((ok) => setTimeout(ok, ms));
+        let av = null;
+        for (let t = 0; t < 3 && !av; t++) { try { av = await chiama('/api/stile-immagine', { method: 'POST', body: { immagine } }); } catch (x) { if (t === 2 || !/load failed|failed to fetch|network/i.test(x.message)) throw x; await pausa(1500); } }
+        let esito = av.blocco ? av : null;
+        for (let t = 0; t < 45 && !esito; t++) { await pausa(2000); try { const s = await chiamaRete('/api/stile-immagine/' + av.id); if (s.stato === 'fatto') esito = s; else if (s.stato === 'errore') throw new Error(s.errore || 'lettura non riuscita'); } catch (x) { if (!/load failed|failed to fetch|network/i.test(x.message)) throw x; } }
+        if (!esito) throw new Error('la lettura della copertina sta impiegando troppo: riprova tra un minuto');
+        stile = esito.blocco || '';
       }
       const risposte = [];
       for (const [i, testo] of richieste.entries()) {
@@ -1381,7 +1388,7 @@ async function nuovoArgomento() {
       }
       $('#na_i').value = ''; $('#na_t').value = '';
       $('#na_r').innerHTML = '<div class="card" style="margin:0"><b>Partito' + (stile ? ', con lo stile della copertina' : '') + '.</b>' + risposte.map((x) => '<p style="margin:6px 0">' + e(x) + '</p>').join('') + '<div style="margin-top:8px"><a class="btn" href="#/lavorazione">Guarda a che punto è ▸</a></div></div>';
-    } catch (x) { $('#na_r').innerHTML = '<div class="err">' + e(x.message) + '</div>'; }
+    } catch (x) { $('#na_r').innerHTML = '<div class="err">' + (/load failed|failed to fetch|network/i.test(x.message) ? 'La connessione è caduta mentre partiva il lavoro. Guarda in <a href="#/lavorazione">In lavorazione</a>: se il lavoro non c’è, premi di nuovo Avvia.' : e(x.message)) + '</div>'; }
     $('#na_go').disabled = false;
   };
 }
