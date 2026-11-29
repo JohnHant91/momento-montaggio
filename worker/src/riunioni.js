@@ -63,8 +63,11 @@ export async function chiediDirettrice(env, testo, clienteId) {
   await settimanaleSeServe(env);
   // contenuti per il profilo personale di Johnny: niente riunione preventiva, parte subito tutta la catena del Profilo IG
   // se Johnny dice di avere clip sue, niente scorciatoia dell'avatar: si passa dalla riunione e il reel si monta dal suo girato
-  const conClip = HA_CLIP.test(testo) && !/carosell|\bpost\b|grafich|slide/i.test(testo);
-  const prof = conClip ? null : richiestaProfilo(testo);
+  // richiesta generica ("decide l'agenzia"): niente scorciatoie, si fa la riunione e la squadra sceglie tipo e numero dei contenuti
+  const libera = /DECIDE L.AGENZIA/i.test(testo);
+  if (libera && !clienteId && richiestaProfilo(testo)) clienteId = Number((await configurazione(env)).IG_CLIENTE_ID) || null;
+  const conClip = !libera && HA_CLIP.test(testo) && !/carosell|\bpost\b|grafich|slide/i.test(testo);
+  const prof = conClip || libera ? null : richiestaProfilo(testo);
   if (conClip && !clienteId && richiestaProfilo(testo)) clienteId = Number((await configurazione(env)).IG_CLIENTE_ID) || null;
   if (prof && !prof.argomento) {
     const cosa = /carosell|slide/i.test(testo) ? 'caroselli' : /\bpost\b|grafich/i.test(testo) ? 'post' : 'reel';
@@ -125,6 +128,8 @@ Solo per i CLIENTI (mai per il profilo di Johnny, che usa l'avatar): per un "Tal
 REGOLE
 - PROFILO PERSONALE DI JOHNNY: Johnny NON gira mai niente. Al suo posto parla il suo AVATAR. Per il suo profilo i reel vanno in "avatar" (mai "Johnny gira", mai set da preparare o liste di riprese). UNICA ECCEZIONE: se nella richiesta Johnny dice di avere clip sue (le mette in Archivio, o dà un link pCloud), allora usa "reel" e monta quelle clip; non chiedergliene altre.
 - QUANTITÀ: in "numero" scrivi il totale VERO dei pezzi chiesti, contando giorni e settimane (5 reel a settimana per un mese = 20; 2 post al giorno più 4 caroselli a settimana per un mese = 62 + 16 = 78 con tipo "misto", e nel brief scrivi quanti post e quanti caroselli). Non ridurre le quantità: il sistema divide da solo il lavoro in più parti.
+- RICHIESTA GENERICA ("DECIDE L'AGENZIA", o comunque quando Johnny dà solo un obiettivo: far prenotare, vendere, promuovere qualcosa): il tipo e il numero dei contenuti li decidete VOI, non chiedeteli a lui. Costruite una CAMPAGNA sul periodo indicato in "[CALENDARIO: dal … al …]" (se manca: 14 giorni da domani): almeno un contenuto di feed al giorno, scelto in base all'obiettivo e alla ricerca. Caroselli per spiegare (cosa è compreso, come funziona, domande frequenti, per chi è), post singoli per promemoria, urgenza ed emozione, reel per far vedere e far sentire; le storie accompagnano ogni contenuto. Di solito: 2 post ogni 3 giorni di feed e 1 carosello ogni 3; reel 1 o 2 a settimana SOLO se si possono fare (profilo di Johnny: avatar; cliente: solo se ha girato in Archivio o un link pCloud, altrimenti niente reel). In "post" metti tipo "misto", in "numero" il totale vero e nel brief: l'obiettivo, quanti post e quanti caroselli, e l'elenco delle LEVE da usare, una diversa per contenuto (risultato, cosa è compreso, come funziona, per chi è, dietro le quinte, domande frequenti, obiezione ribaltata, emozione, idea regalo, come prepararsi, posti che finiscono se è vero, prima e dopo, una scena concreta, ultimo richiamo). Tutti i contenuti portano alla stessa azione, nessuno è uguale a un altro.
+- COPERTINA O IMMAGINE CARICATA ("[STILE DEL LAVORO …]"): è lo stile (colori, atmosfera, tono), non il contenuto. I contenuti NON devono essere copie di quell'immagine: ognuno ha messaggio e composizione propri.
 - Non creare incarichi che scrivono post, caroselli o reel come semplici testi di calendario quando esiste il comparto che li produce finiti ("post", "avatar", "reel"): i contenuti si producono, non si elencano.
 - Il piano deve essere fattibile con gli agenti che esistono. Attiva SOLO i reparti che servono al comando.
 - Se mancano informazioni, scegli tu la soluzione più ragionevole e scrivila in "domande"; non inventare dati del cliente.

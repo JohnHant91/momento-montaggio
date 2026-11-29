@@ -337,10 +337,10 @@ Rispondi SOLO JSON:
 {"descrizione": "3-4 frasi: che stile è (atmosfera, luce, composizione, tipografia, uso di foto o illustrazioni)",
  "direttive": ["6-8 regole concrete: quanto testo, com'è il titolo, tono delle frasi, uso di numeri/icone/foto, spazi vuoti, per i video che look e che tipo di scritte, cosa NON fare"],
  "palette": {"chiaro": "#esadecimale del fondo chiaro", "scuro": "#esadecimale del colore più scuro", "accento": "#esadecimale del colore che spicca", "secondario": "#esadecimale del secondo colore"},
- "tema": "una chiave della lista", "perche_tema": "1 frase"}`, [{ cosa: 'immagine di stile scelta da Johnny', tipo: mt[1], jpeg: mt[2] }], 1500);
+ "tema": "una chiave della lista", "temi_affini": ["altre 2 chiavi della lista che stanno bene con questi colori e questa atmosfera, diverse dalla prima: servono a non fare tutti i contenuti uguali"], "perche_tema": "1 frase"}`, [{ cosa: 'immagine di stile scelta da Johnny', tipo: mt[1], jpeg: mt[2] }], 1500);
   if (!out?.descrizione) return null;
   const esa = (x) => (/^#[0-9a-f]{6}$/i.test(String(x || '')) ? String(x).toUpperCase() : null), pal = { chiaro: esa(out.palette?.chiaro), scuro: esa(out.palette?.scuro), accento: esa(out.palette?.accento), secondario: esa(out.palette?.secondario) };
-  return { descrizione: String(out.descrizione).slice(0, 700), direttive: (out.direttive || []).map((x) => String(x).slice(0, 220)).slice(0, 8), palette: pal, tema: TEMI[out.tema] ? out.tema : null, perche_tema: String(out.perche_tema || '').slice(0, 200), usa_colori: usaColori, quando: ora() };
+  return { descrizione: String(out.descrizione).slice(0, 700), direttive: (out.direttive || []).map((x) => String(x).slice(0, 220)).slice(0, 8), palette: pal, tema: TEMI[out.tema] ? out.tema : null, temi_affini: (out.temi_affini || []).filter((k) => TEMI[k] && k !== out.tema).slice(0, 3), perche_tema: String(out.perche_tema || '').slice(0, 200), usa_colori: usaColori, quando: ora() };
 }
 // lo STILE DI UN LAVORO viaggia dentro la richiesta come blocco di testo: lo leggono il copy, l'impaginatore e il regista
 export const BLOCCO_STILE = /\[STILE DEL LAVORO[^\]]*\]/;
@@ -588,7 +588,7 @@ export async function apiAgenzia(req, env, p, m, json) {
     const lavoro = async () => {
       try {
         const stile = await leggiStileImmagine(env, mt, null, true); if (!stile) return scrivi({ stato: 'errore', errore: 'non sono riuscita a leggere l\'immagine: riprova' });
-        const P = stile.palette, blocco = `[STILE DEL LAVORO, dalla copertina caricata da Johnny: ${stile.descrizione.replace(/[\[\]\n]/g, ' ')} Direttive: ${stile.direttive.join('; ').replace(/[\[\]\n]/g, ' ')}.${stile.tema ? ' Tema grafico: ' + stile.tema + '.' : ''} Colori:${P.chiaro ? ' chiaro ' + P.chiaro : ''}${P.scuro ? ' scuro ' + P.scuro : ''}${P.accento ? ' accento ' + P.accento : ''}${P.secondario ? ' secondario ' + P.secondario : ''}]`;
+        const P = stile.palette, blocco = `[STILE DEL LAVORO, dalla copertina caricata da Johnny: ${stile.descrizione.replace(/[\[\]\n]/g, ' ')} Direttive: ${stile.direttive.join('; ').replace(/[\[\]\n]/g, ' ')}.${stile.tema ? ' Tema grafico: ' + stile.tema + '.' : ''}${stile.temi_affini?.length ? ' Temi affini: ' + stile.temi_affini.join(', ') + '.' : ''} Colori:${P.chiaro ? ' chiaro ' + P.chiaro : ''}${P.scuro ? ' scuro ' + P.scuro : ''}${P.accento ? ' accento ' + P.accento : ''}${P.secondario ? ' secondario ' + P.secondario : ''}]`;
         await log(env, null, 'smm', `🖼 copertina di un lavoro letta: ${stile.descrizione.slice(0, 110)}`);
         return scrivi({ stato: 'fatto', stile, blocco });
       } catch (e) { return scrivi({ stato: 'errore', errore: String(e.message || e).slice(0, 200) }); }
