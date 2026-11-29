@@ -470,10 +470,10 @@ async function diagnosiUnaVolta(env) {
   } catch (e) { await log(env, null, 'regia', '🩺 diagnosi Gemini fallita: ' + e.message, 'warn'); }
 }
 
-export default {
+const APP = {
   // Nessun errore deve diventare la pagina muta "Error 1101" di Cloudflare: lo prendo, lo scrivo nei log e lo dico in chiaro
   async fetch(req, env, ctx) {
-    try { return await this.gestisci(req, env, ctx); }
+    try { return await APP.gestisci(req, env, ctx); }
     catch (e) {
       const msg = String(e?.stack || e?.message || e).slice(0, 600);
       console.error('ERRORE NON GESTITO', new URL(req.url).pathname, msg);
@@ -546,3 +546,4 @@ export default {
     ctx.waitUntil(Promise.all([avanza(env), avanzaPiani(env), avanzaUffici(env), avanzaRiunioni(env), avanzaAvatar(env), avanzaPost(env), avanzaSchede(env).catch((e) => console.log('schede', e.message)), diagnosiUnaVolta(env), controllaApprovazioni(env).catch((e) => console.log('notifiche', e.message))]));
   },
 };
+export default APP;
