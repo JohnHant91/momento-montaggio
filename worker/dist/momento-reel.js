@@ -7070,7 +7070,6 @@ async function nuovoArgomento() {
         let y2 = oggi.getFullYear(); if (new Date(y2, m2, Number(m[3]), 23, 59) < oggi) y2++;
         const y1 = m1 > m2 ? y2 - 1 : y2;
         $('#na_d1').value = iso(y1, m1, Number(m[1])); $('#na_d2').value = iso(y2, m2, Number(m[3]));
-        if (!toccati.freq) document.querySelectorAll('.na_f').forEach((s) => { s.value = 'giorno'; });
       }
     }
     const s = t.match(/(\\d+|un|uno|una|due|tre|quattro|cinque)\\s+stor\\w+\\s+(?:al|ogni)\\s+giorno/);
