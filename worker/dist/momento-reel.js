@@ -5918,6 +5918,7 @@ async function chiama(path, opts = {}) {
 
 const ICO = {
   agenzia: '<path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/>',
+  nuovo: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
   riunioni: '<circle cx="12" cy="8" r="3"/><path d="M5 20c.8-3.5 3.6-5.5 7-5.5s6.2 2 7 5.5M4.5 10.5a2.3 2.3 0 1 0 0-.1M19.5 10.5a2.3 2.3 0 1 0 0-.1"/>',
   profilo: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".6"/>',
   approvazioni: '<path d="M20 6 9 17l-5-5"/>', approvati: '<path d="M22 11.1V12a10 10 0 1 1-5.9-9.1"/><path d="M22 4 12 14l-3-3"/>', lavorazione: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
@@ -5931,15 +5932,17 @@ const ICO = {
   gestionale: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   impostazioni: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'
 };
-const VOCI = [['agenzia', 'Home', '#/'], ['riunioni', 'Proposte', '#/riunioni'], ['lavorazione', 'In lavorazione', '#/lavorazione'], ['approvazioni', 'Da approvare', '#/approvazioni'], ['approvati', 'Approvati', '#/approvati'], ['calendario', 'Calendario', '#/calendario'], ['clienti', 'Clienti', '#/clienti'], ['archivio', 'Archivio', '#/archivio']];
-const STRUMENTI = [['profilo', 'Profilo IG', '#/profilo'], ['gestionale', 'Gestionale', '#/gestionale'], ['costi', 'Costi', '#/costi']];
+// IL PERCORSO DI JOHNNY in 4 schermate: d\xE0 l'argomento, guarda a che punto \xE8, approva il finito, pubblica. Tutto il resto \xE8 dietro le quinte.
+const VOCI = [['nuovo', 'Nuovo', '#/'], ['lavorazione', 'In lavorazione', '#/lavorazione'], ['approvazioni', 'Da approvare', '#/approvazioni'], ['approvati', 'Pronti', '#/approvati']];
+const STRUMENTI = [['agenzia', 'Agenzia 3D', '#/agenzia'], ['riunioni', 'Riunioni', '#/riunioni'], ['calendario', 'Calendario', '#/calendario'], ['clienti', 'Clienti', '#/clienti'], ['archivio', 'Archivio', '#/archivio'], ['profilo', 'Profilo IG', '#/profilo'], ['gestionale', 'Gestionale', '#/gestionale'], ['costi', 'Costi', '#/costi']];
 const voce = (v) => '<a class="vm" href="' + v[2] + '" data-k="' + v[0] + '"><svg viewBox="0 0 24 24">' + ICO[v[0]] + '</svg><span class="tx">' + v[1] + '</span>' + (['costi', 'riunioni', 'lavorazione', 'approvazioni'].includes(v[0]) ? '<span class="num" id="num_' + v[0] + '"></span>' : '') + '</a>';
 function menu(on) {
   document.body.classList.toggle('dentro', !!on);
   $('#ham').hidden = !on;
-  $('#nav').innerHTML = on ? '<div class="gruppo">Agenzia</div>' + VOCI.map(voce).join('') + '<div class="gruppo">Strumenti</div>' + STRUMENTI.map(voce).join('') +
-    '<div class="piede">' + voce(['impostazioni', 'Impostazioni', '#/impostazioni']) + '</div>' : '';
+  let aperte = false; try { aperte = localStorage.getItem('quinte') === 'si'; } catch (_) {}
+  $('#nav').innerHTML = on ? VOCI.map(voce).join('') + '<button class="gruppo" id="g_quinte" style="background:none;border:0;width:100%;text-align:left;cursor:pointer;font-family:inherit">Dietro le quinte <span id="g_fr">' + (aperte ? '\u25BE' : '\u25B8') + '</span></button><div id="quinte"' + (aperte ? '' : ' hidden') + '>' + STRUMENTI.map(voce).join('') + voce(['impostazioni', 'Impostazioni', '#/impostazioni']) + '</div>' : '';
   if (!on) { $('#sez').textContent = ''; return; }
+  $('#g_quinte').onclick = (ev) => { ev.stopPropagation(); const q = $('#quinte'); q.hidden = !q.hidden; $('#g_fr').textContent = q.hidden ? '\u25B8' : '\u25BE'; try { localStorage.setItem('quinte', q.hidden ? 'no' : 'si'); } catch (_) {} };
   $('#ham').onclick = (ev) => { ev.stopPropagation(); $('#testa').classList.toggle('aperto'); };
   $('#velo_menu').onclick = () => $('#testa').classList.remove('aperto');
   evidenzia();
@@ -5952,11 +5955,13 @@ async function aggiornaNumCosti() {
 const soldi = (usd, cambio) => '\u20AC ' + (usd * (cambio || 0.86)).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 function evidenzia() {
   const h = location.hash || '#/';
-  const k = h === '#/' || h.startsWith('#/agente') || h.startsWith('#/ufficio') || h.startsWith('#/incarico') || h === '#/chat/capo' ? 'agenzia' : h.startsWith('#/riunion') ? 'riunioni' : h.startsWith('#/profilo') ? 'profilo' : h.startsWith('#/archivio') ? 'archivio' : h.startsWith('#/calendario') ? 'calendario' : h.startsWith('#/approvati') ? 'approvati' : h.startsWith('#/lavorazione') ? 'lavorazione' : h.startsWith('#/approvazion') ? 'approvazioni' : h.startsWith('#/client') ? 'clienti' :
+  const k = h === '#/' ? 'nuovo' : h === '#/agenzia' || h.startsWith('#/agente') || h.startsWith('#/ufficio') || h.startsWith('#/incarico') || h === '#/chat/capo' ? 'agenzia' : h.startsWith('#/riunion') ? 'riunioni' : h.startsWith('#/profilo') ? 'profilo' : h.startsWith('#/archivio') ? 'archivio' : h.startsWith('#/calendario') ? 'calendario' : h.startsWith('#/approvati') ? 'approvati' : h.startsWith('#/lavorazione') ? 'lavorazione' : h.startsWith('#/approvazion') ? 'approvazioni' : h.startsWith('#/client') ? 'clienti' :
     h.startsWith('#/reel') || h.startsWith('#/lavoro') || h.startsWith('#/nuovo') || h.startsWith('#/post') || h.startsWith('#/copion') || h.startsWith('#/piano') ? 'approvazioni' : h.startsWith('#/chat/gestionale') || h.startsWith('#/chat/contabile') || h === '#/gestionale' ? 'gestionale' : h.startsWith('#/costi') ? 'costi' : h.startsWith('#/impostazioni') ? 'impostazioni' : '';
   document.querySelectorAll('#nav .vm[data-k]').forEach((a) => a.classList.toggle('att', a.dataset.k === k));
   const tutte = VOCI.concat(STRUMENTI, [['impostazioni', 'Impostazioni']]).find((v) => v[0] === k);
   $('#sez').textContent = tutte ? tutte[1] : '';
+  // se sei in una pagina dietro le quinte, il gruppo si apre da solo: vedi sempre dove sei
+  if (k && !VOCI.some((v) => v[0] === k) && $('#quinte') && $('#quinte').hidden) { $('#quinte').hidden = false; $('#g_fr').textContent = '\u25BE'; }
   $('#testa').classList.remove('aperto');
 }
 addEventListener('hashchange', () => { if ($('#nav').innerHTML) evidenzia(); });
@@ -6332,7 +6337,7 @@ async function postDettaglio(id) {
     '<div class="card"><b>Brief</b><div style="white-space:pre-wrap">' + e(P.brief) + '</div>' + (P.pcloud ? '<div class="mut">\u{1F4C1} foto: <a href="' + e(P.pcloud) + '" target="_blank" rel="noopener">cartella pCloud</a></div>' : '') + '</div>' +
     (P.errore ? '<div class="card err">' + e(P.errore) + ' <button class="sec" id="po_rp">Riprova</button></div>' : '') +
     (P.fase === 'impagina' && P.stato === 'in_corso' ? '<div class="card">\u{1F3A8} <b>Impaginazione in corso.</b> Il motore sta creando le slide con i modelli dell\u2019agenzia (colori, font e logo del cliente). Ti arrivano in Approvazioni.</div>' : '') +
-    (pubblicabili ? '<div class="card"><b>\u{1F4F2} Pubblicazione su Instagram</b>' + (P.instagram?.suo_profilo ? '<p class="mut">Si pubblica solo da <a href="#/approvati">Approvati</a>: l\xEC scegli se subito o a una data.</p>'
+    (pubblicabili ? '<div class="card"><b>\u{1F4F2} Pubblicazione su Instagram</b>' + (P.instagram?.suo_profilo ? '<p class="mut">Si pubblica solo da <a href="#/approvati">Pronti</a>: l\xEC scegli se subito o a una data.</p>'
       : '<p class="mut" style="margin-bottom:0">Per ora si pubblica in automatico solo sul tuo profilo. Per i clienti scarichi le slide e la caption, oppure colleghiamo il loro account Instagram.</p>') + '</div>' : '') +
     posts + studio + foto + virali + '<div class="riga" style="margin-top:14px"><button class="sec" id="po_del">Elimina</button></div>';
   if ($('#po_ok')) $('#po_ok').onclick = async () => {
@@ -6737,7 +6742,7 @@ async function agentePagina(id) {
   const A = AGENTI[id];
   const L = await chiama('/api/incarichi?agente=' + id);
   const C = await clientiSel('a_cli', '');
-  $('#app').innerHTML = '<a class="mut" href="#/">\u2190 Agenzia</a><div class="riga" style="margin-top:8px"><div class="av" style="font-size:34px">' + A.i + '</div><div><h1>' + e(A.n) + ' \xB7 ' + e(A.r) + '</h1><div class="mut">' + e(A.d) + '</div><div class="mut">Metodo: ' + (A.skill || []).join(', ') + '</div></div></div>' +
+  $('#app').innerHTML = '<a class="mut" href="#/agenzia">\u2190 Agenzia</a><div class="riga" style="margin-top:8px"><div class="av" style="font-size:34px">' + A.i + '</div><div><h1>' + e(A.n) + ' \xB7 ' + e(A.r) + '</h1><div class="mut">' + e(A.d) + '</div><div class="mut">Metodo: ' + (A.skill || []).join(', ') + '</div></div></div>' +
     '<h2>Chiedi qualcosa a ' + e(A.n) + '</h2><div class="card"><p class="mut" style="margin-top:0">Passa da Alba: i capireparto ne parlano in riunione e ti portano le proposte da scegliere.</p><label>Cliente</label>' + C + '<label>Cosa deve fare</label><input id="a_ti" placeholder="Es. 6 post per dicembre"><label>Dettagli (facoltativo)</label><textarea id="a_br" placeholder="Tutto quello che deve sapere: obiettivo, date, prodotti, vincoli\u2026"></textarea><div style="margin-top:12px"><button id="a_go">Manda ad Alba</button></div><div id="a_er" class="err"></div></div>' +
     '<h2>I suoi incarichi</h2>' + (L.map((I) => '<a class="card lav" href="#/incarico/' + I.id + '"><div class="riga"><b style="flex:1">#' + I.id + ' \xB7 ' + e(I.titolo) + '</b><span class="pill">' + (ST_INC[I.stato] || I.stato) + '</span></div><div class="mut">' + (I.cliente ? e(I.cliente) + ' \xB7 ' : '') + fa(I.aggiornato) + '</div></a>').join('') || '<p class="mut">Nessuno.</p>');
   $('#a_go').onclick = async () => {
@@ -6777,7 +6782,7 @@ async function incarico(id) {
   const I = await chiama('/api/incarichi/' + id);
   if (!AGENTI.capo) { const R = await chiama('/api/azienda'); Object.assign(AGENTI, R.squadra); }
   const A = AGENTI[I.agente] || { n: I.agente, i: '' }, E = I.esito || {};
-  $('#app').innerHTML = '<div class="riga noprint"><a class="mut" href="#/">\u2190 Agenzia</a><span style="flex:1"></span><button class="sec" id="i_pr">\u{1F5A8}\uFE0F PDF</button><button class="rosso" id="i_del">Elimina</button></div>' +
+  $('#app').innerHTML = '<div class="riga noprint"><a class="mut" href="#/agenzia">\u2190 Agenzia</a><span style="flex:1"></span><button class="sec" id="i_pr">\u{1F5A8}\uFE0F PDF</button><button class="rosso" id="i_del">Elimina</button></div>' +
     '<h1>' + A.i + ' #' + I.id + ' \xB7 ' + e(E.titolo || I.titolo) + '</h1><div class="mut">' + e(A.n) + ' \xB7 ' + e(A.r || '') + (I.cliente ? ' \xB7 ' + e(I.cliente) : '') + ' \xB7 ' + (ST_INC[I.stato] || I.stato) + '</div>' +
     (I.stato === 'in_coda' || I.stato === 'in_corso' ? '<div class="card attivo">' + A.i + ' ' + e(A.n) + (I.stato === 'in_corso' ? ' ci sta lavorando\u2026' : I.dipende_da ? ' aspetta il lavoro del collega (#' + I.dipende_da + ')' : ' parte entro un minuto') + (I.errore ? '<div class="mut">' + e(I.errore) + '</div>' : '') + '</div>' : '') +
     (I.stato === 'errore' ? '<div class="card err">' + e(I.errore || '') + ' <button class="sec" id="i_rip">Riprova</button></div>' : '') +
@@ -6844,7 +6849,7 @@ async function profiloDettaglio(id) {
         (x.usata ? '<span class="pill pronto">copione #' + x.usata + '</span>' : '<button class="sec av_idea" data-i="' + k + '">\u270D\uFE0F Fai questo reel</button>') + '</div>' +
         '<p class="mut" style="margin:6px 0">' + e(x.angolo || '') + '</p><p style="margin:4px 0"><b>Gancio:</b> ' + e(x.gancio || '') + '</p><p class="mut" style="margin:0">' + e(x.perche || '') + '</p></div>').join('') : '') +
     (A.copioni.length ? '<h2>Copioni</h2>' + copioni + (A.stato === 'da_approvare' ? '<label>Clip tue da aggiungere, cartella pCloud (facoltativo)</label><input id="av_pc" placeholder="https://e.pcloud.link/publink/show?code=\u2026" value="' + e(A.cartella || '') + '"><div class="aiuto">Solo se le vuoi: il montatore usa queste clip (b-roll, foto, schermate) sopra il parlato, senza cercare nient\\'altro.</div><div class="riga"><button id="av_ok">Approva i selezionati e genera</button></div><div id="av_er" class="err"></div>' : '') : '') +
-    (daPubblicare ? '<div class="card"><b>\u{1F4F2} Pubblicazione su Instagram</b><p class="mut">Prima approvi il reel finito in <a href="#/approvazioni">Da approvare</a>, poi lo pubblichi da <a href="#/approvati">Approvati</a>: subito o a una data.</p></div>' : '') +
+    (daPubblicare ? '<div class="card"><b>\u{1F4F2} Pubblicazione su Instagram</b><p class="mut">Prima approvi il reel finito in <a href="#/approvazioni">Da approvare</a>, poi lo pubblichi da <a href="#/approvati">Pronti</a>: subito o a una data.</p></div>' : '') +
     (R ? '<h2>Ricerca di Sofia</h2><div class="card"><p>' + e(R.sintesi || '') + '</p><b>Fatti verificati</b><ul>' + lista(R.fatti) + '</ul><b>Numeri</b><ul>' + lista(R.numeri) + '</ul><b>Errori comuni</b><ul>' + lista(R.errori_comuni) + '</ul><b>Domande della gente</b><ul>' + lista(R.domande_della_gente) + '</ul></div>' : '') +
     (V ? '<h2>Video virali studiati da Zoe</h2><div class="card"><b>Ganci che funzionano</b><ul>' + lista(V.ganci_che_funzionano) + '</ul><b>Angoli scoperti</b><ul>' + lista(V.angoli_scoperti) + '</ul><b>Da evitare</b><ul>' + lista(V.da_evitare) + '</ul><b>I video</b><ul>' + (V.video || []).map((v) => '<li><a href="' + e(v.url) + '" target="_blank" rel="noopener">' + e((v.titolo || v.url).slice(0, 90)) + '</a> <span class="mut">' + e(v.piattaforma || '') + (v.views ? ' \xB7 ' + Number(v.views).toLocaleString('it-IT') + ' views' : '') + '</span></li>').join('') + '</ul></div>' : '') +
     '<div class="riga" style="margin-top:14px"><button class="sec" id="av_del">Elimina</button></div>';
@@ -6934,6 +6939,35 @@ async function riunionePagina(id) {
 // APPROVAZIONI: un'unica casella con tutto quello che aspetta Johnny, e si approva da qui senza andare a cercare:
 // reel finiti, copioni (profilo e clienti), caroselli, post del calendario, proposte delle riunioni, documenti degli agenti
 // IN LAVORAZIONE: tutto ci\xF2 che l'agenzia sta facendo adesso, in un posto solo, con quello che si \xE8 fermato e come sbloccarlo
+// NUOVO: l'unica cosa che Johnny deve fare per far partire un lavoro. Argomento, per chi, che cosa: il resto lo fa l'agenzia.
+async function nuovoArgomento() {
+  const [Cl, K] = await Promise.all([chiama('/api/clienti').catch(() => []), chiama('/api/conteggi').catch(() => ({}))]);
+  const clienti = Cl.filter((c) => !/profilo instagram/i.test(c.nome || ''));
+  const cas = (n, t, link, d) => '<a class="card" href="' + link + '" style="flex:1;min-width:150px;text-decoration:none;color:inherit;margin:0"><div style="font-size:28px;font-weight:700">' + (n || 0) + '</div><b>' + t + '</b><div class="mut">' + d + '</div></a>';
+  $('#app').innerHTML = '<h1>Di cosa parliamo?</h1><p class="mut">Dai l\u2019argomento. L\u2019agenzia studia il tema sul web, sceglie l\u2019idea migliore e produce il contenuto. Tu lo rivedi solo quando \xE8 finito.</p>' +
+    '<div class="card"><label>Argomento</label><textarea id="na_t" style="min-height:110px" placeholder="es. come l\u2019intelligenza artificiale cambia il lavoro di un fotografo"></textarea>' +
+    '<div class="riga" style="gap:10px;flex-wrap:wrap;align-items:flex-end"><div style="flex:2;min-width:180px"><label>Per chi</label><select id="na_c"><option value="mio">Il mio profilo Instagram</option>' + clienti.map((c) => '<option value="' + c.id + '">' + e(c.nome) + '</option>').join('') + '</select></div>' +
+    '<div style="flex:1;min-width:120px"><label>Cosa</label><select id="na_f"><option value="reel">Reel</option><option value="carosello">Carosello</option><option value="post">Post</option></select></div>' +
+    '<div style="flex:0 0 90px"><label>Quanti</label><select id="na_n">' + [1, 2, 3, 4, 5, 7, 10].map((n) => '<option>' + n + '</option>').join('') + '</select></div></div>' +
+    '<details style="margin-top:10px"><summary>Ho mie clip o foto da usare</summary><label>Link della cartella pCloud</label><input id="na_p" placeholder="https://e.pcloud.link/publink/show?code=\u2026"></details>' +
+    '<button id="na_go" style="margin-top:14px">\u{1F680} Avvia</button><div id="na_r" style="margin-top:10px"></div></div>' +
+    '<div class="riga" style="gap:10px;flex-wrap:wrap;margin-top:14px;align-items:stretch">' + cas(K.lavorazione, 'In lavorazione', '#/lavorazione', 'cosa sta facendo l\u2019agenzia') + cas(K.approvare, 'Da approvare', '#/approvazioni', 'contenuti finiti da guardare') + cas('\u2192', 'Pronti', '#/approvati', 'pubblica, programma o annulla') + '</div>';
+  $('#na_go').onclick = async () => {
+    const arg = $('#na_t').value.trim(), c = $('#na_c').value, f = $('#na_f').value, n = Number($('#na_n').value) || 1, pc = ($('#na_p').value || '').trim();
+    if (arg.length < 3) { $('#na_r').innerHTML = '<div class="err">Scrivi l\u2019argomento.</div>'; return; }
+    const nome = { reel: 'reel', carosello: n === 1 ? 'carosello' : 'caroselli', post: 'post' }[f];
+    const testo = c === 'mio' ? 'Per il mio profilo ' + n + ' ' + nome + (pc ? ' (le mie clip e foto: ' + pc + ')' : '') + ' su ' + arg
+      : 'Cliente: ' + (clienti.find((x) => String(x.id) === c) || {}).nome + '. ' + n + ' ' + nome + (pc ? ' (materiale del cliente: ' + pc + ')' : '') + ' su ' + arg;
+    $('#na_go').disabled = true; $('#na_r').innerHTML = '<p class="mut">Avvio il lavoro\u2026</p>';
+    try {
+      const r = await chiama('/api/capo', { method: 'POST', body: { testo, cliente_id: c === 'mio' ? null : Number(c) } });
+      $('#na_t').value = '';
+      $('#na_r').innerHTML = '<div class="card" style="margin:0"><b>Partito.</b> ' + e(r.risposta || '') + '<div style="margin-top:8px"><a class="btn" href="#/lavorazione">Guarda a che punto \xE8 \u25B8</a></div></div>';
+    } catch (x) { $('#na_r').innerHTML = '<div class="err">' + e(x.message) + '</div>'; }
+    $('#na_go').disabled = false;
+  };
+}
+
 async function lavorazionePagina() {
   const nulla = () => [];
   const [Re, Po, Av, Pi, Ri] = await Promise.all([chiama('/api/lavori').catch(nulla), chiama('/api/post').catch(nulla), chiama('/api/avatar').catch(nulla), chiama('/api/piani').catch(nulla), chiama('/api/riunioni').catch(nulla)]);
@@ -6941,7 +6975,7 @@ async function lavorazionePagina() {
   const FASI_POST = { ricerca: ['Cerco i post della nicchia', 15], studio: ['Studio i riferimenti', 30], foto: ['Scelgo le foto', 45], contenuti: ['Scrivo i testi', 60], impagina: ['Impagino le grafiche', 80], scarica: ['Preparo i file', 92] };
   const FASI_AV = { ricerca: ['Ricerca sul web', 15], virali: ['Studio i reel della nicchia', 30], copioni: ['Nora scrive i copioni', 50], avatar: ['Genero il video con l\u2019avatar', 70], montaggio: ['Passo al montaggio', 88] };
   const voci = [
-    ...Ri.filter((x) => ['in_corso', 'errore'].includes(x.stato)).map((x) => ({ ic: '\u{1F9ED}', t: x.titolo || x.richiesta || 'Riunione', cli: x.cliente, f: x.tipo === 'settimanale' ? 'Riunione operativa settimanale' : 'Alba prepara le 10 proposte', p: 50, st: x.stato, err: x.errore, q: x.aggiornato, link: '#/riunione/' + x.id })),
+    ...Ri.filter((x) => ['in_corso', 'errore'].includes(x.stato)).map((x) => ({ ic: '\u{1F9ED}', t: x.titolo || x.richiesta || 'Riunione', cli: x.cliente, f: x.tipo === 'settimanale' ? 'Riunione operativa settimanale' : 'Sofia studia l\u2019argomento, poi Alba sceglie l\u2019idea e fa partire il lavoro', p: 50, st: x.stato, err: x.errore, q: x.aggiornato, link: '#/riunione/' + x.id })),
     ...Re.filter((x) => ['in_corso', 'errore', 'pausa'].includes(x.stato)).map((x) => ({ ic: '\u{1F3AC}', t: '#' + x.id + ' \xB7 ' + (x.titolo || (x.prompt || '').slice(0, 80)), cli: (/^Cliente: ([^.\xB7\\n]+)/.exec(x.prompt || '') || [])[1], f: x.stato === 'pausa' ? 'Aspetta un tuo taglio' : (FASI_REEL[x.fase] || [x.fase, 50])[0], p: (FASI_REEL[x.fase] || [0, 50])[1], st: x.stato, err: x.errore, q: x.aggiornato, link: '#/lavoro/' + x.id, rip: '/api/lavori/' + x.id + '/riprova' })),
     ...Po.filter((x) => ['in_corso', 'errore'].includes(x.stato)).map((x) => ({ ic: '\u{1F5C2}\uFE0F', t: x.titolo || (x.tipo === 'post' ? 'Post' : 'Caroselli') + ' \xB7 ' + (x.numero || ''), cli: x.cliente, f: (FASI_POST[x.fase] || [x.fase, 50])[0], p: (FASI_POST[x.fase] || [0, 50])[1], st: x.stato, err: x.errore, q: x.aggiornato, link: '#/post/' + x.id, rip: '/api/post/' + x.id + '/riprova' })),
     ...Av.filter((x) => ['in_corso', 'errore', 'attende_avatar'].includes(x.stato)).map((x) => ({ ic: '\u{1F3AD}', t: x.argomento || 'Reel con avatar', cli: 'Profilo di Johnny', f: x.stato === 'attende_avatar' ? 'Aspetta il video dell\u2019avatar' : (FASI_AV[x.fase] || [x.fase, 50])[0], p: (FASI_AV[x.fase] || [0, 50])[1], st: x.stato, err: x.errore, q: x.aggiornato, link: '#/profilo/' + x.id, rip: '/api/avatar/' + x.id + '/riprova' })),
@@ -6956,7 +6990,7 @@ async function lavorazionePagina() {
   $('#app').innerHTML = '<h1>In lavorazione <span class="pill">' + voci.length + '</span></h1><p class="mut">Tutto quello che l\u2019agenzia sta facendo adesso. I lavori girano in parallelo.</p>' +
     (fermi.length ? '<h2 class="ap-h">\u26A0\uFE0F Fermi: serve un tuo intervento <span class="pill">' + fermi.length + '</span></h2>' + fermi.map(riga).join('') : '') +
     (vivi.length ? '<h2 class="ap-h">\u23F3 In corso <span class="pill">' + vivi.length + '</span></h2>' + vivi.map(riga).join('') : '') +
-    (!voci.length ? '<div class="card"><b>Niente in lavorazione.</b><p class="mut">Scrivi un comando ad Alba dalla <a href="#/">Home</a>: le proposte arrivano in \u201CProposte\u201D.</p></div>' : '');
+    (!voci.length ? '<div class="card"><b>Niente in lavorazione.</b><p class="mut">Vai su <a href="#/">Nuovo</a> e dai un argomento: il lavoro compare qui.</p></div>' : '');
   document.querySelectorAll('.lv_rip').forEach((b) => b.onclick = async () => { b.disabled = true; try { await chiama(b.dataset.u, { method: 'POST' }); rotta(); } catch (x) { b.disabled = false; alert(x.message); } });
   if (vivi.length) timer = setTimeout(rotta, 8000);
 }
@@ -6998,11 +7032,11 @@ async function approvatiPagina() {
   const sez = (ic, t, n, corpo, cat) => n ? '<div class="apsez" data-cat="' + cat + '"><h2 class="ap-h">' + ic + ' ' + t + ' <span class="pill">' + n + '</span></h2>' + corpo + '</div>' : '';
   const nPost = (bPost.match(/class="card ap"/g) || []).length;
   const tot = reel.length + nPost + testi.length + copioni.length;
-  $('#app').innerHTML = '<h1>Approvati <span class="pill pronto">' + tot + '</span></h1><p class="mut">Tutto quello che hai approvato, pronto da scaricare e consegnare.</p>' +
+  $('#app').innerHTML = '<h1>Pronti <span class="pill pronto">' + tot + '</span></h1><p class="mut">Quello che hai approvato. Da qui pubblichi subito, programmi una data, annulli una programmazione o scarichi.</p>' +
     '<div class="riga" style="gap:8px;flex-wrap:wrap;margin:10px 0"><div class="filtri" id="apf"><button class="on" data-f="">Tutto</button><button data-f="reel">\u{1F3AC} Reel</button><button data-f="post">\u{1F5C2}\uFE0F Post e caroselli</button><button data-f="testi">\u270D\uFE0F Testi</button><button data-f="copioni">\u{1F4DD} Copioni</button></div>' +
     '<input id="apq" placeholder="Filtra per cliente\u2026" style="max-width:240px"><button class="rosso" id="an_tutte" style="width:auto" hidden></button></div>' +
     (tot ? sez('\u{1F3AC}', 'Reel', reel.length, bReel, 'reel') + sez('\u{1F5C2}\uFE0F', 'Post e caroselli', nPost, bPost, 'post') + sez('\u270D\uFE0F', 'Testi', testi.length, bTesti, 'testi') + sez('\u{1F4DD}', 'Copioni', copioni.length, bCop, 'copioni')
-      : '<div class="card"><b>Ancora niente di approvato.</b><p class="mut">Quando approvi un reel, un post o un carosello in \u201CDa approvare\u201D, lo ritrovi qui.</p></div>');
+      : '<div class="card"><b>Ancora niente di approvato.</b><p class="mut">Quando approvi un contenuto in \u201CDa approvare\u201D, lo ritrovi qui pronto da pubblicare.</p></div>');
   const filtra = () => { const f = (document.querySelector('#apf .on') || {}).dataset.f || '', q = $('#apq').value.trim().toLowerCase();
     document.querySelectorAll('.apsez').forEach((s) => { s.style.display = !f || s.dataset.cat === f ? '' : 'none'; });
     document.querySelectorAll('.card.ap').forEach((c) => { c.style.display = !q || (c.dataset.cli || '').includes(q) ? '' : 'none'; }); };
@@ -7109,7 +7143,7 @@ async function approvazioni() {
   const prog = L.filter((c) => ['programmato', 'approvato'].includes(c.stato));
   $('#app').innerHTML = '<div class="riga"><h1 style="flex:1">Approvazioni' + (totale ? ' <span class="pill" style="background:var(--warn);color:#fff">' + totale + '</span>' : '') + '</h1>' + (totale ? '<button id="ap_okall" style="width:auto;margin-right:6px">\u2705 Approva tutto</button><button class="rosso" id="ap_delall" style="width:auto;margin-right:6px">\u{1F5D1} Elimina tutti</button>' : '') + '<button class="sec" id="notif" style="width:auto">\u{1F514} Notifiche su questo telefono</button></div>' +
     '<div class="riga filtri" id="ap_f" style="flex-wrap:wrap;gap:6px;margin:6px 0 4px">' + [['tutto', 'Tutto'], ['video', '\u{1F3AC} Video'], ['post', '\u{1F4F1} Post'], ['caroselli', '\u{1F5C2}\uFE0F Caroselli'], ['copioni', '\u270D\uFE0F Copioni'], ['altro', '\u{1F91D} Proposte e documenti']].map(([k, t]) => '<button class="chip' + (k === (sessionStorage.apf || 'tutto') ? ' att' : '') + '" data-f="' + k + '">' + t + '</button>').join('') +
-      '<span style="flex:1"></span><a class="chip" href="#/reel">\u23F3 In lavorazione</a><a class="chip" href="#/nuovo">+ Reel</a><a class="chip" href="#/post/nuovo">+ Post o caroselli</a><a class="chip" href="#/copioni/nuovo">+ Copioni per un cliente</a></div><div id="ap_vuoto" class="vuoto" hidden>Niente in questa categoria.</div>' +
+      '</div><div id="ap_vuoto" class="vuoto" hidden>Niente in questa categoria.</div>' +
     (totale ? '' : '<div class="vuoto">Niente da approvare: quando qualcosa \xE8 pronto ti arriva la notifica sul telefono.</div>') +
     sez('\u{1F3AC}', 'Reel da guardare', reel.length, bReel, 'video') + sez('\u270D\uFE0F', 'Copioni del tuo profilo', avD.filter(Boolean).length, bAv, 'copioni') + sez('\u{1F4DD}', 'Copioni per i clienti', piD.filter(Boolean).length, bPi, 'copioni') +
     (bPo ? '<h2 class="ap-h apsez" data-cat="post caroselli">\u{1F5C2}\uFE0F Post e caroselli</h2>' + bPo : '') + bCont + sez('\u{1F91D}', 'Proposte delle riunioni da scegliere', riD.filter(Boolean).length, bRi, 'altro') + sez('\u{1F4C4}', 'Documenti degli agenti da leggere', Doc.length, bDoc, 'altro') +
@@ -7149,7 +7183,7 @@ async function approvazioni() {
       AV.push(() => chiama('/api/avatar/' + a + '/approva', { method: 'POST', body: { n, modifiche, cartella: (document.querySelector('.av_pc[data-a="' + a + '"]') || {}).value || '' } })); });
     const fuori = [...document.querySelectorAll('.ri_go')].filter(vede).length ? 1 : 0;
     if (!F.length && !AV.length) return alert(fuori ? 'Qui ci sono solo proposte da scegliere: quale delle proposte fare lo decidi tu, una per riunione.' : 'Niente da approvare.');
-    if (F.length && !confirm('Approvo ' + (F.length === 1 ? 'l\u2019unico elemento' : 'tutti i ' + F.length + ' elementi') + ' che vedi' + ((sessionStorage.apf || 'tutto') === 'tutto' ? '' : ' in questo filtro') + '?' + (fuori ? ' Le proposte delle riunioni restano da scegliere a mano.' : '') + ' Approvare non pubblica nulla: si pubblica solo da Approvati.')) return;
+    if (F.length && !confirm('Approvo ' + (F.length === 1 ? 'l\u2019unico elemento' : 'tutti i ' + F.length + ' elementi') + ' che vedi' + ((sessionStorage.apf || 'tutto') === 'tutto' ? '' : ' in questo filtro') + '?' + (fuori ? ' Le proposte delle riunioni restano da scegliere a mano.' : '') + ' Approvare non pubblica nulla: si pubblica solo da Pronti.')) return;
     if (AV.length && confirm('Approvo anche ' + (nAv === 1 ? 'il copione avatar selezionato' : 'i ' + nAv + ' copioni avatar selezionati') + '? ATTENZIONE: fa partire ' + (nAv === 1 ? 'un video' : nAv + ' video') + ' HeyGen, che consumano i tuoi crediti. Annulla per lasciarli fuori.')) F.push(...AV);
     if (!F.length) return;
     b.disabled = true; let k = 0, err = 0; for (const f of F) { b.textContent = 'Approvo ' + (++k) + ' di ' + F.length + '\u2026'; try { await f(); } catch (_) { err++; } }
@@ -7465,7 +7499,7 @@ async function chatPagina(canale) {
   const A = AGENTI[canale];
   const M = await chiama('/api/chat/' + canale);
   const es = canale === 'gestionale' ? ['Segnami uno shooting il 12 da Torretta alle 9', 'Nuovo cliente Pizzeria Da Gino, referente Gino Rossi, 333 1234567', 'Cosa abbiamo in calendario questa settimana?'] : ['Fammi un preventivo per Da Gino: 8 reel e 2 shooting foto', 'Chi ci deve ancora pagare?', 'Registra un\u2019uscita di 49 \u20AC per Canva, oggi'];
-  $('#app').innerHTML = (canale === 'capo' ? '<div class="riga"><a class="mut" href="#/">\u2190 Agenzia</a><span style="flex:1"></span><button class="sec" id="ch_pul">Nuova chat</button></div>' : SCHEDE_G('#/chat/' + canale) + '<div class="riga"><span style="flex:1"></span><button class="sec" id="ch_pul">Nuova chat</button></div>') + '<h1>' + A.i + ' ' + e(A.n) + ' \xB7 ' + e(A.r) + '</h1><div class="mut">' + e(A.d) + '</div>' +
+  $('#app').innerHTML = (canale === 'capo' ? '<div class="riga"><a class="mut" href="#/agenzia">\u2190 Agenzia</a><span style="flex:1"></span><button class="sec" id="ch_pul">Nuova chat</button></div>' : SCHEDE_G('#/chat/' + canale) + '<div class="riga"><span style="flex:1"></span><button class="sec" id="ch_pul">Nuova chat</button></div>') + '<h1>' + A.i + ' ' + e(A.n) + ' \xB7 ' + e(A.r) + '</h1><div class="mut">' + e(A.d) + '</div>' +
     '<div id="ch_m" class="card" style="max-height:55vh;overflow:auto">' + (M.map((x) => '<div style="margin:8px 0;' + (x.ruolo === 'user' ? 'text-align:right' : '') + '"><span style="display:inline-block;padding:8px 12px;border-radius:12px;white-space:pre-wrap;text-align:left;background:' + (x.ruolo === 'user' ? 'var(--teal);color:#fff' : '#f1eee8') + '">' + e(x.testo) + '</span></div>').join('') || '<div class="mut">Scrivigli cosa fare, per esempio:<ul>' + es.map((x) => '<li>' + e(x) + '</li>').join('') + '</ul></div>') + '</div>' +
     '<div class="riga"><textarea id="ch_t" style="flex:1;min-height:60px" placeholder="Scrivi a ' + e(A.n) + '\u2026"></textarea><button id="ch_go">Invia</button></div><div id="ch_er" class="err"></div>';
   const box = $('#ch_m'); box.scrollTop = box.scrollHeight;
@@ -7538,7 +7572,8 @@ async function rotta(ev) {
     else if (h === '#/copioni') await piani();
     else if (h === '#/copioni/nuovo') nuovoPiano();
     else if (h.startsWith('#/copioni/')) await piano(h.split('/')[2]);
-    else await azienda();
+    else if (h === '#/agenzia') await azienda();
+    else await nuovoArgomento();
   } catch (x) { if (x.message !== 'accesso') $('#app').innerHTML = '<div class="card err">' + e(x.message) + '</div>'; }
   VELOCE = false;
 }
