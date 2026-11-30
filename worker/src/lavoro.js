@@ -2,6 +2,7 @@
 // Ogni minuto il cron fa avanzare i lavori aperti, una fase alla volta, ripartendo da dove si era fermato.
 import { J, all, log, one, ora, run, configurazione } from './db.js';
 import { REGOLAMENTO, DURATA_MIN_REEL, regoleSettore } from './regolamento.js';
+import { testoStileRubato, aggiungiAnalisi, chiaveSettore } from './stili_rubati.js';
 import { libreriaTesto, EFFETTI } from './libreria.js';
 import * as S from './servizi.js';
 import * as A from './archivio.js';
@@ -293,7 +294,7 @@ async function faseRiferimenti(env, cfg, L) {
     if (rif.some((r) => r.stato === 'da_guardare')) await log(env, L.id, 'motore', `chiamo il motore GitHub: scarico e misuro ${rif.filter((r) => r.stato === 'da_guardare').length} reel di riferimento`);
   }
   // gli Shorts di YouTube li guarda Gemini direttamente dal link (YouTube blocca lo scarico dalle macchine del motore)
-  const daYt = rif.filter((r) => r.stato === 'da_guardare' && r.video?.piattaforma === 'youtube' && r.video?.url).slice(0, 4);
+  const daYt = rif.filter((r) => r.video?.piattaforma === 'youtube' && r.video?.url && (r.stato === 'da_guardare' || (r.stato === 'saltato' && /scaric|bot|format/i.test(r.errore || '')))).slice(0, 4);
   if (daYt.length && cfg.GEMINI_API_KEY) {
     const settore = J(L.piano, {})?.settore || '';
     let fatti = 0;
@@ -303,7 +304,8 @@ async function faseRiferimenti(env, cfg, L) {
       catch (e) { r.stato = 'saltato'; r.errore = String(e.message || e).slice(0, 160); }
     }
     if (fatti) { for (const r of rif) if (r.stato === 'da_guardare' && r.video?.piattaforma === 'youtube') r.stato = 'saltato';
-      await log(env, L.id, 'occhi', `👁️ Iris ha guardato ${fatti} Shorts di YouTube di riferimento direttamente dal link`); }
+      await log(env, L.id, 'occhi', `👁️ Iris ha guardato ${fatti} Shorts di YouTube di riferimento direttamente dal link`);
+      await aggiungiAnalisi(env, cfg, chiaveSettore(settore, String(L.prompt || '').slice(0, 1500)), rif).catch(() => {}); }
     await run(env, 'UPDATE lavori SET riferimenti=? WHERE id=?', JSON.stringify(rif), L.id);
   }
   if (rif.some((r) => r.stato === 'da_guardare')) return avvisoMotore(env, L);
@@ -873,9 +875,10 @@ almeno metà dei pezzi da clip diverse o da momenti diversi delle stesse clip (l
   const sistema = J(L.stile, null)?.avatar ? SISTEMA_REGISTA.split('\nMANUALE DEL REGISTA')[0] + '\n' + MANUALE_BOX + '\n\n' + MANUALE_COPY : SISTEMA_REGISTA;
   // avatar: prompt corto. Niente piano precedente intero (solo le indicazioni), niente elenco palette, niente disposizioni sulle clip.
   const extraA = indicazioni ? `\n\nNUOVO MONTAGGIO. INDICAZIONI ${indicazioni?.da === 'revisore' ? 'DEL REVISORE' : 'DI JOHNNY'} (vincolanti): ${JSON.stringify(indicazioni)}\nTesti del piano precedente (non ripetere gli stessi errori): ${JSON.stringify((prima.piano?.grafiche || []).map((g) => g.dati?.titolo || g.dati?.testo || g.dati?.valore).filter(Boolean)).slice(0, 1500)}` : '';
+  const stileSettore = eAvatar ? '' : await testoStileRubato(env, J(L.piano, {})?.settore, String(L.prompt || '').slice(0, 1500)).catch(() => '');
   const chiediPiano = (agg = '') => eAvatar
     ? S.claude(cfg, sistema, pianoMontaggio(scheda, clip) + extraLinea + extraA + extraRegole + agg, { maxTokens: 8000 })
-    : S.claude(cfg, sistema, pianoMontaggio(scheda, clip) + '\n\n' + regoleSettore(L.prompt.slice(0, 1500)) + extraMusica + extraStile + extraLinea + extra + extraScarti + extraRegole + extraDisposizioni + agg, { maxTokens: 12000 });
+    : S.claude(cfg, sistema, pianoMontaggio(scheda, clip) + '\n\n' + regoleSettore(L.prompt.slice(0, 1500)) + stileSettore + extraMusica + extraStile + extraLinea + extra + extraScarti + extraRegole + extraDisposizioni + agg, { maxTokens: 12000 });
   let p = await chiediPiano();
   { // regola 4: il reel dura almeno DURATA_MIN_REEL secondi (i reel con l'avatar durano quanto il parlato)
     const durata = (x) => (x.segmenti || []).reduce((s, g) => s + (Number(g.durata) || 0), 0) || Number(x.durata_target) || 0;

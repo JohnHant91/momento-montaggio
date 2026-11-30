@@ -1,3 +1,4 @@
+import { riempiStili } from './stili_rubati.js';
 import { REGOLE_REEL_BASE } from './lavoro.js';
 import { persone } from './persone.js';
 // Momento Reel · Worker Cloudflare: pagina regia + API + cron che fa lavorare gli agenti.
@@ -572,7 +573,7 @@ const APP = {
     await schemaPiani(env);
     await schemaAgenzia(env);
     await schemaNotifiche(env);
-    ctx.waitUntil(Promise.all([avanza(env), avanzaPiani(env), avanzaUffici(env), avanzaRiunioni(env), avanzaAvatar(env), avanzaPost(env), schemaChiara(env).then(() => aggiornaInsight(env)).catch((e) => console.log('insight', e.message)), avanzaSchede(env).catch((e) => console.log('schede', e.message)), diagnosiUnaVolta(env), controllaApprovazioni(env).catch((e) => console.log('notifiche', e.message))]));
+    ctx.waitUntil(Promise.all([riempiStili(env).catch((e) => console.log('stili', e.message)), avanza(env), avanzaPiani(env), avanzaUffici(env), avanzaRiunioni(env), avanzaAvatar(env), avanzaPost(env), schemaChiara(env).then(() => aggiornaInsight(env)).catch((e) => console.log('insight', e.message)), avanzaSchede(env).catch((e) => console.log('schede', e.message)), diagnosiUnaVolta(env), controllaApprovazioni(env).catch((e) => console.log('notifiche', e.message))]));
   },
 };
 export default APP;
