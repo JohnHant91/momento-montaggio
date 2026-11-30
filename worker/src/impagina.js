@@ -163,6 +163,16 @@ export function slideHTML({ slide, i, totale, stile, logo, profilo, tema, firma,
   } else {
     corpo = `${pagina}<div class="pieno">${slide.icona ? `<div class="ico-box" style="background:${T.accento}">${icona(slide.icona, suColore(T.accento), 72)}</div>` : `<div class="barra" style="background:${T.accento}"></div>`}<h2 style="font-size:${tg(104)}px">${titolo}</h2>${testo ? `<p class="grande">${testo}</p>` : ''}</div>${logoTag}`;
   }
+  // REGOLAZIONI DELLA FOTO DATE DA JOHNNY (zoom, punto, rotazione, specchio, luce): si applicano al riquadro della foto della slide
+  const rf = slide.regola_foto;
+  if (rf && typeof rf === 'object' && slide.foto) {
+    const z = Math.min(3, Math.max(1, Number(rf.zoom) || 1)), px = Math.min(100, Math.max(0, Number(rf.x ?? 50))), py = Math.min(100, Math.max(0, Number(rf.y ?? 50)));
+    const g = [0, 90, 180, 270, -90].includes(Number(rf.ruota)) ? Number(rf.ruota) : 0;
+    const tr = [z > 1.001 ? `scale(${z})` : '', g ? `rotate(${g}deg)` : '', rf.specchia ? 'scaleX(-1)' : ''].filter(Boolean).join(' ');
+    const fi = [rf.luce != null && Number(rf.luce) !== 1 ? `brightness(${Math.min(1.6, Math.max(0.4, Number(rf.luce)))})` : '', rf.contrasto != null && Number(rf.contrasto) !== 1 ? `contrast(${Math.min(1.6, Math.max(0.6, Number(rf.contrasto)))})` : '', rf.saturazione != null && Number(rf.saturazione) !== 1 ? `saturate(${Math.min(2, Math.max(0, Number(rf.saturazione)))})` : ''].filter(Boolean).join(' ');
+    const extra = `background-position:${px}% ${py}%;${tr ? `transform:${tr};transform-origin:${px}% ${py}%;` : ''}${fi ? `filter:${fi};` : ''}`;
+    corpo = corpo.split(`background-image:url('{{FOTO:${slide.foto}}}')`).join(`background-image:url('{{FOTO:${slide.foto}}}');${extra}`);
+  }
   const colTesto = suColore(fondo);
   const rc = !!R && !['copertina_foto', 'collage', 'panorama'].includes(m), fondoChiaro = lum(fondo) > 0.5;
   if (rc) {
@@ -307,7 +317,7 @@ export async function preparaImpaginazione(env, P) {
     // STORIE che accompagnano il contenuto nel giorno d'uscita: verticali 1080×1920, stessa grafica, solo tipografia.
     // La grafica sta nella fascia centrale: sopra e sotto resta libero lo spazio che Instagram copre con nome e barra di risposta.
     const Z = (x.storie || []).slice(0, 5), TIPO = ['copertina_titolo', 'testo', 'lista', 'numero', 'citazione', 'cta', 'scheda_info'];
-    Z.forEach((s, j) => slide.push({ n: x.n, k: 101 + j, chiave: `post-${P.id}/${x.n}-${101 + j}.png`, alto: 1920, foto: st.ricco?.img ? [{ nome: '__copertina__', copertina: st.ricco.id }] : [],
+    Z.forEach((s, j) => slide.push({ n: x.n, k: 101 + j, chiave: `post-${P.id}/${x.n}-${101 + j}.png`, alto: 1920, foto: [...(s.foto ? [s.foto].map((nome) => { const f = fotoF.find((z) => z.nome === nome); return f ? { nome, ...(f.percorso ? { archivio: f.percorso } : f.web ? { web: f.web, ...(f.kv ? { kv: true } : {}) } : { fileid: f.fileid }) } : null; }).filter(Boolean) : []), ...(st.ricco?.img ? [{ nome: '__copertina__', copertina: st.ricco.id }] : [])],
       html: slideHTML({ slide: { ...s, foto: null, altre_foto: [], modello: TIPO.includes(s.modello) ? s.modello : j === Z.length - 1 ? 'cta' : j === 0 ? 'copertina_titolo' : 'testo' }, i: 0, totale: 1, stile: st, logo, profilo, tema, firma, storia: true }) }));
   }
   const memo = {};

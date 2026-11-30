@@ -521,6 +521,26 @@ export async function apiPost(req, env, p, m, json) {
     if (typeof d.caption === 'string') x.caption = d.caption.slice(0, 2200);
     if (Array.isArray(d.hashtag)) x.hashtag = d.hashtag.map((h) => String(h).replace(/^#/, '').trim()).filter(Boolean).slice(0, 30);
     if (d.azione === 'testo') { await run(env, 'UPDATE post_lavori SET contenuti=?, aggiornato=? WHERE id=?', JSON.stringify(Ct), ora(), P.id); return json({ ok: true }); }
+    if (d.azione === 'modifica') { // MODIFICA A MANO di Johnny: testi, modello, foto e regolazioni della foto di ogni slide e storia, ordine e slide tolte. Niente AI: si reimpagina così com'è
+      const fotoOk = new Set((J(P.foto, {})?.foto || []).map((f) => f.nome));
+      const pulisci = (s, vecchia) => { if (!s || typeof s !== 'object') return null;
+        const o = { ...(vecchia || {}) };
+        for (const k of ['titolo', 'occhiello', 'enfasi', 'testo']) if (typeof s[k] === 'string') o[k] = s[k].slice(0, 600);
+        if (s.modello && MODELLI[s.modello]) o.modello = s.modello;
+        if ('foto' in s) { if (!s.foto) delete o.foto; else if (fotoOk.has(s.foto) || s.foto === (vecchia || {}).foto) o.foto = s.foto; }
+        if (s.regola_foto && typeof s.regola_foto === 'object') o.regola_foto = { zoom: Number(s.regola_foto.zoom) || 1, x: Number(s.regola_foto.x ?? 50), y: Number(s.regola_foto.y ?? 50), ruota: Number(s.regola_foto.ruota) || 0, specchia: !!s.regola_foto.specchia, luce: Number(s.regola_foto.luce ?? 1), contrasto: Number(s.regola_foto.contrasto ?? 1), saturazione: Number(s.regola_foto.saturazione ?? 1) };
+        return o; };
+      const nuovo = d.post || {};
+      if (Array.isArray(nuovo.slide)) { const sl = nuovo.slide.map((s) => pulisci(s, (x.slide || [])[Number(s?.da)] || null)).filter(Boolean); if (sl.length) x.slide = x.tipo === 'post' ? sl.slice(0, 1) : sl.slice(0, 20); }
+      if (Array.isArray(nuovo.storie)) x.storie = nuovo.storie.map((s) => pulisci(s, (x.storie || [])[Number(s?.da)] || null)).filter(Boolean).slice(0, 5);
+      if (typeof nuovo.titolo === 'string') x.titolo = nuovo.titolo.slice(0, 200);
+      if (nuovo.tema && typeof nuovo.tema === 'string') x.tema = nuovo.tema.slice(0, 30);
+      x.stato = 'approvato'; delete x.finale;
+      for (const k of Object.keys(J(P.slide_file, {}) || {})) await env.VIDEO.delete(k).catch(() => {});
+      await run(env, "UPDATE post_lavori SET contenuti=?, canva=NULL, slide_file=NULL, fase='impagina', stato='in_corso', errore=NULL, blocco_fino=NULL, tentativi=0, aggiornato=? WHERE id=?", JSON.stringify(Ct), ora(), P.id);
+      await log(env, null, 'caroselli', `✏️ post #${P.id}.${x.n}: modificato a mano da Johnny, lo reimpagino`);
+      return json({ ok: true, rifatto: true });
+    }
     if (d.azione === 'approva') { x.finale = 'approvato'; x.approvato_il = ora();
       // Chiara gli assegna il primo posto libero del calendario; se c'era già una data futura (dal piano) resta quella
       if (!(x.data_proposta && new Date(x.data_proposta) > new Date())) { try { const Cq = P.cliente_id ? await one(env, 'SELECT * FROM clienti WHERE id=?', P.cliente_id) : null; if (Cq) { await run(env, 'UPDATE post_lavori SET contenuti=? WHERE id=?', JSON.stringify(Ct), P.id); const tq = x.tipo === 'post' ? 'post' : 'carosello'; const q = await prossimoSlot(env, Cq, tq, (() => { const cal = calendarioDelLavoro(P.brief); return cal?.[tq] || (cal?.giorni?.length ? cal.giorni : null); })()); if (q) x.data_proposta = q; } } catch (e) { console.log('slot post', e.message); } } }

@@ -472,7 +472,11 @@ export async function pezziReel(env, origine, L) {
     const proxy = !!m.revisore?.proxy;
     const link = proxy ? `/api/lavori/${L.id}/proxy-${k}.mp4?v=${m.versione || 1}` : c?.sorgente?.tipo === 'archivio' ? await A.linkFirmato(env, origine, c.sorgente.percorso) : (c?.sorgente?.tipo === 'url' ? c.sorgente.url : null);
     out.push({ pezzo: k, nome: t.nome, in: t.in, dur: t.dur, durata_clip: Number(c?.tecnico?.durata_sec) || null, link, ruota: ((proxy ? 0 : Number(seg.ruota ?? c?.analisi?.rotazione ?? 0) || 0) + (Number(seg.ruota_extra) || 0)) % 360,
-      problema: (m.taglio?.pezzi || []).find((x) => x.pezzo === k)?.problema || null });
+      problema: (m.taglio?.pezzi || []).find((x) => x.pezzo === k)?.problema || null,
+      // le regolazioni attuali del pezzo, per l'editor di Johnny
+      regola: { specchia: !!seg.specchia, zoom: Number(seg.zoom_fisso?.z) || 1, cx: Number(seg.zoom_fisso?.cx ?? 0.5), cy: Number(seg.zoom_fisso?.cy ?? 0.5), centro_x: seg.centro_x ?? null, effetto: seg.effetto || 'nessuno', transizione_in: seg.transizione_in || 'taglio_netto',
+        velocita: seg.rallenty ? 0.5 : Number(seg.velocita) || 1, audio: seg.audio ?? null, luminosita: Number(seg.correzione?.luminosita) || 0, contrasto: Number(seg.correzione?.contrasto) || 1, saturazione: seg.correzione?.saturazione ?? 1,
+        testo: typeof seg.testo === 'string' ? seg.testo : seg.testo?.testo || '' } });
   }
   return { pezzi: out, taglio: m?.taglio || null };
 }
@@ -502,6 +506,23 @@ export async function applicaTagli(env, L, tagli) {
     s.durata = Math.round(Math.min(12, Math.max(0.4, (a - da) / vel)) * 100) / 100;
     s.in_bloccato = true;
     fatti.push(`pezzo ${Number(x.pezzo) + 1} (${s.nome}) da ${da.toFixed(1)} a ${a.toFixed(1)} s`);
+  }
+  // REGOLAZIONI DIRETTE di Johnny dall'editor (rotazione, specchio, zoom, inquadratura, movimento, transizione, velocità, volume, luce, testo): si applicano così come sono
+  for (const x of tagli || []) {
+    const s = nuovi[Number(x.pezzo)], R = x.regola; if (!s || x.elimina || !R || typeof R !== 'object') continue;
+    const cambi = [];
+    const g = [90, -90, 180, 270].includes(Number(R.ruota)) ? Number(R.ruota) : 0;
+    if (g) { s.ruota_extra = (((Number(s.ruota_extra) || 0) + g) % 360 + 360) % 360; for (const y of nuovi) if (y !== s && y.nome === s.nome) y.ruota_extra = s.ruota_extra; m.ruote = { ...(m.ruote || {}), [s.nome]: s.ruota_extra }; cambi.push(`girata di ${g}°`); }
+    if ('specchia' in R) { if (!!R.specchia !== !!s.specchia) cambi.push(R.specchia ? 'specchiata' : 'tolto lo specchio'); s.specchia = !!R.specchia; }
+    if (R.zoom != null) { const z = Math.min(3, Math.max(1, Number(R.zoom) || 1)); if (z > 1.01) { s.zoom_fisso = { z, cx: Math.min(1, Math.max(0, Number(R.cx ?? 0.5))), cy: Math.min(1, Math.max(0, Number(R.cy ?? 0.5))) }; cambi.push(`zoom ${z.toFixed(1)}x`); } else if (s.zoom_fisso) { delete s.zoom_fisso; cambi.push('senza zoom'); } }
+    if (R.centro_x != null && R.centro_x !== '') { s.centro_x = Math.min(1, Math.max(0, Number(R.centro_x))); cambi.push('inquadratura spostata'); }
+    if (R.effetto) { s.effetto = R.effetto === 'nessuno' ? 'nessuno' : (EFFETTI[R.effetto] || EFFETTI_PEZZO.includes(R.effetto) ? R.effetto : s.effetto); cambi.push('movimento ' + s.effetto); }
+    if (R.transizione_in && TRANSIZIONI.includes(R.transizione_in)) { s.transizione_in = R.transizione_in; cambi.push('transizione ' + R.transizione_in); }
+    if (R.velocita != null) { const v = Math.min(2, Math.max(0.5, Number(R.velocita) || 1)); s.rallenty = v < 0.99; s.velocita = v; cambi.push(`velocità ${v}x`); }
+    if (R.audio != null && R.audio !== '') { s.audio = Math.min(1, Math.max(0, Number(R.audio))); cambi.push(`volume ${Math.round(s.audio * 100)}%`); }
+    if (R.luminosita != null || R.contrasto != null || R.saturazione != null) { s.correzione = { luminosita: Number(R.luminosita) || 0, contrasto: Number(R.contrasto) || 1, saturazione: R.saturazione == null ? 1 : Number(R.saturazione) }; }
+    if (typeof R.testo === 'string') { const t = R.testo.trim().slice(0, 140); s.testo = t ? { testo: t, stile: (s.testo && s.testo.stile) || 'titolo_grande_centrale', posizione: (s.testo && s.testo.posizione) || 'centro' } : null; }
+    if (cambi.length || R.testo != null) fatti.push(`pezzo ${Number(x.pezzo) + 1}: ${cambi.join(', ') || 'regolato'}`);
   }
   // modifiche descritte a parole da Johnny su un pezzo ("rallenta", "togli la scritta", "stringi sulle mani"): un passaggio leggero le traduce nei campi del pezzo
   const note = (tagli || []).filter((x) => !x.elimina && nuovi[Number(x.pezzo)] && String(x.nota || '').trim().length > 2);

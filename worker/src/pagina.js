@@ -576,6 +576,93 @@ function vistaClip(C) {
   }).join('') + '</table></div>';
 }
 
+// MODIFICA A MANO DI UN POST, CAROSELLO O STORIE: testi, grafica, foto e regolazioni della foto di ogni slide, ordine, slide tolte
+const POST_AP = {};
+const MOD_SLIDE = ['copertina_foto', 'copertina_titolo', 'testo', 'foto_testo', 'lista', 'citazione', 'numero', 'cta', 'checklist', 'confronto', 'collage', 'editoriale', 'nota', 'panorama', 'scheda_info'];
+function editorPostAMano(pid, n) {
+  const P = POST_AP[pid], box = $('#po_ed_' + pid + '_' + n); if (!P || !box) return;
+  if (box.innerHTML) { box.innerHTML = ''; return; }
+  const x = ((P.contenuti || {}).post || []).find((y) => Number(y.n) === n); if (!x) return;
+  const foto = ((P.foto || {}).foto || []).map((f) => f.nome);
+  const st = { slide: (x.slide || []).map((s, k) => Object.assign({ da: k }, s)), storie: (x.storie || []).map((s, k) => Object.assign({ da: k }, s)) };
+  const opz = (lista, sel, vuota) => (vuota ? '<option value="">' + vuota + '</option>' : '') + lista.map((v) => '<option value="' + e(v) + '"' + (v === sel ? ' selected' : '') + '>' + e(String(v).replace(/_/g, ' ')) + '</option>').join('');
+  const scheda = (q, s, k) => { const rf = s.regola_foto || {}; const id = q + k;
+    const cur = (c, et, min, max, stp, val) => '<label style="margin:4px 0 0;font-size:13px">' + et + ' <span class="mut" id="me_' + c + '_' + id + '_v">' + val + '</span></label><input type="range" class="me_r" data-q="' + q + '" data-k="' + k + '" data-c="' + c + '" id="me_' + c + '_' + id + '" min="' + min + '" max="' + max + '" step="' + stp + '" value="' + val + '">';
+    return '<div class="card" style="margin:8px 0;padding:10px"><div class="riga" style="gap:6px"><b style="flex:1">' + (q === 'slide' ? 'Slide ' : 'Storia ') + (k + 1) + '</b>' +
+      '<button class="sec me_su" data-q="' + q + '" data-k="' + k + '" style="width:auto">↑</button><button class="sec me_via" data-q="' + q + '" data-k="' + k + '" style="width:auto">🗑</button></div>' +
+      '<label>Grafica</label><select class="me_f" data-q="' + q + '" data-k="' + k + '" data-c="modello">' + opz(MOD_SLIDE, s.modello) + '</select>' +
+      '<label>Occhiello</label><input class="me_f" data-q="' + q + '" data-k="' + k + '" data-c="occhiello" value="' + e(s.occhiello || '') + '">' +
+      '<label>Titolo</label><input class="me_f" data-q="' + q + '" data-k="' + k + '" data-c="titolo" value="' + e(s.titolo || '') + '">' +
+      '<label>Parole in evidenza (corsivo)</label><input class="me_f" data-q="' + q + '" data-k="' + k + '" data-c="enfasi" value="' + e(s.enfasi || '') + '">' +
+      '<label>Testo</label><textarea class="me_f" data-q="' + q + '" data-k="' + k + '" data-c="testo" style="min-height:60px">' + e(s.testo || '') + '</textarea>' +
+      '<label>Foto</label><select class="me_f" data-q="' + q + '" data-k="' + k + '" data-c="foto">' + opz(foto, s.foto || '', 'nessuna foto') + '</select>' +
+      '<details style="margin-top:6px"><summary>🎛 Regola la foto</summary>' +
+      cur('zoom', 'Zoom', 1, 3, 0.05, rf.zoom || 1) + cur('x', 'Punto: sinistra → destra', 0, 100, 1, rf.x ?? 50) + cur('y', 'Punto: alto → basso', 0, 100, 1, rf.y ?? 50) +
+      '<label style="font-size:13px">Rotazione</label><select class="me_rg" data-q="' + q + '" data-k="' + k + '" data-c="ruota">' + [0, 90, 180, 270].map((g) => '<option value="' + g + '"' + (Number(rf.ruota || 0) === g ? ' selected' : '') + '>' + g + '°</option>').join('') + '</select>' +
+      '<label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" class="me_rg" data-q="' + q + '" data-k="' + k + '" data-c="specchia" style="width:auto"' + (rf.specchia ? ' checked' : '') + '> Specchia</label>' +
+      cur('luce', 'Luce', 0.5, 1.5, 0.02, rf.luce ?? 1) + cur('contrasto', 'Contrasto', 0.7, 1.4, 0.02, rf.contrasto ?? 1) + cur('saturazione', 'Saturazione (0 = bianco e nero)', 0, 1.6, 0.05, rf.saturazione ?? 1) +
+      '</details></div>'; };
+  const disegna = () => {
+    box.innerHTML = '<div class="card" style="margin-top:8px"><b>🎛 Modifica a mano · post ' + n + '</b><div class="mut">Cambi quello che vuoi: al salvataggio il post si reimpagina così com’è, senza riscritture.</div>' +
+      st.slide.map((s, k) => scheda('slide', s, k)).join('') + (st.storie.length ? '<h3 style="margin:10px 0 0">Storie</h3>' + st.storie.map((s, k) => scheda('storie', s, k)).join('') : '') +
+      '<div class="riga" style="gap:6px;margin-top:8px"><button id="me_ok_' + pid + '_' + n + '" style="width:auto">💾 Salva e reimpagina</button><button class="sec" id="me_no_' + pid + '_' + n + '" style="width:auto">Chiudi</button></div><div class="err" id="me_er_' + pid + '_' + n + '"></div></div>';
+    box.querySelectorAll('.me_f').forEach((i) => i.oninput = () => { st[i.dataset.q][Number(i.dataset.k)][i.dataset.c] = i.value; });
+    box.querySelectorAll('.me_r').forEach((i) => i.oninput = () => { const s = st[i.dataset.q][Number(i.dataset.k)]; s.regola_foto = Object.assign({}, s.regola_foto || {}); s.regola_foto[i.dataset.c] = Number(i.value); const l = $('#' + i.id + '_v'); if (l) l.textContent = i.value; });
+    box.querySelectorAll('.me_rg').forEach((i) => i.onchange = () => { const s = st[i.dataset.q][Number(i.dataset.k)]; s.regola_foto = Object.assign({}, s.regola_foto || {}); s.regola_foto[i.dataset.c] = i.type === 'checkbox' ? i.checked : Number(i.value); });
+    box.querySelectorAll('.me_su').forEach((b) => b.onclick = () => { const a = st[b.dataset.q], k = Number(b.dataset.k); if (k > 0) { const t = a[k - 1]; a[k - 1] = a[k]; a[k] = t; disegna(); } });
+    box.querySelectorAll('.me_via').forEach((b) => b.onclick = () => { const a = st[b.dataset.q]; if (b.dataset.q === 'slide' && a.length <= 1) return alert('Deve restare almeno una slide'); a.splice(Number(b.dataset.k), 1); disegna(); });
+    $('#me_no_' + pid + '_' + n).onclick = () => { box.innerHTML = ''; };
+    $('#me_ok_' + pid + '_' + n).onclick = async () => {
+      const bt = $('#me_ok_' + pid + '_' + n); bt.disabled = true; bt.textContent = 'Reimpagino…';
+      try { await chiama('/api/post/' + pid + '/finale', { method: 'POST', body: { n: n, azione: 'modifica', post: { slide: st.slide, storie: st.storie } } }); rotta(); }
+      catch (z) { bt.disabled = false; bt.textContent = '💾 Salva e reimpagina'; $('#me_er_' + pid + '_' + n).textContent = z.message; }
+    };
+  };
+  disegna();
+}
+
+// REGOLAZIONI DI UN PEZZO: tutto quello che si fa a una clip in un programma di montaggio, a comandi diretti
+const TR_PEZZO = ['taglio_netto','dissolvenza','fadenero','flash_bianco','flash_nero','whip_pan','whip_sx','whip_dx','whip_su','zoom','zoom_in','zoom_out','zoom_blur','glitch','rgb_split','light_leak','sfocatura','slide','scorri_su','spin','iris','tendina_sx','tendina_dx','tendina_su','tendina_giu','spingi_sx','spingi_dx','spingi_giu','copri_sx','copri_dx','copri_su','copri_giu','cerchio_chiudi','rombo','rettangolo','apri_verticale','apri_orizzontale','diagonale_sx','diagonale_dx','strisce_orizzontali','strisce_verticali','radiale','schiaccia_o','schiaccia_v','grigio','cubo_sx','cubo_dx','ribalta','caduta','persiana'];
+const EF_PEZZO = ['nessuno','dolly_in','zoom_lento','zoom_out','punch_in','slider_dx','slider_sx','shake'];
+const NOMI_EF = { nessuno: 'fermo', dolly_in: 'avvicina lento', zoom_lento: 'zoom lento', zoom_out: 'allontana', punch_in: 'zoom secco', slider_dx: 'scorre a destra', slider_sx: 'scorre a sinistra', shake: 'scossa' };
+function regolaHTML(r, g) {
+  const v = (k, d) => (g[k] != null ? g[k] : r[k] != null ? r[k] : d);
+  const opz = (lista, sel, nomi) => lista.map((x) => '<option value="' + x + '"' + (x === sel ? ' selected' : '') + '>' + e((nomi && nomi[x]) || x.replace(/_/g, ' ')) + '</option>').join('');
+  const cur = (id, et, min, max, st, val) => '<label style="margin:6px 0 2px">' + et + ' <span class="mut" id="' + id + '_v">' + val + '</span></label><input type="range" id="' + id + '" min="' + min + '" max="' + max + '" step="' + st + '" value="' + val + '">';
+  return '<details class="card" open style="margin:8px 0;padding:10px"><summary><b>🎛 Regola il pezzo</b></summary>' +
+    '<div class="riga" style="gap:6px;flex-wrap:wrap;margin-top:6px"><span class="mut">Ruota:</span><button class="sec rg_ruota" data-g="-90">↺ 90°</button><button class="sec rg_ruota" data-g="90">↻ 90°</button><button class="sec rg_ruota" data-g="180">180°</button><span class="pill" id="rg_g">' + (Number(g.ruota) || 0) + '°</span>' +
+    '<label style="display:flex;gap:6px;align-items:center;margin:0 0 0 10px"><input type="checkbox" id="rg_sp" style="width:auto"' + (v('specchia', false) ? ' checked' : '') + '> Specchia</label></div>' +
+    cur('rg_z', 'Zoom', 1, 3, 0.1, v('zoom', 1)) + cur('rg_cx', 'Punto dello zoom: orizzontale', 0, 1, 0.05, v('cx', 0.5)) + cur('rg_cy', 'Punto dello zoom: verticale', 0, 1, 0.05, v('cy', 0.5)) +
+    cur('rg_ix', 'Inquadratura (clip orizzontali): sinistra → destra', 0, 1, 0.05, v('centro_x', 0.5) == null ? 0.5 : v('centro_x', 0.5)) +
+    '<label style="margin:6px 0 2px">Movimento di camera</label><select id="rg_ef">' + opz(EF_PEZZO, v('effetto', 'nessuno'), NOMI_EF) + '</select>' +
+    '<label style="margin:6px 0 2px">Transizione in entrata (dal pezzo prima)</label><select id="rg_tr">' + opz(TR_PEZZO, v('transizione_in', 'taglio_netto')) + '</select>' +
+    '<label style="margin:6px 0 2px">Velocità</label><select id="rg_vel">' + opz(['0.5', '0.75', '1', '1.25', '1.5', '2'], String(v('velocita', 1)), { '0.5': 'rallenty 0,5x', '0.75': 'lenta 0,75x', '1': 'normale', '1.25': 'veloce 1,25x', '1.5': 'veloce 1,5x', '2': 'doppia 2x' }) + '</select>' +
+    cur('rg_au', 'Volume del suono originale', 0, 1, 0.05, v('audio', 0.3) == null ? 0.3 : v('audio', 0.3)) +
+    cur('rg_lu', 'Luminosità', -0.3, 0.3, 0.02, v('luminosita', 0)) + cur('rg_co', 'Contrasto', 0.7, 1.4, 0.02, v('contrasto', 1)) + cur('rg_sa', 'Saturazione (0 = bianco e nero)', 0, 1.6, 0.05, v('saturazione', 1)) +
+    '<label style="margin:6px 0 2px">Testo sul pezzo (vuoto = nessuno)</label><input id="rg_tx" value="' + e(v('testo', '')) + '" placeholder="Scritta che compare su questa clip">' +
+    '</details>';
+}
+let RG_GIRO = 0;
+function regolaEventi() {
+  RG_GIRO = Number(($('#rg_g') || {}).textContent ? parseInt($('#rg_g').textContent, 10) : 0) || 0;
+  document.querySelectorAll('.rg_ruota').forEach((b) => b.onclick = () => { RG_GIRO = (((RG_GIRO + Number(b.dataset.g)) % 360) + 360) % 360; $('#rg_g').textContent = RG_GIRO + '°'; const vd = $('#pz_v'); if (vd) vd.style.transform = 'rotate(' + RG_GIRO + 'deg)' + (($('#rg_sp') || {}).checked ? ' scaleX(-1)' : ''); });
+  if ($('#rg_sp')) $('#rg_sp').onchange = () => { const vd = $('#pz_v'); if (vd) vd.style.transform = 'rotate(' + RG_GIRO + 'deg)' + ($('#rg_sp').checked ? ' scaleX(-1)' : ''); };
+  document.querySelectorAll('input[type=range][id^="rg_"]').forEach((x) => x.oninput = () => { const l = $('#' + x.id + '_v'); if (l) l.textContent = x.value; const vd = $('#pz_v');
+    if (vd && (x.id === 'rg_lu' || x.id === 'rg_co' || x.id === 'rg_sa')) vd.style.filter = 'brightness(' + (1 + Number($('#rg_lu').value)) + ') contrast(' + $('#rg_co').value + ') saturate(' + $('#rg_sa').value + ')'; });
+}
+function leggiRegola(r) {
+  const n = (id) => Number(($('#' + id) || {}).value);
+  const o = { ruota: RG_GIRO || 0, specchia: !!($('#rg_sp') || {}).checked, zoom: n('rg_z'), cx: n('rg_cx'), cy: n('rg_cy'), centro_x: n('rg_ix'),
+    effetto: ($('#rg_ef') || {}).value, transizione_in: ($('#rg_tr') || {}).value, velocita: n('rg_vel'), audio: n('rg_au'), luminosita: n('rg_lu'), contrasto: n('rg_co'), saturazione: n('rg_sa'), testo: ($('#rg_tx') || {}).value || '' };
+  // si mandano solo le regolazioni cambiate: il resto del pezzo resta com'è
+  const prima = { ruota: 0, specchia: !!r.specchia, zoom: Number(r.zoom) || 1, cx: r.cx ?? 0.5, cy: r.cy ?? 0.5, centro_x: r.centro_x == null ? 0.5 : r.centro_x, effetto: r.effetto || 'nessuno', transizione_in: r.transizione_in || 'taglio_netto',
+    velocita: Number(r.velocita) || 1, audio: r.audio == null ? 0.3 : r.audio, luminosita: r.luminosita || 0, contrasto: r.contrasto || 1, saturazione: r.saturazione ?? 1, testo: r.testo || '' };
+  for (const k of Object.keys(o)) if (String(o[k]) === String(prima[k])) delete o[k];
+  if (('cx' in o || 'cy' in o) && !('zoom' in o)) o.zoom = prima.zoom;
+  if ('luminosita' in o || 'contrasto' in o || 'saturazione' in o) { o.luminosita = n('rg_lu'); o.contrasto = n('rg_co'); o.saturazione = n('rg_sa'); }
+  return o;
+}
+
 // TAGLIO DI JOHNNY: guardi la clip intera, segni inizio e fine, il montatore rimonta solo con i tuoi tagli
 async function editorTagli(id) {
   let D;
@@ -605,7 +692,7 @@ async function editorTagli(id) {
       (giro ? 'width:420px;max-width:none;transform:rotate(' + r + 'deg)' : 'width:100%;max-width:360px') + '"></video></div>' +
       '<div class="riga" style="justify-content:center;margin-top:8px"><button class="sec" id="pz_m1">−0,1 s</button><button class="sec" id="pz_p1">+0,1 s</button></div>' +
       '<div class="riga" style="justify-content:center;margin-top:8px"><button id="pz_in">Inizio qui</button><button id="pz_out">Fine qui</button><button class="sec" id="pz_prova">▶ Riguarda il taglio</button></div>' +
-      '<p style="text-align:center" id="pz_info"></p><label>Cosa devo cambiare su questa clip? (facoltativo)</label><textarea id="pz_nota" style="min-height:54px" placeholder="Es. girala di 90° · zoom sulle mani · più luminosa · rallentala · togli la scritta · specchiala · tienila ferma">' + e((tagli[k] && tagli[k].nota) || '') + '</textarea>' +
+      '<p style="text-align:center" id="pz_info"></p>' + regolaHTML(p.regola || {}, (tagli[k] && tagli[k].regola) || {}) + '<label>Altro da cambiare su questa clip, a parole (facoltativo)</label><textarea id="pz_nota" style="min-height:54px" placeholder="Es. girala di 90° · zoom sulle mani · più luminosa · rallentala · togli la scritta · specchiala · tienila ferma">' + e((tagli[k] && tagli[k].nota) || '') + '</textarea>' +
       '<div style="text-align:center;margin-top:8px"><button id="pz_tieni">Tieni taglio e nota</button> <button class="sec" id="pz_via">🗑 Elimina questa clip</button> <button class="sec" id="pz_chiudi">Chiudi</button></div></div>';
     const bt = document.querySelector('.pz_t[data-k="' + k + '"]'); if (bt) bt.textContent = '▴ Chiudi';
     const v = $('#pz_v');
@@ -616,7 +703,8 @@ async function editorTagli(id) {
     $('#pz_in').onclick = () => { t.da = Math.round(v.currentTime * 10) / 10; if (t.a <= t.da) t.a = t.da + Math.max(1, p.dur); info(); };
     $('#pz_out').onclick = () => { t.a = Math.round(v.currentTime * 10) / 10; info(); };
     $('#pz_prova').onclick = () => { v.currentTime = t.da; v.play(); const st = () => { if (v.currentTime >= t.a) { v.pause(); v.removeEventListener('timeupdate', st); } }; v.addEventListener('timeupdate', st); };
-    $('#pz_tieni').onclick = () => { if (t.a - t.da < 0.5) return alert('Il pezzo deve durare almeno mezzo secondo'); tagli[k] = { pezzo: k, da: t.da, a: t.a, nota: $('#pz_nota').value.trim() }; disegna(); };
+    $('#pz_tieni').onclick = () => { if (t.a - t.da < 0.5) return alert('Il pezzo deve durare almeno mezzo secondo'); tagli[k] = { pezzo: k, da: t.da, a: t.a, nota: $('#pz_nota').value.trim(), regola: leggiRegola(p.regola || {}) }; disegna(); };
+    regolaEventi();
     $('#pz_via').onclick = () => { const x = document.querySelector('.pz_x[data-k="' + k + '"]'); if (x) x.click(); };
     $('#pz_chiudi').onclick = chiudi;
     $('#pz_d' + k).scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -1695,6 +1783,7 @@ async function approvazioni() {
     Promise.all(Po.filter((x) => ['da_approvare', 'attende_canva'].includes(x.stato) || (['da_vedere', 'fatto'].includes(x.stato) && x.da_finale > 0)).map((x) => chiama('/api/post/' + x.id).catch(() => null))),
     Promise.all(Ri.filter((x) => x.stato === 'proposte').map((x) => chiama('/api/riunioni/' + x.id).catch(() => null))),
   ]);
+  poD.filter(Boolean).forEach((P) => { POST_AP[P.id] = P; });
   const sez = (ic, t, n, corpo, cat) => n ? '<div class="apsez" data-cat="' + cat + '"><h2 class="ap-h">' + ic + ' ' + t + ' <span class="pill">' + n + '</span></h2>' + corpo + '</div>' : '';
   // 1. reel
   const bReel = reel.map((l) => '<div class="card ap" id="apr' + l.id + '"><div class="riga" style="align-items:flex-start;gap:14px">' +
@@ -1731,7 +1820,7 @@ async function approvazioni() {
           '<label style="margin-top:8px">Didascalia (modificabile)</label><textarea class="po_capf" data-p="' + P.id + '" data-n="' + x.n + '" style="min-height:90px;max-width:440px">' + e(x.caption || '') + '</textarea>' +
           '<input class="po_hashf" data-p="' + P.id + '" data-n="' + x.n + '" value="' + e((x.hashtag || []).map((h) => '#' + String(h).replace(/^#/, '')).join(' ')) + '" placeholder="#hashtag" style="max-width:440px;margin-top:4px">' +
           '<button class="sec po_fin" data-p="' + P.id + '" data-n="' + x.n + '" data-a="testo" style="width:auto;margin-top:4px">💾 Salva il testo</button>' +
-          '<div class="riga" style="gap:6px;flex-wrap:wrap;margin-top:6px"><button class="po_fin" data-p="' + P.id + '" data-n="' + x.n + '" data-a="approva" style="width:auto">✅ Approva</button><button class="rosso po_fin" data-p="' + P.id + '" data-n="' + x.n + '" data-a="scarta" style="width:auto">🗑 Scarta</button></div>' +
+          '<div class="riga" style="gap:6px;flex-wrap:wrap;margin-top:6px"><button class="po_fin" data-p="' + P.id + '" data-n="' + x.n + '" data-a="approva" style="width:auto">✅ Approva</button><button class="rosso po_fin" data-p="' + P.id + '" data-n="' + x.n + '" data-a="scarta" style="width:auto">🗑 Scarta</button><button class="sec po_man" data-p="' + P.id + '" data-n="' + x.n + '" style="width:auto">🎛 Modifica a mano</button></div><div class="po_ed" id="po_ed_' + P.id + '_' + x.n + '"></div>' +
           '<div class="riga" style="gap:8px;margin-top:6px"><input class="po_nota" data-p="' + P.id + '" data-n="' + x.n + '" placeholder="Cosa cambio? es. titolo più corto, togli la slide 3, colori più caldi" style="flex:1"><button class="sec po_fin" data-p="' + P.id + '" data-n="' + x.n + '" data-a="rifai" style="width:auto">✏️ Rifallo</button></div></div>'; }).join('') +
         '<div class="riga" style="gap:6px;margin-top:8px"><button class="sec po_rifai" data-p="' + P.id + '" style="width:auto">Rifai l’impaginazione</button>' + btnDel('/api/post/' + P.id, 'i caroselli di ' + (P.cliente || '')) + '</div></div>'; }
     return '<div class="card ap"><b>🗂️ Caroselli ' + e(P.cliente || '') + '</b><div class="mut" style="margin-bottom:8px"><a href="#/post/' + P.id + '">apri per modificare le slide</a></div>' +
@@ -1826,6 +1915,7 @@ async function approvazioni() {
     b.disabled = true;
     try { await chiama('/api/post/' + b.dataset.p + '/finale', { method: 'POST', body: corpo }); if (b.dataset.a === 'testo') { b.disabled = false; b.textContent = '✓ Testo salvato'; return; } rotta(); } catch (x) { b.disabled = false; alert(x.message); }
   });
+  document.querySelectorAll('.po_man').forEach((b) => b.onclick = () => editorPostAMano(Number(b.dataset.p), Number(b.dataset.n)));
   document.querySelectorAll('.po_rifai').forEach((b) => b.onclick = () => azione(b, () => chiama('/api/post/' + b.dataset.p + '/riprova', { method: 'POST', body: {} })));
   document.querySelectorAll('.ri_go').forEach((b) => b.onclick = () => azione(b, () => chiama('/api/riunioni/' + b.dataset.r + '/scegli', { method: 'POST', body: { indice: Number(b.dataset.i), modifica: ((document.querySelector('.ri_mod[data-r="' + b.dataset.r + '"][data-i="' + b.dataset.i + '"]') || {}).value || '').trim() } })));
   document.querySelectorAll('.doc_ok').forEach((b) => b.onclick = () => azione(b, () => chiama('/api/incarichi/' + b.dataset.id + '/visto', { method: 'POST', body: {} })));
