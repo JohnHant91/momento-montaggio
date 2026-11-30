@@ -165,7 +165,8 @@ async function fotoDalWeb(env, cfg, P) {
     const query = String(r).slice(0, 60);
     // Pixabay (licenza Pixabay: uso commerciale libero, senza attribuzione): la fonte principale quando c'è la chiave gratuita
     if (pixabay) try {
-      const x0 = await fetch('https://pixabay.com/api/?' + new URLSearchParams({ key: pixabay, q: query, image_type: 'photo', safesearch: 'true', per_page: '8', min_width: '1080' }));
+      const uP = 'https://pixabay.com/api/?' + new URLSearchParams({ key: pixabay, q: query, image_type: 'photo', safesearch: 'true', per_page: '8', min_width: '1080' });
+      let x0 = await fetch(uP); if (x0.status === 429) { await new Promise((z) => setTimeout(z, 2500)); x0 = await fetch(uP); } // troppe richieste: si riprova una volta
       if (!x0.ok) throw new Error('Pixabay ' + x0.status);
       for (const x of (await x0.json()).hits || []) { const k = 'pb' + x.id; if (visti.has(k)) continue; visti.add(k);
         cand.push({ nome: 'web-pb' + x.id + '.jpg', web: x.largeImageURL, miniatura: x.webformatURL, fonte: x.pageURL, licenza: 'Pixabay', autore: x.user || '', ricerca: r }); }
@@ -204,6 +205,11 @@ async function fotoDalWeb(env, cfg, P) {
     for (const x of out.foto || []) { const f = lotto.find((l) => l.nome === x.nome); if (!f) continue; if (x.uso !== 'scarta' && (x.qualita || 0) >= 5) viste.push({ ...x, web: f.web, fonte: f.fonte, licenza: f.licenza, autore: f.autore }); else scartiVisti++; }
   }
   if (erroriVis) errori.push(`${erroriVis} gruppi di foto non guardati`);
+  // le foto scelte si salvano nel nostro archivio: i link di Pixabay scadono dopo un giorno e un "rifai" deve ritrovarle
+  for (const v of viste) {
+    try { const b = await fetch(v.web); if (!b.ok) continue; const buf = await b.arrayBuffer(); if (buf.byteLength > 8e6) continue;
+      await env.VIDEO.put(`webfoto-${P.id}-${v.nome}`, buf, { expirationTtl: 120 * 86400, metadata: { tipo: b.headers.get('content-type') || 'image/jpeg' } }); v.kv = true; } catch (_) {}
+  }
   await log(env, null, 'analista', `📷 post #${P.id}: foto dal web: ${(q.ricerche || []).length} ricerche, ${cand.length} trovate, ${immagini.length} guardate, ${viste.length} scelte, ${scartiVisti} scartate${errori.length ? ' · errori: ' + [...new Set(errori)].slice(0, 3).join(', ') : ''}`, viste.length ? 'info' : 'warn');
   return viste;
 }

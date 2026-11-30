@@ -803,7 +803,8 @@ export async function clipLibere(env, cfg, prompt, quante = 10) {
   const cand = [], visti = new Set();
   for (const r of (q.ricerche || []).slice(0, 5)) {
     try {
-      const x0 = await fetch('https://pixabay.com/api/videos/?' + new URLSearchParams({ key, q: String(r).slice(0, 80), safesearch: 'true', per_page: '6', video_type: 'film' }));
+      const uV = 'https://pixabay.com/api/videos/?' + new URLSearchParams({ key, q: String(r).slice(0, 80), safesearch: 'true', per_page: '6', video_type: 'film' });
+      let x0 = await fetch(uV); if (x0.status === 429) { await new Promise((z) => setTimeout(z, 2500)); x0 = await fetch(uV); }
       if (!x0.ok) continue;
       for (const v of (await x0.json()).hits || []) {
         if (visti.has(v.id) || !v.duration || v.duration > 40) continue; visti.add(v.id);
