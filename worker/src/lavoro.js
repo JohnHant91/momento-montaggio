@@ -292,8 +292,26 @@ async function faseRiferimenti(env, cfg, L) {
     if (gia) await log(env, L.id, 'occhi', `${gia} reel già visti in passato: non li riguardo`);
     if (rif.some((r) => r.stato === 'da_guardare')) await log(env, L.id, 'motore', `chiamo il motore GitHub: scarico e misuro ${rif.filter((r) => r.stato === 'da_guardare').length} reel di riferimento`);
   }
+  // gli Shorts di YouTube li guarda Gemini direttamente dal link (YouTube blocca lo scarico dalle macchine del motore)
+  const daYt = rif.filter((r) => r.stato === 'da_guardare' && r.video?.piattaforma === 'youtube' && r.video?.url).slice(0, 4);
+  if (daYt.length && cfg.GEMINI_API_KEY) {
+    const settore = J(L.piano, {})?.settore || '';
+    let fatti = 0;
+    for (const r of daYt) {
+      try { const a = await S.guardaYoutube(cfg, r.video.url, analisiRiferimento(settore)); if (a && typeof a === 'object') { Object.assign(r, { stato: 'fatto', analisi: a }); fatti++;
+        await run(env, 'INSERT OR REPLACE INTO cache_analisi (chiave, dati, quando) VALUES (?,?,?)', chiaveRif(r.video), JSON.stringify(a), ora()).catch(() => {}); } }
+      catch (e) { r.stato = 'saltato'; r.errore = String(e.message || e).slice(0, 160); }
+    }
+    if (fatti) { for (const r of rif) if (r.stato === 'da_guardare' && r.video?.piattaforma === 'youtube') r.stato = 'saltato';
+      await log(env, L.id, 'occhi', `👁️ Iris ha guardato ${fatti} Shorts di YouTube di riferimento direttamente dal link`); }
+    await run(env, 'UPDATE lavori SET riferimenti=? WHERE id=?', JSON.stringify(rif), L.id);
+  }
   if (rif.some((r) => r.stato === 'da_guardare')) return avvisoMotore(env, L);
-  if (!rif.some((r) => r.stato === 'fatto')) throw new Error('nessun reel di riferimento è stato analizzato (vedi il registro)');
+  if (!rif.some((r) => r.stato === 'fatto')) { // nessun riferimento leggibile: il reel non si ferma, va avanti con lo stile e il regolamento
+    await log(env, L.id, 'occhi', '⚠️ nessun reel di riferimento leggibile: vado avanti con lo stile scelto', 'warn');
+    await run(env, 'UPDATE lavori SET motore_visto=NULL WHERE id=?', L.id);
+    return true;
+  }
   await run(env, 'UPDATE lavori SET motore_visto=NULL WHERE id=?', L.id); // la fase clip riparte da zero col suo controllo
   return true;
 }
