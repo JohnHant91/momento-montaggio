@@ -1426,16 +1426,17 @@ class MontatoreCompleto(TalkingHead):
             if manca > 0.05 and tot() < minimo:
                 aggiungi(x, min(manca, spazio(x), minimo - tot()))
         # 2) un poco a tutti, a giri, mai oltre 6,5 s per pezzo
-        for _ in range(6):
+        for giro in range(10):  # prima fino a 6,5 s a pezzo; se non basta (clip AI corte, niente riserve) fino a 8 s
             if tot() >= minimo:
                 break
+            tetto = 6.5 if giro < 6 else 8.0
             mossi = False
             for x in segmenti:
-                d = min(spazio(x), 6.5 - float(x["durata"]), 1.0, minimo - tot())
+                d = min(spazio(x), tetto - float(x["durata"]), 1.0, minimo - tot())
                 if d > 0.15:
                     aggiungi(x, d)
                     mossi = True
-            if not mossi:
+            if not mossi and giro >= 6:
                 break
         # 3) pezzi nuovi da momenti diversi (prima le riserve, poi altri tratti delle clip già montate)
         aggiunti = 0

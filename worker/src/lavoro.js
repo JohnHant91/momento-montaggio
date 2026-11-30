@@ -1194,7 +1194,7 @@ almeno metà dei pezzi da clip diverse o da momenti diversi delle stesse clip (l
       // IL GANCIO SI LEGGE SUBITO: la frase del primo secondo entra intera dal fotogramma 0 (prima arrivava lettera per lettera
       // e a 0,5 s si leggeva «QUANTI…»), tutta insieme, con un'entrata breve; resta almeno 2,5 s
       const g = piano.titoli.find((t) => Number(t.da) < 1.5);
-      if (g) { g.da = 0; g.unita = 'riga'; if (!g.animazione || /lung|rimbalzo/.test(g.animazione)) g.animazione = 'dissolvi_su'; if (g.stile === 'macchina') g.stile = 'impatto'; g.a = Math.max(Number(g.a) || 0, 2.5); g.gancio = true; }
+      if (g) { g.da = 0; g.unita = 'riga'; if (!g.animazione || /lung|rimbalzo/.test(g.animazione)) g.animazione = 'dissolvi_su'; if (g.stile === 'macchina') g.stile = 'impatto'; g.a = Math.max(Number(g.a) || 0, 2.5); g.gancio = true; if (!g.posizione || g.posizione === 'centro') g.posizione = 'alto'; } // in alto: non copre mani e soggetto
     }
     const st0 = S2.find((x) => x.testo)?.testo; let scr = 0;
     S2.forEach((x, k) => {
