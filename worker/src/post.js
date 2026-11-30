@@ -306,14 +306,14 @@ ${(SKILL['carousel-writer'] || '').slice(0, 6000)}
 ${(SKILL['caption-writer'] || '').slice(0, 3000)}`,
   `CLIENTE: ${P.cliente}${C?.scheda ? '\nSCHEDA DEL CLIENTE:\n' + String(C.scheda).slice(0, 3000) : ''}${linea ? '\n' + testoLinea(linea) : ''}${(() => { const st = J(C?.stile_post, null); return st?.descrizione ? `\nSTILE DEI POST VOLUTO DA JOHNNY (ricavato da un'immagine di esempio che ha caricato: seguilo in ogni post e carosello):\n${st.descrizione}\n${(st.direttive || []).map((x) => '- ' + x).join('\n')}${st.tema ? `\nTema grafico da usare: "${st.tema}" per tutti i post.` : ''}` : ''; })()}
 NICCHIA: ${P.nicchia}
-COSA VUOLE JOHNNY: ${P.numero} ${P.tipo === 'post' ? 'post a foto singola' : P.tipo === 'misto' ? 'contenuti tra caroselli e post singoli' : 'caroselli'} da ${P.slide} slide circa.
+COSA VUOLE JOHNNY: ${P.numero} ${P.tipo === 'post' ? 'post a foto singola' : P.tipo === 'misto' ? 'contenuti tra caroselli e post singoli' : 'caroselli'} da ${P.slide} slide circa.${P.tipo === 'post' ? ' FORMATO DECISO DA JOHNNY, non si cambia: ogni contenuto è UNA sola immagine (tipo "post"), niente caroselli. Se lo stile scelto in riunione parla di caroselli, applica quello stile e quel tono a una sola immagine: titolo, testo breve e chiamata all\'azione stanno tutti nella stessa slide, il resto va nella caption.' : P.tipo === 'carosello' ? ' FORMATO DECISO DA JOHNNY, non si cambia: ogni contenuto è un carosello (tipo "carosello").' : ''}
 BRIEF: ${P.brief}${P.note ? '\nNOTE: ' + P.note : ''}
 COSA HA IMPARATO IRIS DAI VIRALI: ${JSON.stringify(St).slice(0, 5000)}
 FOTO DISPONIBILI (${J(P.foto, {})?.web ? 'foto libere prese dal web: sono di ATMOSFERA, non sono foto vere del cliente o del suo evento; non scrivere mai che ritraggono il cliente o i suoi lavori' : 'scattate da Johnny'}): ${F.length ? F.map((f) => `${f.nome} · ${f.descrizione || ''} · qualità ${f.qualita || '?'} · testo: ${f.spazio_testo || '?'} · ${f.orientamento || ''}`).join('\n') : 'nessuna: carosello grafico (tipografia, forme, colori del brand)'}
 
 Rispondi SOLO JSON:
 {"stile": {"palette": ["#hex", "#hex", "#hex"], "font_titoli": "...", "font_testo": "...", "mood": "...", "regole": "indicazioni grafiche per tutto il set"},
- "post": [{"n": 1, "tipo": "carosello | post", "titolo": "titolo interno", "obiettivo": "salvataggi | condivisioni | commenti | contatti",
+ "post": [{"n": 1, "tipo": "${P.tipo === 'post' ? 'post' : P.tipo === 'carosello' ? 'carosello' : 'carosello | post'}", "titolo": "titolo interno", "obiettivo": "salvataggi | condivisioni | commenti | contatti",
    "tema": "uno dei TEMI GRAFICI",
    "data_proposta": "SOLO se il brief chiede un calendario editoriale o delle date: giorno e ora consigliati, formato 2026-12-03T19:00 (ora italiana), altrimenti null. È una proposta: decide Johnny quando approva",
    "slide": [{"n": 1, "ruolo": "copertina | contenuto | cta", "modello": "uno dei MODELLI", "titolo": "testo grande", "occhiello": "facoltativo", "enfasi": "facoltativo", "testo": "testo piccolo o vuoto (per lista: un punto per riga)", "foto": "nome file o null", "altre_foto": ["solo per collage"], "icona": "facoltativa: icona Iconify del set Phosphor per testo, lista e numero (es. ph:coffee-bold, ph:fire-bold, ph:clock-bold, ph:map-pin-bold, ph:heart-bold) — mai emoji"}],
@@ -327,6 +327,7 @@ Rispondi SOLO JSON:
   for (const x of out.post || []) { const prima = JSON.stringify(x); x.caption = pulito(x.caption); for (const s of [...(x.slide || []), ...(x.storie || [])]) { s.titolo = pulito(s.titolo); s.testo = pulito(s.testo); } if (JSON.stringify(x) !== prima) tolti++; }
   if (tolti) await log(env, null, 'caroselli', `🧹 post #${P.id}: tolti i segnaposto da ${tolti} contenuti (dati che non erano né nella richiesta né nella copertina)`, 'warn');
   out.post = await sulBinario(env, cfg, P, out.post || []);
+  if (P.tipo === 'post' || P.tipo === 'carosello') for (const p of out.post || []) p.tipo = P.tipo; // il formato lo decide Johnny, non chi scrive
   for (const p of out.post || []) if (p.tipo === 'post' && (p.slide || []).length > 1) p.slide = [{ ...p.slide[0], testo: p.slide[0].testo || p.slide[p.slide.length - 1].testo }]; // un post singolo è UNA immagine
   if (!/profilo instagram/i.test(P.cliente || '')) for (const p of out.post || []) for (const s of p.storie || []) for (const k of ['titolo', 'testo']) if (s[k]) s[k] = String(s[k]).replace(/\bnel mio feed\b/gi, 'nel nostro feed').replace(/\bmio profilo\b/gi, 'nostro profilo');
   const post = (out.post || []).slice(0, P.numero).map((p, i) => ({ ...p, ...(senzaStorie ? { storie: [] } : nStorie ? { storie: (p.storie || []).slice(0, nStorie) } : {}), n: i + 1, stato: 'da_approvare' }));
