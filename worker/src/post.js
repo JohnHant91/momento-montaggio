@@ -5,6 +5,7 @@
 //  4. Pietro scrive i caroselli slide per slide (con la foto di ogni slide), Giulia caption e hashtag. Johnny approva.
 //  5. Canva: i caroselli si impaginano su Canva (li crea Claude con Canva collegato) e tornano qui come PNG + link modificabile.
 import { all, one, run, J, ora, configurazione, log, intermedie, calendarioDelLavoro, parti } from './db.js';
+import { REGOLAMENTO, DURATA_MIN_REEL, regoleSettore } from './regolamento.js';
 import * as S from './servizi.js';
 import { SKILL } from './skill_testi.js';
 import { chi } from './consumi.js';
@@ -84,6 +85,10 @@ function normTt(it) {
 const forza = (p) => Math.log10(1 + (p.likes || 0) + 3 * (p.commenti || 0) + 4 * (p.condivisioni || 0)) + (p.carosello ? 0.3 : 0);
 
 async function faseRicerca(env, cfg, P) {
+  if (cfg._salvate?.RICERCA_SOCIAL !== 'si') { // regola 5: niente ricerca su Instagram e TikTok (la ricerca la fa Sofia in riunione, con gli Shorts di YouTube)
+    await run(env, "UPDATE post_lavori SET virali=?, fase='studio', errore=NULL, tentativi=0, blocco_fino=NULL, aggiornato=? WHERE id=?", JSON.stringify({ hashtag: [], post: [] }), ora(), P.id);
+    return;
+  }
   const C = P.cliente_id ? await cliente(env, P.cliente_id) : null;
   const q = await S.claude({ ...cfg, CLAUDE_MODEL: cfg.CLAUDE_MODEL_LIGHT }, 'Prepari le ricerche per trovare i post e i caroselli Instagram/TikTok più virali di una nicchia.',
     `NICCHIA: ${P.nicchia || C?.nicchia || ''}\nCLIENTE: ${P.cliente}\nBRIEF: ${P.brief}\nRispondi SOLO JSON: {"hashtag": ["5 hashtag instagram senza #, di nicchia ma con volume"], "tiktok": ["3 ricerche brevi per caroselli/foto su TikTok"]}`, { maxTokens: 600 });
@@ -302,12 +307,12 @@ async function sulBinario(env, cfg, P, lista) {
     if (idE) { const { eventiGestionale } = await import('./agenzia.js'); const E = (await eventiGestionale(env, { tutti: true, id: idE }).catch(() => []))[0]; if (E) datiPlus += `\nPRENOTAZIONI VERE dal gestionale, aggiornate adesso: ${E.prenotazioni} prenotazioni (${E.persone} persone). Si possono citare.`; } }
   for (let giro = 1; giro <= 2 && lista.length; giro++) {
     const sint = lista.map((x, i) => ({ i, tipo: x.tipo, titolo: x.titolo, slide: (x.slide || []).map((s) => [s.occhiello, s.titolo, s.testo].filter(Boolean).join(' · ')), caption: String(x.caption || '').slice(0, 500) }));
-    const v = await S.claude(cfg, 'Sei Chiara, social media manager e controllo qualità di AGENZIA MOMENTO AI. Sei severa: Johnny vuole contenuti che stanno sulla sua richiesta, concreti e dritti al punto.',
+    const v = await S.claude(cfg, REGOLAMENTO + '\n\nSei Chiara, social media manager e controllo qualità di AGENZIA MOMENTO AI. Sei severa: Johnny vuole contenuti che stanno sulla sua richiesta, concreti e dritti al punto.',
       `RICHIESTA DI JOHNNY: «${richiesta}»\n${datiPlus}\n\nCONTENUTI SCRITTI:\n${JSON.stringify(sint)}\n\nPer ogni contenuto decidi se è IN TEMA: parla esplicitamente di ciò che Johnny ha chiesto (se chiede di promuovere qualcosa, quella cosa è nominata nella prima slide o nel titolo e la caption dice come agire), è concreto (niente riflessioni generiche, niente frasi vaghe), non inventa dati. Il TITOLO della prima slide non può essere una domanda di riflessione o una frase che varrebbe per qualsiasi cosa ("Quante foto non riguardi mai?"): deve contenere il soggetto della richiesta o il beneficio concreto per chi prenota. Rispondi SOLO JSON: {"verdetti": [{"i": 0, "in_tema": true, "perche": "1 frase se false"}]}`, { maxTokens: 1500 }).catch(() => null);
     const fuori = (v?.verdetti || []).filter((x) => x && x.in_tema === false && lista[x.i]);
     if (!fuori.length) { if (giro > 1) await log(env, null, 'smm', `✅ post #${P.id}: dopo la correzione tutti i contenuti sono sulla richiesta`); return lista; }
     await log(env, null, 'smm', `🎯 post #${P.id}: ${fuori.length} ${fuori.length === 1 ? 'contenuto era fuori tema' : 'contenuti erano fuori tema'} (${fuori.map((x) => String(x.perche || '').slice(0, 70)).join(' · ').slice(0, 220)}): li riscrivo`);
-    const nuovi = await S.claude(cfg, 'Sei Pietro con Giulia di AGENZIA MOMENTO AI. Riscrivi i contenuti bocciati dal controllo qualità perché stiano sulla richiesta di Johnny: stesso formato JSON di ogni contenuto (stessi campi: tipo, tema, titolo, slide con modello/titolo/occhiello/enfasi/testo/foto, storie, caption, hashtag, alt), stesso numero di slide e di storie.',
+    const nuovi = await S.claude(cfg, REGOLAMENTO + '\n\nSei Pietro con Giulia di AGENZIA MOMENTO AI. Riscrivi i contenuti bocciati dal controllo qualità perché stiano sulla richiesta di Johnny: stesso formato JSON di ogni contenuto (stessi campi: tipo, tema, titolo, slide con modello/titolo/occhiello/enfasi/testo/foto, storie, caption, hashtag, alt), stesso numero di slide e di storie.',
       `RICHIESTA DI JOHNNY: «${richiesta}»\n${datiPlus}\nBRIEFING COMPLETO:\n${String(P.brief || '').slice(0, 6000)}\n\nDA RISCRIVERE (con il motivo della bocciatura):\n${JSON.stringify(fuori.map((x) => ({ motivo: x.perche, contenuto: lista[x.i] })))}\n\nRegole: il soggetto è ciò che Johnny ha chiesto, nominato chiaramente; concreto e dritto al punto; usa solo i dati veri; idee diverse dagli altri contenuti della serie (${lista.map((x) => '«' + String(x.titolo || '').slice(0, 50) + '»').join(', ')}). Rispondi SOLO JSON: {"post": [i contenuti riscritti, nello stesso ordine]}`, { maxTokens: 12000 }).catch(() => null);
     (nuovi?.post || []).forEach((np, k) => { const f = fuori[k]; if (f && np && (np.slide || []).length) lista[f.i] = { ...lista[f.i], ...np }; });
   }
@@ -344,7 +349,7 @@ ${(SKILL['carousel-writer'] || '').slice(0, 6000)}
 ${(SKILL['caption-writer'] || '').slice(0, 3000)}`,
   `CLIENTE: ${P.cliente}${C?.scheda ? '\nSCHEDA DEL CLIENTE:\n' + String(C.scheda).slice(0, 3000) : ''}${linea ? '\n' + testoLinea(linea) : ''}${(() => { const st = J(C?.stile_post, null); return st?.descrizione ? `\nSTILE DEI POST VOLUTO DA JOHNNY (ricavato da un'immagine di esempio che ha caricato: seguilo in ogni post e carosello):\n${st.descrizione}\n${(st.direttive || []).map((x) => '- ' + x).join('\n')}${st.tema ? `\nTema grafico da usare: "${st.tema}" per tutti i post.` : ''}` : ''; })()}
 NICCHIA: ${P.nicchia}
-VARIETÀ OBBLIGATORIA: i contenuti di questo lavoro devono essere DIVERSI tra loro a colpo d'occhio: ognuno con un'idea, un gancio, una leva e un MODELLO grafico diversi (mai due copertine con lo stesso modello di fila), una FOTO diversa (mai la stessa foto in due contenuti) e storie con modelli diversi da quelle degli altri contenuti. Se due contenuti si somigliano, uno è sbagliato.
+${REGOLAMENTO}\n${regoleSettore(P.nicchia, P.cliente, String(P.brief || '').slice(0, 1500))}\nVARIETÀ OBBLIGATORIA: i contenuti di questo lavoro devono essere DIVERSI tra loro a colpo d'occhio: ognuno con un'idea, un gancio, una leva e un MODELLO grafico diversi (mai due copertine con lo stesso modello di fila), una FOTO diversa (mai la stessa foto in due contenuti) e storie con modelli diversi da quelle degli altri contenuti. Se due contenuti si somigliano, uno è sbagliato.
 COSA VUOLE JOHNNY: ${P.numero} ${P.tipo === 'post' ? 'post a foto singola' : P.tipo === 'misto' ? 'contenuti tra caroselli e post singoli' : 'caroselli'} da ${P.slide} slide circa.${P.tipo === 'post' ? ' FORMATO DECISO DA JOHNNY, non si cambia: ogni contenuto è UNA sola immagine (tipo "post"), niente caroselli. Se lo stile scelto in riunione parla di caroselli, applica quello stile e quel tono a una sola immagine: titolo, testo breve e chiamata all\'azione stanno tutti nella stessa slide, il resto va nella caption.' : P.tipo === 'carosello' ? ' FORMATO DECISO DA JOHNNY, non si cambia: ogni contenuto è un carosello (tipo "carosello").' : ''}
 BRIEF: ${P.brief}${P.note ? '\nNOTE: ' + P.note : ''}
 COSA HA IMPARATO IRIS DAI VIRALI: ${JSON.stringify(St).slice(0, 5000)}

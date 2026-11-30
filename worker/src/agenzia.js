@@ -816,14 +816,14 @@ export async function eventoPerTesto(env, testo) {
 // CLIP LIBERE DA PIXABAY: un reel di un cliente senza girato (niente cartella in Archivio, niente pCloud) non si ferma più.
 // Si cercano clip con licenza Pixabay (uso commerciale libero, senza attribuzione), l'occhio dell'agenzia guarda le anteprime
 // e scarta volti riconoscibili e contesti fuori luogo; poi il montatore le monta come le clip di Johnny.
-export async function clipLibere(env, cfg, prompt, quante = 10, usate = new Set()) {
+export async function clipLibere(env, cfg, prompt, quante = 14, usate = new Set()) {
   const key = env.PIXABAY_API_KEY || cfg.PIXABAY_API_KEY; if (!key) return [];
   const q = await S.claude(cfg, 'Sei il direttore della fotografia di AGENZIA MOMENTO AI. Scegli le parole per cercare clip video d\'archivio libere per un reel.',
     `REEL DA FARE:\n${String(prompt).slice(0, 3000)}\n\nRispondi SOLO JSON: {"ricerche": ["6 ricerche in INGLESE, 1-3 parole, concrete e filmabili che servono a QUESTO reel; niente marchi. Almeno 4 su 6 SENZA persone in primo piano (oggetti, luci, mani, ambienti, dettagli, natura), perché le clip con volti riconoscibili vengono scartate"]}`, { maxTokens: 300 }).catch(() => ({ ricerche: [] }));
   const cand = [], visti = new Set(), errori = [];
   for (const r of (q.ricerche || []).slice(0, 6)) {
     try {
-      const uV = 'https://pixabay.com/api/videos/?' + new URLSearchParams({ key, q: String(r).slice(0, 80), safesearch: 'true', per_page: '6', video_type: 'film' });
+      const uV = 'https://pixabay.com/api/videos/?' + new URLSearchParams({ key, q: String(r).slice(0, 80), safesearch: 'true', per_page: '8', video_type: 'film' });
       let x0 = await fetch(uV); if (x0.status === 429) { await new Promise((z) => setTimeout(z, 2500)); x0 = await fetch(uV); }
       if (!x0.ok) { errori.push('Pixabay ' + x0.status); continue; }
       for (const v of (await x0.json()).hits || []) {
@@ -835,7 +835,7 @@ export async function clipLibere(env, cfg, prompt, quante = 10, usate = new Set(
   }
   // l'occhio guarda le anteprime (una per clip) e tiene solo quelle adatte
   const imm = [];
-  for (const c of cand.slice(0, 16)) { try { const b = await fetch(c.anteprima); if (!b.ok) continue; const u8 = new Uint8Array(await b.arrayBuffer()); if (u8.byteLength > 2e6) continue; let s = ''; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode(...u8.subarray(i, i + 32768)); imm.push({ cosa: 'clip-' + c.id, jpeg: btoa(s) }); } catch (_) {} }
+  for (const c of cand.slice(0, 24)) { try { const b = await fetch(c.anteprima); if (!b.ok) continue; const u8 = new Uint8Array(await b.arrayBuffer()); if (u8.byteLength > 2e6) continue; let s = ''; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode(...u8.subarray(i, i + 32768)); imm.push({ cosa: 'clip-' + c.id, jpeg: btoa(s) }); } catch (_) {} }
   let ok = new Set(cand.map((c) => 'clip-' + c.id));
   if (imm.length) {
     const v = await S.visioneEconomica(cfg, 'Sei l\'occhio di AGENZIA MOMENTO AI: scegli clip d\'archivio per un reel di un cliente. Scarta quelle con volti riconoscibili in primo piano, scritte o marchi, contesti estranei o delicati (divise, armi, politica, religione, ospedali), e quelle fuori tema o brutte.',
@@ -850,7 +850,7 @@ export async function clipLibere(env, cfg, prompt, quante = 10, usate = new Set(
 // CLIP GENERATE CON L'AI DI HEYGEN (HeyGen Video 1, text-to-video): la strada scelta da Johnny quando un cliente non ha girato suo.
 // Mai il suo avatar: sono scene generate (ambienti, oggetti, persone inventate), verticali, senza testi né marchi.
 // Il video non è pronto subito: qui si avvia la generazione, la fase clip del reel aspetta e ritira i video finiti.
-export async function clipHeygen(env, cfg, prompt, quante = 4) {
+export async function clipHeygen(env, cfg, prompt, quante = 6) { // 6 scene da 8 s: bastano per un reel di almeno 40 s
   if (!cfg.HEYGEN_API_KEY) return [];
   const q = await S.claude(cfg, 'Sei il direttore della fotografia di AGENZIA MOMENTO AI. Scrivi le scene da generare con un modello video AI per un reel verticale di un cliente.',
     `REEL DA FARE:\n${String(prompt).slice(0, 5000)}\n\nScrivi ${quante} scene diverse, nell'ordine del racconto del reel, che insieme lo raccontano. Ogni scena: una sola inquadratura di 6-8 secondi, in INGLESE, concreta e cinematografica (soggetto, azione, ambiente, luce, movimento di macchina, atmosfera), stile realistico e coerente tra le scene (stessa luce e palette). Regole: niente testi, scritte o loghi nell'immagine; niente persone famose o reali riconoscibili; niente marchi; le persone, se servono, sono inventate e naturali. Le scritte del reel le mette dopo il montatore. Rispondi SOLO JSON: {"scene": [{"titolo": "breve, in italiano", "prompt": "prompt in inglese"}]}`, { maxTokens: 2000 }).catch(() => ({ scene: [] }));
@@ -870,7 +870,7 @@ export async function clipHeygen(env, cfg, prompt, quante = 4) {
 }
 // le clip di chi non ha girato: PRIMA le clip libere e gratuite di Pixabay; solo se non bastano (meno di 3) l'AI di HeyGen, che si paga
 export async function clipSenzaGirato(env, cfg, prompt, usate, niente_AI = false) {
-  const libere = await clipLibere(env, cfg, prompt, 10, usate).catch(() => []);
+  const libere = await clipLibere(env, cfg, prompt, 14, usate).catch(() => []);
   if (libere.length >= 3 || niente_AI || cfg.CLIP_AI === 'no') return libere;
   const h = await clipHeygen(env, cfg, prompt).catch(() => []);
   return h.length ? h : libere;

@@ -4,6 +4,7 @@ import { inviaPush } from './notifiche.js';
 //    Johnny ne sceglie una (o la modifica) e solo allora partono gli uffici.
 // 2) Ogni lunedì mattina: riunione operativa in DIREZIONE sull'andamento dell'agenzia, con report per Johnny.
 import { all, one, run, J, ora, configurazione, log, intermedie, parti } from './db.js';
+import { REGOLAMENTO, DURATA_MIN_REEL, regoleSettore } from './regolamento.js';
 import * as S from './servizi.js';
 import { SQUADRA, DELEGABILI, agId, cliente, eseguiPiano, HA_CLIP } from './agenzia.js';
 import { GENERI } from './stili.js';
@@ -122,7 +123,9 @@ const SCHEMA_PIANO = `{"cliente_id": numero o null, "nuovo_cliente": {"nome": ".
      "post": {"tipo": "carosello | post | misto", "numero": 3, "slide": 7, "brief": "il BRIEFING completo per l'ufficio (obiettivo, pubblico, stile scelto e perché, come si applica, piano dei contenuti, dati veri, da evitare)", "pcloud": "link della cartella foto o null"} o null (comparto Post e caroselli: Ines e Tea cercano i virali della nicchia, Iris li studia, Ada sceglie le foto, Pietro e Giulia scrivono, Johnny approva, si impaginano su Canva),
      "avatar": {"argomento": "...", "numero": 5, "note": "..."} o null (SOLO per i reel del PROFILO PERSONALE di Johnny fatti col suo avatar HeyGen: Sofia ricerca, Zoe studia i virali, Nora scrive i copioni, Ava genera, il comparto Reel monta),
      "note_gestionale": null}`;
-const REGOLE_PIANO = `CAPIREPARTO PRESENTI E I LORO UFFICI:
+const REGOLE_PIANO = `${REGOLAMENTO}
+
+CAPIREPARTO PRESENTI E I LORO UFFICI:
 ${squadraTesto()}
 
 STILI DI VIDEO CHE IL COMPARTO REEL SA MONTARE (nel "prompt" del reel scrivi il nome dello stile): ${Object.values(GENERI).map((g) => g.nome).join(', ')}.
@@ -207,7 +210,11 @@ Da 12 a 18 spunti, di ALMENO 6 tipi diversi: i problemi sono solo uno dei tipi. 
     return;
   }
   const studio = J(R.ricerca, null);
-  const out = await S.claude(cfg, `Sei Alba, Direttrice di AGENZIA MOMENTO AI (agenzia di marketing, social media e creazione di contenuti). Johnny (il titolare) ti ha dato un comando.
+  const out = await S.claude(cfg, `${REGOLAMENTO}
+
+${regoleSettore(C?.nicchia, C?.nome, R.richiesta)}
+
+Sei Alba, Direttrice di AGENZIA MOMENTO AI (agenzia di marketing, social media e creazione di contenuti). Johnny (il titolare) ti ha dato un comando.
 Fai la riunione operativa con i capireparto su QUEL cliente e prepara le ${nProp} PROPOSTE MIGLIORI, dalla più forte alla più debole.${auto ? ` Johnny ti dà solo l'argomento e approva solo il contenuto finito: la proposta che indichi in "consigliata" PARTE DA SOLA, quindi sceglila con criterio.
 OBIETTIVO: far crescere i follower della pagina. Ogni proposta nasce da uno SPUNTO della RICERCA qui sotto e lascia a chi guarda qualcosa di utile o sorprendente, così segue la pagina per averne altri.
 Usa TUTTA la ricerca, non solo i problemi: le ${nProp} proposte partono da tipi di spunto diversi (novità, tendenze, studi, come funziona, strumenti, tecniche, confronti, errori, miti, curiosità, casi reali, problemi).
@@ -272,7 +279,9 @@ async function pianoPerScelta(env, R, P, modifica) {
 ORDINE DI LAVORO OBBLIGATO: 1) ricerca sul web dei fatti veri (Sofia) e dei video/post di riferimento della nicchia e dello stile; 2) Nora scrive il copione dalla ricerca, senza inventare nulla e senza chiedere l'approvazione di Johnny; 3) produzione del contenuto (reel, carosello o post); 4) Johnny approva solo il risultato finale.
 Nei brief scrivi sempre: "usa solo fatti trovati nella ricerca o nella scheda del cliente; niente numeri, prezzi, premi o date inventati" e "il contenuto deve essere diverso da quelli già fatti".
 
-${REGOLE_PIANO}`,
+${REGOLE_PIANO}
+
+${regoleSettore(C?.nicchia, C?.nome, R.richiesta)}`,
   `${C ? `CLIENTE: #${C.id} ${C.nome}\n${(C.scheda || '').slice(0, 3000)}\n` : ''}RICHIESTA ORIGINALE DI JOHNNY: ${R.richiesta}
 PROPOSTA SCELTA: ${JSON.stringify(P)}${modifica ? `\nMODIFICHE DI JOHNNY (da rispettare alla lettera): ${modifica}` : ''}
 ${(() => { const st = J(R.ricerca, null); if (!st) return ''; const pb = (st.spunti || []).find((x) => P.fonte && x.fonte === P.fonte);

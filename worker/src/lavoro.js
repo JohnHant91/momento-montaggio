@@ -1,6 +1,7 @@
 // La catena di lavoro: piano → ricerca → riferimenti (Gemini guarda) → clip (Analista) → scheda tecnica.
 // Ogni minuto il cron fa avanzare i lavori aperti, una fase alla volta, ripartendo da dove si era fermato.
 import { J, all, log, one, ora, run, configurazione } from './db.js';
+import { REGOLAMENTO, DURATA_MIN_REEL, regoleSettore } from './regolamento.js';
 import { libreriaTesto, EFFETTI } from './libreria.js';
 import * as S from './servizi.js';
 import * as A from './archivio.js';
@@ -229,15 +230,16 @@ async function faseRicerca(env, cfg, L) {
   const nomi = ['YouTube', 'TikTok', 'Instagram', 'Link tuoi'];
   const AG = ['scout_yt', 'scout_tt', 'scout_ig', 'direttore'];
   if (!J(L.stile, null)?.solo_clip) await log(env, L.id, 'scout_yt', `${cfg.YOUTUBE_API_KEY ? 'cerco Shorts' : 'cerco Shorts sul web'}: ${(p.youtube_query || []).join(' · ')}`);
-  if (cfg.APIFY_TOKEN && !J(L.stile, null)?.solo_clip) {
+  const social = cfg._salvate?.RICERCA_SOCIAL === 'si' && cfg.APIFY_TOKEN; // regola 5: la ricerca si fa su YouTube Shorts
+  if (social && !J(L.stile, null)?.solo_clip) {
     await log(env, L.id, 'scout_tt', `cerco su TikTok: ${[...(p.tiktok_query || []), ...(p.tiktok_hashtag || []).map((h) => '#' + h)].join(' · ')}`);
     await log(env, L.id, 'scout_ig', `cerco reel su Instagram (API ufficiale, 1 hashtag): #${(p.instagram_hashtag || [])[0] || '?'}`);
   }
   const solo = !!J(L.stile, null)?.solo_clip; // Johnny ha chiesto solo le sue clip: si studiano solo i suoi reel modello
   const esiti = await Promise.allSettled([
     solo ? [] : S.youtube(cfg, p.youtube_query || []),
-    solo ? [] : S.tiktok(cfg, p.tiktok_query || [], p.tiktok_hashtag || []),
-    solo ? [] : S.instagram(cfg, p.instagram_hashtag || []),
+    solo || !social ? [] : S.tiktok(cfg, p.tiktok_query || [], p.tiktok_hashtag || []),
+    solo || !social ? [] : S.instagram(cfg, p.instagram_hashtag || []),
     S.linkDiretti(cfg, J(L.link_rif, [])),
   ]);
   const perFonte = {};
@@ -246,7 +248,7 @@ async function faseRicerca(env, cfg, L) {
     if (e.status === 'rejected') { await log(env, L.id, AG[i], `${nomi[i]}: ${e.reason?.message || e.reason}`, 'warn'); perFonte[nomi[i]] = []; continue; }
     const lista = Array.isArray(e.value) ? e.value : e.value.video;
     perFonte[nomi[i]] = lista;
-    if ((i === 1 || i === 2) && !cfg.APIFY_TOKEN) continue; // Tea e Ines a riposo senza Apify
+    if ((i === 1 || i === 2) && !social) continue; // Tea e Ines a riposo: la ricerca si fa su YouTube Shorts
     if (i < 3 && J(L.stile, null)?.solo_clip) continue;
     if (e.value.nota) await log(env, L.id, AG[i], e.value.nota, 'warn');
     if (i < 3 || lista.length) await log(env, L.id, AG[i], i < 3 ? `trovati ${lista.length} video` : `i tuoi link: ${lista.length} video`);
@@ -597,11 +599,13 @@ const TIPI_GRAFICA = ['oggetto', 'titolo', 'numero', 'sito', 'terminale', 'conta
 const EFFETTI_SPLIT = ['scrivi', 'cornice', 'cursore', 'coriandoli', 'fantasma', 'icone', 'lente', 'successo', 'scossa', 'dietro', 'esce', 'adesivo'];
 const FONT_SPLIT = { titoli: ['Instrument Serif', 'Playfair Display', 'Fraunces', 'DM Serif Display', 'Inter', 'Space Grotesk', 'Manrope'], testo: ['Inter', 'Space Grotesk', 'Manrope'], mono: ['JetBrains Mono', 'IBM Plex Mono'] };
 
-const SISTEMA_REGISTA = `Sei il Regista e il Copy di Momento Produzione. Trasformi la SCHEDA TECNICA del Direttore creativo in un
+const SISTEMA_REGISTA = `${REGOLAMENTO}
+
+Sei il Regista e il Copy di Momento Produzione. Trasformi la SCHEDA TECNICA del Direttore creativo in un
 PIANO DI MONTAGGIO preciso che un montatore automatico eseguirà alla lettera. Scegli i pezzi migliori dalle clip analizzate
 (usa solo momenti con qualità alta e senza problemi, rispetta i tempi da/a dei momenti), costruisci gancio → sviluppo → climax →
 chiusura, alterna inquadrature (totale/dettaglio/primo piano), non ripetere lo stesso momento. REGOLA DI JOHNNY: una clip lunga con più momenti
-si può usare più volte, ma solo per momenti DIVERSI (almeno 2 s fra un tratto e l'altro, mai lo stesso tratto due volte); se le clip non bastano, fai un reel più corto. Il rallenty va su clip girate a
+si può usare più volte, ma solo per momenti DIVERSI (almeno 2 s fra un tratto e l'altro, mai lo stesso tratto due volte); se le clip non bastano, usa più tratti diversi delle stesse clip e pezzi più lunghi: il reel dura ALMENO ${DURATA_MIN_REEL} secondi (regola 4). Il rallenty va su clip girate a
 48 fps o più (rallenty_possibile). Testi brevi, in italiano corretto, niente formule abusate. Rispondi SOLO JSON COMPATTO
 (niente a capo né spazi superflui; ogni "motivo" al massimo 8 parole; ometti i campi null): ogni parola scritta costa.
 
@@ -829,9 +833,18 @@ almeno metà dei pezzi da clip diverse o da momenti diversi delle stesse clip (l
   const sistema = J(L.stile, null)?.avatar ? SISTEMA_REGISTA.split('\nMANUALE DEL REGISTA')[0] + '\n' + MANUALE_BOX + '\n\n' + MANUALE_COPY : SISTEMA_REGISTA;
   // avatar: prompt corto. Niente piano precedente intero (solo le indicazioni), niente elenco palette, niente disposizioni sulle clip.
   const extraA = indicazioni ? `\n\nNUOVO MONTAGGIO. INDICAZIONI ${indicazioni?.da === 'revisore' ? 'DEL REVISORE' : 'DI JOHNNY'} (vincolanti): ${JSON.stringify(indicazioni)}\nTesti del piano precedente (non ripetere gli stessi errori): ${JSON.stringify((prima.piano?.grafiche || []).map((g) => g.dati?.titolo || g.dati?.testo || g.dati?.valore).filter(Boolean)).slice(0, 1500)}` : '';
-  const p = eAvatar
-    ? await S.claude(cfg, sistema, pianoMontaggio(scheda, clip) + extraLinea + extraA + extraRegole, { maxTokens: 8000 })
-    : await S.claude(cfg, sistema, pianoMontaggio(scheda, clip) + extraMusica + extraStile + extraLinea + extra + extraScarti + extraRegole + extraDisposizioni, { maxTokens: 12000 });
+  const chiediPiano = (agg = '') => eAvatar
+    ? S.claude(cfg, sistema, pianoMontaggio(scheda, clip) + extraLinea + extraA + extraRegole + agg, { maxTokens: 8000 })
+    : S.claude(cfg, sistema, pianoMontaggio(scheda, clip) + '\n\n' + regoleSettore(L.prompt.slice(0, 1500)) + extraMusica + extraStile + extraLinea + extra + extraScarti + extraRegole + extraDisposizioni + agg, { maxTokens: 12000 });
+  let p = await chiediPiano();
+  { // regola 4: il reel dura almeno DURATA_MIN_REEL secondi (i reel con l'avatar durano quanto il parlato)
+    const durata = (x) => (x.segmenti || []).reduce((s, g) => s + (Number(g.durata) || 0), 0) || Number(x.durata_target) || 0;
+    if (!eAvatar && (p.formato || 'montaggio') === 'montaggio' && durata(p) < DURATA_MIN_REEL) {
+      await log(env, L.id, 'regista', `⏱ piano di ${Math.round(durata(p))} s: troppo corto, lo allungo ad almeno ${DURATA_MIN_REEL} s`);
+      const p2 = await chiediPiano(`\n\nPIANO PRECEDENTE TROPPO CORTO (${Math.round(durata(p))} s). REGOLA 4: il reel deve durare ALMENO ${DURATA_MIN_REEL} secondi (durata_target >= ${DURATA_MIN_REEL} e somma dei segmenti >= ${DURATA_MIN_REEL}). Usa tutte le clip, più tratti diversi di ognuna e pezzi più lunghi, e racconta tutta la storia della scheda.`).catch(() => null);
+      if (p2 && durata(p2) > durata(p)) p = p2;
+    }
+  }
   // controllo del piano: valori ammessi, clip esistenti, tempi dentro le clip
   const tutte = J(L.clip, []);
   const eImm = (c) => c?.tipo === 'immagine' || c?.tecnico?.tipo === 'immagine';
