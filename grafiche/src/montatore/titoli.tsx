@@ -60,7 +60,7 @@ export const Titolo: React.FC<TitoloProps> = (T) => {
       const un = T.unita || "parole", passo = un === "lettere" ? 1.4 : un === "parole" ? 3.5 : 0;
       let k = 0;
       corpo = <div style={{ ...base, display: "flex", flexWrap: "wrap", gap: "0 0.25em", justifyContent: lato ? (T.posizione === "sx" ? "flex-start" : "flex-end") : "center" }}>
-        {un === "riga" ? <span style={animaStile(T.animazione || "dissolvi_su", f, 18)}>{parole.map((w, i) => <span key={i} style={{ color: col(w) }}>{w + (i < parole.length - 1 ? " " : "")}</span>)}</span>
+        {un === "riga" ? <span style={{ ...animaStile(T.animazione || "dissolvi_su", f, 18), whiteSpace: "normal", maxWidth: "100%" }}>{parole.map((w, i) => <span key={i} style={{ color: col(w) }}>{w + (i < parole.length - 1 ? " " : "")}</span>)}</span>
           : parole.map((w, i) => un === "parole"
             ? <span key={i} style={{ ...animaStile(T.animazione || "dissolvi_su", f - (k++) * passo, 16), color: col(w) }}>{w}</span>
             : <span key={i} style={{ display: "inline-block", color: col(w) }}>{w.split("").map((ch, j) => <span key={j} style={animaStile(T.animazione || "dissolvi_su", f - (k++) * passo, 14)}>{ch}</span>)}</span>)}
