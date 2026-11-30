@@ -801,13 +801,13 @@ export async function eventoPerTesto(env, testo) {
 export async function clipLibere(env, cfg, prompt, quante = 10, usate = new Set()) {
   const key = env.PIXABAY_API_KEY || cfg.PIXABAY_API_KEY; if (!key) return [];
   const q = await S.claude(cfg, 'Sei il direttore della fotografia di AGENZIA MOMENTO AI. Scegli le parole per cercare clip video d\'archivio libere per un reel.',
-    `REEL DA FARE:\n${String(prompt).slice(0, 3000)}\n\nRispondi SOLO JSON: {"ricerche": ["5 ricerche in INGLESE, 1-3 parole, concrete e filmabili (soggetti, azioni, atmosfere) che servono a QUESTO reel; niente marchi"]}`, { maxTokens: 300 }).catch(() => ({ ricerche: [] }));
-  const cand = [], visti = new Set();
-  for (const r of (q.ricerche || []).slice(0, 5)) {
+    `REEL DA FARE:\n${String(prompt).slice(0, 3000)}\n\nRispondi SOLO JSON: {"ricerche": ["6 ricerche in INGLESE, 1-3 parole, concrete e filmabili che servono a QUESTO reel; niente marchi. Almeno 4 su 6 SENZA persone in primo piano (oggetti, luci, mani, ambienti, dettagli, natura), perché le clip con volti riconoscibili vengono scartate"]}`, { maxTokens: 300 }).catch(() => ({ ricerche: [] }));
+  const cand = [], visti = new Set(), errori = [];
+  for (const r of (q.ricerche || []).slice(0, 6)) {
     try {
       const uV = 'https://pixabay.com/api/videos/?' + new URLSearchParams({ key, q: String(r).slice(0, 80), safesearch: 'true', per_page: '6', video_type: 'film' });
       let x0 = await fetch(uV); if (x0.status === 429) { await new Promise((z) => setTimeout(z, 2500)); x0 = await fetch(uV); }
-      if (!x0.ok) continue;
+      if (!x0.ok) { errori.push('Pixabay ' + x0.status); continue; }
       for (const v of (await x0.json()).hits || []) {
         if (visti.has(v.id) || usate.has(v.id) || !v.duration || v.duration > 40) continue; visti.add(v.id);
         const f = ['large', 'medium'].map((k) => v.videos?.[k]).find((x) => x?.url && x.width >= 1080) || v.videos?.medium; if (!f?.url) continue;
@@ -825,5 +825,6 @@ export async function clipLibere(env, cfg, prompt, quante = 10, usate = new Set(
     if (v?.clip) ok = new Set(v.clip.filter((x) => x.tieni).map((x) => x.nome));
   }
   const scelte = cand.filter((c) => ok.has('clip-' + c.id)).slice(0, quante); for (const c of scelte) usate.add(c.id);
+  await log(env, null, 'regia', `🎞 clip libere: ${(q.ricerche || []).length} ricerche, ${cand.length} trovate, ${imm.length} guardate, ${scelte.length} tenute${errori.length ? ' · errori: ' + [...new Set(errori)].join(', ') : ''}`, scelte.length ? 'info' : 'warn');
   return scelte.map((c) => ({ nome: `pixabay_${c.id}.mp4`, url: c.url, durata: c.durata }));
 }
