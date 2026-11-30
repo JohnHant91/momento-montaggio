@@ -175,6 +175,15 @@ async function svolgiRichiesta(env, cfg, R) {
       await run(env, 'UPDATE riunioni SET richiesta=? WHERE id=?', R.richiesta, R.id); }
   }
   if (auto && !R.ricerca) {
+    // gli Shorts più visti sul tema dall'API ufficiale di YouTube (gratis): dati veri su cosa funziona, così la ricerca web costa meno
+    let shorts = [];
+    try {
+      const S2 = await import('./servizi.js');
+      const testa = String(R.richiesta || '').split('\n')[0].replace(/^Cliente: [^.]*\.\s*/, '').replace(/^\d+[^:]*?\bsu\s+/i, '');
+      const parole = testa.split(/[^\p{L}\d]+/u).filter((w) => w.length > 3 && !/^(campagna|promuovere|contenuti|post|reel|caroselli|storie|ogni|deve|sulla|sulle|della|delle|degli|nella|nelle|questo|questa|anche|tutto)$/i.test(w));
+      const q = [parole.slice(0, 3).join(' '), parole.slice(1, 4).join(' ')].filter(Boolean);
+      if (q.length && cfg.YOUTUBE_API_KEY) shorts = ((await S2.youtube(cfg, q, 10)).video || []).sort((a, b) => b.views - a.views).slice(0, 12);
+    } catch (_) {}
     const { out: st, fonti } = await claudeWeb(cfg, `Sei Sofia, ricercatrice di AGENZIA MOMENTO AI. Prima della riunione studi l'argomento che Johnny ha dato, per contenuti social che devono FAR CRESCERE I FOLLOWER della pagina.
 Studia l'argomento A TUTTO CAMPO, non solo i problemi: novità e notizie recenti, tendenze, studi e report di settore, dati, come funziona davvero, strumenti e tecniche, confronti, errori comuni, miti da smontare, curiosità che pochi conoscono, casi ed esempi reali, e anche i problemi e le domande che le persone hanno (forum, domande frequenti, ricerche più comuni).
 Se la richiesta ha un obiettivo preciso (far prenotare, vendere, promuovere un evento o un servizio), l'obiettivo dello studio è QUELLO, non solo i follower.
@@ -184,17 +193,17 @@ Se nell'argomento c'è "CAMPIONE BOCCIATO DA JOHNNY", un primo tentativo non gli
 Usa SOLO quello che trovi: niente numeri o fatti inventati. Un dato senza fonte non lo scrivi.`,
     `OGGI: ${new Date().toISOString().slice(0, 10)}
 ${C ? `PAGINA: ${C.nome}${C.nicchia ? ' (' + C.nicchia + ')' : ''}\n${(C.scheda || '').slice(0, 1500)}\n` : ''}ARGOMENTO DATO DA JOHNNY: ${R.richiesta}
-
+${shorts.length ? `\nSHORTS PIÙ VISTI SUL TEMA (YouTube, dati veri dall'API ufficiale: titolo · canale · visualizzazioni · link). Usali per capire ganci, formati e stili che funzionano; citali come esempi:\n${shorts.map((v) => `- ${v.titolo} · ${v.autore} · ${v.views} views · ${v.url}`).join('\n')}\n` : ''}
 Rispondi SOLO JSON:
 {"sintesi": "5-8 frasi: il quadro completo dell'argomento oggi",
  "spunti": [{"tipo": "novita | tendenza | studio | come_funziona | strumento | tecnica | confronto | errore | mito | curiosita | caso_reale | problema | domanda", "cosa": "il fatto o l'idea, in una frase chiara", "perche_interessa": "perché chi scorre si ferma a guardarlo", "fonte": "url"}],
  "dati": [{"dato": "numero o risultato di uno studio o report di settore", "fonte": "url"}],
  "cosa_fa_crescere": ["cosa funziona oggi per far crescere una pagina su questo argomento (formati, ganci, tipi di contenuto), solo se trovato in una fonte"],
  "tipologie": [{"nome": "nome breve della tipologia o dello stile", "come_e_fatta": "grafica, struttura e tono, in 1-2 frasi", "perche_funziona": "1 frase", "limiti": "quando non conviene", "esempio": "chi la usa o dove l'hai vista", "fonte": "url"}]}
-Da 12 a 18 spunti, di ALMENO 6 tipi diversi: i problemi sono solo uno dei tipi. Da 3 a 6 dati. Da 5 a 8 tipologie DAVVERO diverse tra loro.`, 6);
+Da 12 a 18 spunti, di ALMENO 6 tipi diversi: i problemi sono solo uno dei tipi. Da 3 a 6 dati. Da 5 a 8 tipologie DAVVERO diverse tra loro.`, shorts.length >= 5 ? 4 : 6); // con gli Shorts di YouTube bastano meno ricerche web (si pagano)
     if (!st || !(st.spunti || []).length) throw new Error('la ricerca non ha trovato materiale su questo argomento');
     await run(env, 'UPDATE riunioni SET ricerca=?, blocco_fino=NULL, tentativi=0, aggiornato=? WHERE id=?', JSON.stringify({ ...st, fonti: [...fonti.entries()].slice(0, 25).map(([u, t]) => ({ u, t })) }), ora(), R.id);
-    await log(env, null, 'ricerca', `🔎 riunione #${R.id}: studio fatto, ${(st.spunti || []).length} spunti (${[...new Set((st.spunti || []).map((x) => x.tipo))].length} tipi diversi) ${(st.dati || []).length} dati di settore e ${(st.tipologie || []).length} tipologie di contenuto (${(st.tipologie || []).map((x) => x.nome).filter(Boolean).slice(0, 8).join(', ')}) da ${fonti.size} fonti`);
+    await log(env, null, 'ricerca', `🔎 riunione #${R.id}: studio fatto${shorts.length ? ` (con ${shorts.length} Shorts di YouTube)` : ''}, ${(st.spunti || []).length} spunti (${[...new Set((st.spunti || []).map((x) => x.tipo))].length} tipi diversi) ${(st.dati || []).length} dati di settore e ${(st.tipologie || []).length} tipologie di contenuto (${(st.tipologie || []).map((x) => x.nome).filter(Boolean).slice(0, 8).join(', ')}) da ${fonti.size} fonti`);
     return;
   }
   const studio = J(R.ricerca, null);

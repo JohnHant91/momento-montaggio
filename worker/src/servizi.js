@@ -312,20 +312,27 @@ Alla fine elenca SOLO i link YouTube trovati nei risultati (massimo 10), uno per
   };
 }
 
-export async function youtube(cfg, queries, perQuery = 15) {
+export async function youtube(cfg, queries, perQuery = 15, opz = {}) {
   if (!cfg.YOUTUBE_API_KEY) return youtubeDaWeb(cfg, queries);
   const dopo = new Date(Date.now() - cfg.MESI_RICERCA * 30 * 864e5).toISOString().replace(/\.\d+Z$/, 'Z');
   let ids = [];
   for (const q of queries) {
     const u = new URL('https://www.googleapis.com/youtube/v3/search');
-    Object.entries({ part: 'id', q, type: 'video', videoDuration: 'short', order: 'viewCount', publishedAfter: dopo, maxResults: perQuery, key: cfg.YOUTUBE_API_KEY })
+    Object.entries({ part: 'id', q, type: 'video', videoDuration: 'short', order: 'viewCount', ...(opz.senzaData ? {} : { publishedAfter: dopo }), maxResults: perQuery, key: cfg.YOUTUBE_API_KEY })
       .forEach(([k, v]) => u.searchParams.set(k, v));
     const r = await richiesta(u.toString());
     if (r.status !== 200) throw new Error(`YouTube ${r.status}: ${(await r.text()).slice(0, 200)}`);
     ids.push(...((await r.json()).items || []).map((i) => i.id?.videoId).filter(Boolean));
   }
   ids = [...new Set(ids)];
-  return { video: await youtubeDettagli(cfg, ids, cfg.DURATA_MAX) };
+  let video = await youtubeDettagli(cfg, ids, cfg.DURATA_MAX);
+  // ricerche troppo lunghe o troppo recenti non trovano niente: si riprova con le parole chiave essenziali (gratis, API ufficiale)
+  if (video.length < 3 && !opz.secondo) {
+    const corte = [...new Set(queries.map((q) => String(q).replace(/#/g, ' ').split(/\s+/).filter((w) => w.length > 2 && !/^(no|with|and|the|text|overlay|voiceover|edit|cinematic|reel|style)$/i.test(w)).slice(0, 3).join(' ')).filter(Boolean))].slice(0, 4);
+    const altri = (await youtube(cfg, corte.map((q) => q + ' shorts'), perQuery, { secondo: true, senzaData: true }).catch(() => ({ video: [] }))).video;
+    const visti = new Set(video.map((v) => v.id)); video = [...video, ...altri.filter((v) => !visti.has(v.id))];
+  }
+  return { video };
 }
 
 export async function youtubeDettagli(cfg, ids, durataMax = 9999) {
