@@ -160,9 +160,16 @@ async function fotoDalWeb(env, cfg, P) {
     `CLIENTE: ${P.cliente} · NICCHIA: ${P.nicchia || ''}\nBRIEF: ${String(P.brief || '').slice(0, 3000)}\n\nRispondi SOLO JSON: {"ricerche": ["5 ricerche in INGLESE, 2-3 parole ciascuna, concrete e fotografabili (es. 'family christmas tree', 'christmas lights bokeh'): soggetti e atmosfere che servono a QUESTI contenuti. Niente marchi, niente persone famose"]}`, { maxTokens: 400 }).catch(() => ({ ricerche: [] }));
   // tre fonti, tutte con licenze che permettono l'uso commerciale: Pexels (se c'è la chiave gratuita), Openverse e Wikimedia Commons (solo CC0 e pubblico dominio)
   const cand = [], visti = new Set(), errori = [], UA = { 'user-agent': 'MomentoAgencyAI/1.0 (https://momentoproduzione.it; agenzia@momentoproduzione.it)' };
-  const pexels = env.PEXELS_API_KEY || cfg.PEXELS_API_KEY;
+  const pexels = env.PEXELS_API_KEY || cfg.PEXELS_API_KEY, pixabay = env.PIXABAY_API_KEY || cfg.PIXABAY_API_KEY;
   for (const r of (q.ricerche || []).slice(0, 5)) {
     const query = String(r).slice(0, 60);
+    // Pixabay (licenza Pixabay: uso commerciale libero, senza attribuzione): la fonte principale quando c'è la chiave gratuita
+    if (pixabay) try {
+      const x0 = await fetch('https://pixabay.com/api/?' + new URLSearchParams({ key: pixabay, q: query, image_type: 'photo', safesearch: 'true', per_page: '8', min_width: '1080' }));
+      if (!x0.ok) throw new Error('Pixabay ' + x0.status);
+      for (const x of (await x0.json()).hits || []) { const k = 'pb' + x.id; if (visti.has(k)) continue; visti.add(k);
+        cand.push({ nome: 'web-pb' + x.id + '.jpg', web: x.largeImageURL, miniatura: x.webformatURL, fonte: x.pageURL, licenza: 'Pixabay', autore: x.user || '', ricerca: r }); }
+    } catch (e) { errori.push(String(e.message || e)); }
     if (pexels) try {
       const x0 = await fetch('https://api.pexels.com/v1/search?' + new URLSearchParams({ query, per_page: '8', orientation: 'portrait' }), { headers: { Authorization: pexels } });
       if (!x0.ok) throw new Error('Pexels ' + x0.status);
@@ -180,6 +187,7 @@ async function fotoDalWeb(env, cfg, P) {
         cand.push({ nome: 'web-wm' + pg.pageid + '.jpg', web: ii.thumburl, miniatura: ii.thumburl, fonte: ii.descriptionurl, licenza: lic, autore: String(ii.extmetadata?.Artist?.value || '').replace(/<[^>]+>/g, '').slice(0, 80), ricerca: r }); }
     } catch (e) { errori.push(String(e.message || e)); }
   }
+  if (!pixabay && !pexels) errori.push('manca la chiave gratuita PIXABAY_API_KEY');
   if (!cand.length && errori.length) await log(env, null, 'analista', `📷 post #${P.id}: le fonti di foto libere non rispondono (${[...new Set(errori)].slice(0, 4).join(', ')})`, 'warn');
   // un po' da ogni ricerca, non tutte dalla prima
   const perR = {}; for (const c of cand) (perR[c.ricerca] = perR[c.ricerca] || []).push(c);
@@ -200,7 +208,7 @@ async function fasefoto(env, cfg, P) {
   if (!P.pcloud) {
     const viste = cfg.FOTO_WEB === 'no' ? [] : await fotoDalWeb(env, cfg, P).catch(() => []);
     await run(env, "UPDATE post_lavori SET foto=?, fase='contenuti', errore=NULL, tentativi=0, blocco_fino=NULL, aggiornato=? WHERE id=?", JSON.stringify(viste.length ? { web: true, totale: viste.length, foto: viste } : { nessuna: true, foto: [] }), ora(), P.id);
-    await log(env, null, 'analista', viste.length ? `📷 post #${P.id}: nessuna cartella del cliente, ho scelto ${viste.length} foto libere dal web (licenza CC0 o pubblico dominio)` : `post #${P.id}: nessuna cartella di foto e nessuna foto libera adatta sul web, i contenuti saranno grafici`);
+    await log(env, null, 'analista', viste.length ? `📷 post #${P.id}: nessuna cartella del cliente, ho scelto ${viste.length} foto libere dal web (licenza Pixabay, CC0 o pubblico dominio)` : `post #${P.id}: nessuna cartella di foto e nessuna foto libera adatta sul web, i contenuti saranno grafici`);
     return;
   }
   const daArchivio = !/code=/.test(P.pcloud);
