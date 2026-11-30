@@ -219,6 +219,25 @@ async function fasefoto(env, cfg, P) {
   await log(env, null, 'analista', `🔎 post #${P.id}: ${viste.length}/${tutte.length} foto guardate${finite ? `, ${viste.filter((v) => v.uso !== 'scarta').length} buone` : ''}`);
 }
 
+// SUL BINARIO: prima di impaginare, Chiara confronta ogni contenuto con la richiesta di Johnny (le sue parole).
+// Quello che è generico, vago o parla d'altro si riscrive da solo, fino a 2 volte. A Johnny arriva solo ciò che è in tema.
+async function sulBinario(env, cfg, P, lista) {
+  const richiesta = (String(P.brief || '').match(/RICHIESTA DI JOHNNY \(vincolante[^»]*«([^»]*)»/) || [])[1] || String(P.brief || '').slice(0, 1200);
+  const dati = (String(P.brief || '').match(/DATI DELL.EVENTO[^\n]*/g) || []).join('\n');
+  for (let giro = 1; giro <= 2 && lista.length; giro++) {
+    const sint = lista.map((x, i) => ({ i, tipo: x.tipo, titolo: x.titolo, slide: (x.slide || []).map((s) => [s.occhiello, s.titolo, s.testo].filter(Boolean).join(' · ')), caption: String(x.caption || '').slice(0, 500) }));
+    const v = await S.claude(cfg, 'Sei Chiara, social media manager e controllo qualità di AGENZIA MOMENTO AI. Sei severa: Johnny vuole contenuti che stanno sulla sua richiesta, concreti e dritti al punto.',
+      `RICHIESTA DI JOHNNY: «${richiesta}»\n${dati}\n\nCONTENUTI SCRITTI:\n${JSON.stringify(sint)}\n\nPer ogni contenuto decidi se è IN TEMA: parla esplicitamente di ciò che Johnny ha chiesto (se chiede di promuovere qualcosa, quella cosa è nominata nella prima slide o nel titolo e la caption dice come agire), è concreto (niente riflessioni generiche, niente frasi vaghe), non inventa dati. Rispondi SOLO JSON: {"verdetti": [{"i": 0, "in_tema": true, "perche": "1 frase se false"}]}`, { maxTokens: 1500 }).catch(() => null);
+    const fuori = (v?.verdetti || []).filter((x) => x && x.in_tema === false && lista[x.i]);
+    if (!fuori.length) { if (giro > 1) await log(env, null, 'smm', `✅ post #${P.id}: dopo la correzione tutti i contenuti sono sulla richiesta`); return lista; }
+    await log(env, null, 'smm', `🎯 post #${P.id}: ${fuori.length} ${fuori.length === 1 ? 'contenuto era fuori tema' : 'contenuti erano fuori tema'} (${fuori.map((x) => String(x.perche || '').slice(0, 70)).join(' · ').slice(0, 220)}): li riscrivo`);
+    const nuovi = await S.claude(cfg, 'Sei Pietro con Giulia di AGENZIA MOMENTO AI. Riscrivi i contenuti bocciati dal controllo qualità perché stiano sulla richiesta di Johnny: stesso formato JSON di ogni contenuto (stessi campi: tipo, tema, titolo, slide con modello/titolo/occhiello/enfasi/testo/foto, storie, caption, hashtag, alt), stesso numero di slide e di storie.',
+      `RICHIESTA DI JOHNNY: «${richiesta}»\n${dati}\nBRIEFING COMPLETO:\n${String(P.brief || '').slice(0, 6000)}\n\nDA RISCRIVERE (con il motivo della bocciatura):\n${JSON.stringify(fuori.map((x) => ({ motivo: x.perche, contenuto: lista[x.i] })))}\n\nRegole: il soggetto è ciò che Johnny ha chiesto, nominato chiaramente; concreto e dritto al punto; usa solo i dati veri; idee diverse dagli altri contenuti della serie (${lista.map((x) => '«' + String(x.titolo || '').slice(0, 50) + '»').join(', ')}). Rispondi SOLO JSON: {"post": [i contenuti riscritti, nello stesso ordine]}`, { maxTokens: 12000 }).catch(() => null);
+    (nuovi?.post || []).forEach((np, k) => { const f = fuori[k]; if (f && np && (np.slide || []).length) lista[f.i] = { ...lista[f.i], ...np }; });
+  }
+  return lista;
+}
+
 // ------------------------------------------------------------------ 4. Pietro scrive i caroselli, Giulia caption e hashtag
 async function faseContenuti(env, cfg, P) {
   const C = P.cliente_id ? await cliente(env, P.cliente_id) : await clientePerNome(env, P.cliente).catch(() => null);
@@ -269,6 +288,7 @@ Rispondi SOLO JSON:
   let tolti = 0;
   for (const x of out.post || []) { const prima = JSON.stringify(x); x.caption = pulito(x.caption); for (const s of [...(x.slide || []), ...(x.storie || [])]) { s.titolo = pulito(s.titolo); s.testo = pulito(s.testo); } if (JSON.stringify(x) !== prima) tolti++; }
   if (tolti) await log(env, null, 'caroselli', `🧹 post #${P.id}: tolti i segnaposto da ${tolti} contenuti (dati che non erano né nella richiesta né nella copertina)`, 'warn');
+  out.post = await sulBinario(env, cfg, P, out.post || []);
   for (const p of out.post || []) if (p.tipo === 'post' && (p.slide || []).length > 1) p.slide = [{ ...p.slide[0], testo: p.slide[0].testo || p.slide[p.slide.length - 1].testo }]; // un post singolo è UNA immagine
   if (!/profilo instagram/i.test(P.cliente || '')) for (const p of out.post || []) for (const s of p.storie || []) for (const k of ['titolo', 'testo']) if (s[k]) s[k] = String(s[k]).replace(/\bnel mio feed\b/gi, 'nel nostro feed').replace(/\bmio profilo\b/gi, 'nostro profilo');
   const post = (out.post || []).slice(0, P.numero).map((p, i) => ({ ...p, ...(senzaStorie ? { storie: [] } : nStorie ? { storie: (p.storie || []).slice(0, nStorie) } : {}), n: i + 1, stato: 'da_approvare' }));

@@ -402,6 +402,9 @@ export async function eseguiPiano(env, out, testo, clienteId, origine = '', riun
   // il calendario chiesto da Johnny (giorni di uscita, storie per contenuto) segue ogni lavoro che nasce dalla richiesta
   const calL = (String(testo || '').match(BLOCCO_CAL) || [])[0];
   if (calL) { for (const k of [['reel', 'prompt'], ['post', 'brief'], ['avatar', 'note']]) if (out[k[0]] && !BLOCCO_CAL.test(String(out[k[0]][k[1]] || ''))) out[k[0]][k[1]] = String(out[k[0]][k[1]] || '') + '\n' + calL; }
+  // LA RICHIESTA DI JOHNNY, parola per parola, in testa a ogni lavoro: è il binario. Il briefing della riunione la spiega, non la sostituisce.
+  { const parole = String(testo || '').split(/\n\[|\nDATI DELL.EVENTO/)[0].replace(/^(?:Cliente: [^\n]*?\. |Per il mio profilo: )/, '').replace(/^\d+ (?:post|carosell[oi]|reel)(?: \+ \d+ (?:post|carosell[oi]|reel))* su /, '').trim().slice(0, 1500);
+    if (parole) for (const k of [['reel', 'prompt'], ['post', 'brief'], ['avatar', 'note']]) if (out[k[0]] && !String(out[k[0]][k[1]] || '').includes('RICHIESTA DI JOHNNY (vincolante)')) out[k[0]][k[1]] = `RICHIESTA DI JOHNNY (vincolante: ogni contenuto deve servire QUESTA richiesta e nient'altro; il resto del briefing è solo il modo di farlo): «${parole}»\n` + String(out[k[0]][k[1]] || ''); }
   // evento del gestionale: indicato in Nuovo ([EVENTO DAL GESTIONALE: id]) o riconosciuto dalle parole della richiesta
   { const idE = (String(testo || '').match(/\[EVENTO DAL GESTIONALE: ([\w-]+)\]/) || [])[1];
     const E = idE ? (await eventiGestionale(env, { tutti: true, id: idE }).catch(() => []))[0] : !/DATI DELL.EVENTO/.test(testo || '') ? await eventoPerTesto(env, testo) : null;
