@@ -264,7 +264,11 @@ async function faseRicerca(env, cfg, L) {
   }
   const unici = new Set();
   scelti.splice(0, scelti.length, ...scelti.filter((v) => { const k = `${v.piattaforma}:${v.id}`; return !unici.has(k) && unici.add(k); }));
-  if (!scelti.length) throw new Error('nessun video di riferimento trovato: controlla le chiavi in Impostazioni');
+  if (!scelti.length) { // le piattaforme non rispondono (es. credito Apify finito): il reel si fa lo stesso, con lo stile scelto e il manuale
+    await run(env, "UPDATE lavori SET candidati=?, riferimenti='[]', motore_visto=NULL WHERE id=?", JSON.stringify(perFonte), L.id);
+    await log(env, L.id, 'direttore', '⚠️ nessun reel di riferimento dalle piattaforme (chiavi o credito finiti): vado avanti con lo stile scelto, senza riferimenti', 'warn');
+    return;
+  }
   const riferimenti = scelti.map((v) => ({ video: v, stato: 'da_guardare' }));
   await run(env, 'UPDATE lavori SET candidati=?, riferimenti=?, motore_visto=NULL WHERE id=?', JSON.stringify(perFonte), JSON.stringify(riferimenti), L.id);
   await log(env, L.id, 'direttore', `scelgo ${riferimenti.length} reel da far guardare a Iris`);
@@ -274,6 +278,7 @@ async function faseRicerca(env, cfg, L) {
 // Qui si riempie dalla cache quello che è già stato visto e si aspetta il resto.
 async function faseRiferimenti(env, cfg, L) {
   const rif = J(L.riferimenti, []);
+  if (!rif.length) return true; // nessun riferimento trovato: si passa alle clip
   if (!L.motore_visto) {
     let gia = 0;
     for (const r of rif) {
@@ -377,7 +382,17 @@ export const FONTI = {
 
 async function faseClip(env, cfg, L) {
   const fonte = FONTI[L.fonte || 'pcloud'] || FONTI.pcloud;
-  if (!fonte.pronta(L)) { await log(env, L.id, 'analista', 'nessun girato collegato: preparo scheda e lista delle riprese'); return true; }
+  if (!fonte.pronta(L) && !J(L.stile, null)?.avatar && !/profilo instagram/i.test(String(L.prompt || '').slice(0, 120)) && cfg.CLIP_LIBERE !== 'no') {
+    // un reel di un cliente senza girato: si riprova con le clip libere di Pixabay prima di chiedere riprese
+    const { clipLibere } = await import('./agenzia.js');
+    const libere = await clipLibere(env, cfg, L.prompt).catch(() => []);
+    if (libere.length) {
+      await run(env, "UPDATE lavori SET pcloud=?, fonte='url', aggiornato=? WHERE id=?", JSON.stringify(libere), ora(), L.id);
+      await log(env, L.id, 'regia', `🎞 nessun girato del cliente: ho trovato ${libere.length} clip libere da Pixabay (uso commerciale consentito)`);
+      return faseClip(env, cfg, { ...L, pcloud: JSON.stringify(libere), fonte: 'url' });
+    }
+  }
+  if (!(FONTI[L.fonte || 'pcloud'] || FONTI.pcloud).pronta(L)) { await log(env, L.id, 'analista', 'nessun girato collegato: preparo scheda e lista delle riprese'); return true; }
   let clip = J(L.clip, null);
   if (!clip) {
     const lista = await fonte.elenca(L, env);
