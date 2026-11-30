@@ -388,6 +388,17 @@ export async function eseguiPiano(env, out, testo, clienteId, origine = '', riun
   if (/SENZA STORIE/.test(String(testo)) && out.post && !/SENZA STORIE/.test(String(out.post.brief || ''))) out.post.brief = String(out.post.brief || '') + '\nSENZA STORIE.';
   const stL = stileDelLavoro(testo);
   if (stL) { for (const k of [['reel', 'prompt'], ['post', 'brief'], ['avatar', 'note']]) if (out[k[0]] && !BLOCCO_STILE.test(String(out[k[0]][k[1]] || ''))) out[k[0]][k[1]] = String(out[k[0]][k[1]] || '') + '\n' + stL.blocco; }
+  { const capo = (String(testo || '').match(/^(?:Cliente: [^\n]*?\. |Per il mio profilo: )((?:\d+ (?:post|carosell[oi]|reel)(?: \+ )?)+)/) || [])[1];
+    if (capo) {
+      const n = (re) => Number((capo.match(re) || [])[1]) || 0, nP = n(/(\d+) post/), nC = n(/(\d+) carosell/), nR = n(/(\d+) reel/);
+      if (nP + nC > 0) {
+        out.post = out.post?.brief ? out.post : { brief: String(testo || '') };
+        out.post.numero = nP + nC; out.post.tipo = nP && nC ? 'misto' : nP ? 'post' : 'carosello';
+        out.post.brief = `NUMERI DECISI DA JOHNNY (non si cambiano): ${nP ? nP + ' post singoli (una sola immagine ciascuno)' : ''}${nP && nC ? ' e ' : ''}${nC ? nC + ' caroselli' : ''}. ` + out.post.brief;
+      } else if (out.post) { await log(env, null, 'capo', '✂️ la riunione aveva aggiunto post o caroselli che Johnny non ha chiesto: tolti'); out.post = null; }
+      if (nR > 0) { if (out.avatar?.argomento) out.avatar.numero = nR; }
+      else if (out.avatar || out.reel) { await log(env, null, 'capo', '✂️ la riunione aveva aggiunto reel che Johnny non ha chiesto: tolti'); out.avatar = null; out.reel = null; }
+    } }
   // il calendario chiesto da Johnny (giorni di uscita, storie per contenuto) segue ogni lavoro che nasce dalla richiesta
   const calL = (String(testo || '').match(BLOCCO_CAL) || [])[0];
   if (calL) { for (const k of [['reel', 'prompt'], ['post', 'brief'], ['avatar', 'note']]) if (out[k[0]] && !BLOCCO_CAL.test(String(out[k[0]][k[1]] || ''))) out[k[0]][k[1]] = String(out[k[0]][k[1]] || '') + '\n' + calL; }

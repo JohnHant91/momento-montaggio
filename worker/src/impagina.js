@@ -92,9 +92,12 @@ export function slideHTML({ slide, i, totale, stile, logo, profilo, tema, firma,
   // GRAFICA RICCA: il lavoro ha una copertina di stile → fondo fotografico sfocato, cornice, nastro, corsivo calligrafico, schede
   const R = stile?.ricco || null, chiaro0 = T.chiaro;
   const famiglie = [...new Set([ft, fx, ...(R ? ['Great Vibes'] : [])])].map((f) => 'family=' + FONT[f]).join('&');
-  const m = modelloPer(slide, i, totale);
+  // nella grafica ricca i modelli "scheda social" (nota) ed "editoriale" stonano con cornice e fondo fotografico: diventano slide di testo centrate
+  const m0 = modelloPer(slide, i, totale), m = R && ['nota', 'editoriale'].includes(m0) ? (i === 0 ? 'copertina_titolo' : 'testo') : m0;
   const enf = R && slide.enfasi && String(slide.titolo || '').includes(String(slide.enfasi)) && String(slide.enfasi).length < String(slide.titolo).length ? String(slide.enfasi) : null;
-  const titolo = '<span class="tt">' + (enf ? esc(slide.titolo).replace(esc(enf), '<i class="rc-sc">' + esc(enf) + '</i>').replace(/<\/i>\s*([?!.,…]+)\s*$/, '$1</i>') : esc(slide.titolo)) + '</span>', testo = esc(slide.testo);
+  // il corsivo grande va a capo da solo SOLO se chiude il titolo; in mezzo o all'inizio resta nella riga (altrimenti il titolo si spezza: "La / luce / si accende")
+  const tEsc = esc(slide.titolo), eEsc = enf ? esc(enf) : '', inFondo = enf && new RegExp(eEsc.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*[?!.,…]*\\s*$').test(tEsc);
+  const titolo = '<span class="tt">' + (enf ? tEsc.replace(eEsc, '<i class="rc-sc' + (inFondo ? '' : ' rc-in') + '">' + eEsc + '</i>').replace(/<\/i>\s*([?!.,…]+)\s*$/, '$1</i>') : tEsc) + '</span>', testo = esc(slide.testo);
   const foto = slide.foto ? `{{FOTO:${slide.foto}}}` : null;
   const logoTag = logo ? `<img class="logo" src="{{LOGO}}">` : '';
   const due = (n) => String(n).padStart(2, '0');
@@ -229,11 +232,13 @@ body::before,body::after{content:'';position:absolute;pointer-events:none}
 .rc .pieno,.rc .centro{align-items:center;text-align:center;padding-left:120px;padding-right:120px}.rc .fit{align-items:center}.rc ul{text-align:left}.rc p{margin-left:auto;margin-right:auto}
 .rc h1,.rc h2{font-weight:500;line-height:1.1;letter-spacing:-.01em;text-transform:none}
 .rc-sc{display:block;font-family:'Great Vibes',cursive;font-style:normal;font-weight:400;font-size:1.55em;line-height:1;letter-spacing:0;color:var(--sc);padding:.1em 0 .04em;text-transform:none}
+.rc-sc.rc-in{display:inline;font-size:1.3em;line-height:.8;padding:0 .06em}
 .rc-oc{display:inline-block;background:var(--ob);color:var(--ot);font-size:27px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;padding:15px 46px;margin-bottom:38px;clip-path:polygon(0 0,100% 0,calc(100% - 18px) 50%,100% 100%,0 100%,18px 50%)}
 .rc-dv{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:30px;color:var(--sc);width:100%}.rc-dv i{width:120px;border-top:2px solid currentColor;opacity:.6}
 .rc .barra,.rc .forma,.rc .ghost,.rc .virg{display:none}.rc .ico-box{border-radius:50%;margin-left:auto;margin-right:auto}.rc .logo.grande{margin-left:auto;margin-right:auto}
 .rc .profilo{font-size:42px;padding:26px 56px;box-shadow:0 20px 44px -20px rgba(0,0,0,.55)}.rc .capo{left:96px;right:96px;top:84px}.rc .piede{left:96px;right:96px;bottom:78px}.rc .scorri{right:96px;bottom:74px}
 .rc.t-rivista .pieno h2::after{display:none}.rc.t-morbido .pieno{background:rgba(255,255,255,.9)}.rc.t-linee::before,.rc.t-linee::after,.rc.t-lusso::before{display:none}
+${storia && R ? '.rc .pieno,.rc .centro{zoom:1.16}' : ''}
 ${storia ? `html,body{height:1920px}.scorri,.piede,.capo{display:none}.centro,.pieno{padding-top:300px;padding-bottom:400px}.basso{bottom:430px}.logo{top:280px}.t-linee::before{top:250px}.t-linee::after{bottom:350px}.t-morbido .pieno{inset:300px 60px 400px;padding:76px 64px}.ghost{top:330px}` : ''}</style></head><body class="t-${tm}${rc ? ' rc' : ''}" style="--a:${T.accento};--v:${accentoVero};--s:${T.scuro};--c:${T.chiaro};--t:${colTesto};--ta:${suColore(T.accento)}${varRc}">${corpo}<script>(function(){function fit(){var b=document.querySelector('.pieno,.centro');if(!b)return;var w=document.createElement('div');w.className='fit';while(b.firstChild)w.appendChild(b.firstChild);b.appendChild(w);var cs=getComputedStyle(b);var alto=b.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);for(var z=1.7;z>=0.55;z-=0.05){w.style.zoom=z;if(w.getBoundingClientRect().height<=alto*0.9&&w.scrollWidth*z<=b.clientWidth)break;}}if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);else fit();})();</script></body></html>`;
 }
 
