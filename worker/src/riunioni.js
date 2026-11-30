@@ -359,8 +359,14 @@ export async function avanzaRiunioni(env) {
   // una partenza automatica interrotta a metà (worker fermato) non lascia la riunione bloccata: torna alle proposte da scegliere
   await run(env, "UPDATE riunioni SET stato='proposte' WHERE stato='avvio' AND aggiornato < ?", new Date(Date.now() - 10 * 60e3).toISOString()).catch(() => {});
   // proposte approvate da Johnny: si producono qui, una alla volta, fuori dal clic
+  // partenza interrotta (worker fermato a metà): se la serie dei post esiste già è partita, altrimenti si riprova
+  for (const D of await all(env, "SELECT id FROM riunioni WHERE stato='produco' AND aggiornato < ?", new Date(Date.now() - 15 * 60e3).toISOString()).catch(() => [])) {
+    const fatto = await one(env, 'SELECT id FROM post_lavori WHERE riunione_id=? LIMIT 1', D.id).catch(() => null);
+    await run(env, "UPDATE riunioni SET stato=?, aggiornato=? WHERE id=? AND stato='produco'", fatto ? 'decisa' : 'da_avviare', ora(), D.id);
+  }
   for (const D of await all(env, "SELECT * FROM riunioni WHERE stato='da_avviare' ORDER BY id LIMIT 2").catch(() => [])) {
-    const Rd = await one(env, "UPDATE riunioni SET stato='proposte', aggiornato=? WHERE id=? AND stato='da_avviare' RETURNING *", ora(), D.id);
+    // stato 'produco' mentre parte: le proposte NON ricompaiono in Approvazioni e un secondo clic non fa partire niente
+    const Rd = await one(env, "UPDATE riunioni SET stato='produco', aggiornato=? WHERE id=? AND stato='da_avviare' RETURNING *", ora(), D.id);
     if (!Rd) continue;
     try { await scegli(env, Rd, Number(Rd.scelta) || 0, Rd.modifica || ''); }
     catch (e) { await run(env, "UPDATE riunioni SET stato='da_avviare', errore=?, aggiornato=? WHERE id=?", String(e.message || e).slice(0, 300), ora(), D.id); await log(env, null, 'capo', `⚠️ produzione della richiesta #${D.id} non partita: ${String(e.message || e).slice(0, 200)} (riprovo)`, 'warn'); }
@@ -441,11 +447,11 @@ export async function apiRiunioni(req, env, p, m, json) {
       for (const x of tocca) await run(env, 'DELETE FROM post_lavori WHERE id=?', x.id);
       if (es.piano) await run(env, "DELETE FROM avatar_piani WHERE id=? AND (video IS NULL OR video='[]' OR video='null')", es.piano).catch(() => {});
       for (const i of es.incarichi || []) await run(env, "UPDATE incarichi SET stato='annullato', aggiornato=? WHERE id=? AND stato<>'fatto'", ora(), i).catch(() => {});
-      await run(env, "UPDATE riunioni SET stato='proposte' WHERE id=?", R.id);
-      await log(env, null, 'capo', `🔁 riunione #${R.id}: Johnny cambia proposta (da ${Number(R.scelta) + 1} a ${idx + 1}): fermati ${tocca.length} lavori della scelta precedente`);
-      return json(await scegli(env, { ...R, stato: 'proposte' }, idx, String(d.modifica || '').trim().slice(0, 3000)));
+      await run(env, "UPDATE riunioni SET stato='da_avviare', scelta=?, modifica=?, aggiornato=? WHERE id=?", idx, String(d.modifica || '').trim().slice(0, 3000) || null, ora(), R.id);
+      await log(env, null, 'capo', `🔁 riunione #${R.id}: Johnny cambia proposta (da ${Number(R.scelta) + 1} a ${idx + 1}): fermati ${tocca.length} lavori della scelta precedente, parte la nuova`);
+      return json({ ok: true, messaggio: 'Cambiata: la nuova produzione parte entro un minuto.' });
     }
-    if (R.stato === 'da_avviare') return json({ ok: true, messaggio: 'Approvata: la produzione sta partendo.' });
+    if (R.stato === 'da_avviare' || R.stato === 'produco') return json({ ok: true, messaggio: 'Approvata: la produzione sta partendo.' });
     if (R.stato !== 'proposte') return json({ errore: 'la riunione non è ancora finita' }, 400);
     // si registra la scelta e si risponde subito: la produzione parte in background (il giro successivo), mai due volte
     const ok = await one(env, "UPDATE riunioni SET stato='da_avviare', scelta=?, modifica=?, blocco_fino=NULL, aggiornato=? WHERE id=? AND stato='proposte' RETURNING id", idx, String(d.modifica || '').trim().slice(0, 3000) || null, ora(), R.id);
