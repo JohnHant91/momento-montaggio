@@ -205,7 +205,7 @@ Rispondi SOLO JSON:
  "tipologie": [{"nome": "nome breve della tipologia o dello stile", "come_e_fatta": "grafica, struttura e tono, in 1-2 frasi", "perche_funziona": "1 frase", "limiti": "quando non conviene", "esempio": "chi la usa o dove l'hai vista", "fonte": "url"}]}
 Da 12 a 18 spunti, di ALMENO 6 tipi diversi: i problemi sono solo uno dei tipi. Da 3 a 6 dati. Da 5 a 8 tipologie DAVVERO diverse tra loro.`, shorts.length >= 5 ? 4 : 6); // con gli Shorts di YouTube bastano meno ricerche web (si pagano)
     if (!st || !(st.spunti || []).length) throw new Error('la ricerca non ha trovato materiale su questo argomento');
-    await run(env, 'UPDATE riunioni SET ricerca=?, blocco_fino=NULL, tentativi=0, aggiornato=? WHERE id=?', JSON.stringify({ ...st, fonti: [...fonti.entries()].slice(0, 25).map(([u, t]) => ({ u, t })) }), ora(), R.id);
+    await run(env, 'UPDATE riunioni SET ricerca=?, blocco_fino=NULL, tentativi=0, aggiornato=? WHERE id=?', JSON.stringify({ ...st, shorts: shorts.map((v) => ({ url: v.url, titolo: v.titolo, autore: v.autore, views: v.views })), fonti: [...fonti.entries()].slice(0, 25).map(([u, t]) => ({ u, t })) }), ora(), R.id);
     await log(env, null, 'ricerca', `🔎 riunione #${R.id}: studio fatto${shorts.length ? ` (con ${shorts.length} Shorts di YouTube)` : ''}, ${(st.spunti || []).length} spunti (${[...new Set((st.spunti || []).map((x) => x.tipo))].length} tipi diversi) ${(st.dati || []).length} dati di settore e ${(st.tipologie || []).length} tipologie di contenuto (${(st.tipologie || []).map((x) => x.nome).filter(Boolean).slice(0, 8).join(', ')}) da ${fonti.size} fonti`);
     return;
   }
