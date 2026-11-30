@@ -824,14 +824,14 @@ export async function eventoPerTesto(env, testo) {
 // CLIP LIBERE DA PIXABAY: un reel di un cliente senza girato (niente cartella in Archivio, niente pCloud) non si ferma più.
 // Si cercano clip con licenza Pixabay (uso commerciale libero, senza attribuzione), l'occhio dell'agenzia guarda le anteprime
 // e scarta volti riconoscibili e contesti fuori luogo; poi il montatore le monta come le clip di Johnny.
-export async function clipLibere(env, cfg, prompt, quante = 14, usate = new Set()) {
+export async function clipLibere(env, cfg, prompt, quante = 14, usate = new Set(), lavoroId = null) {
   const key = env.PIXABAY_API_KEY || cfg.PIXABAY_API_KEY; if (!key) return [];
   const q = await S.claude(cfg, 'Sei il direttore della fotografia di AGENZIA MOMENTO AI. Scegli le parole per cercare clip video d\'archivio libere per un reel.',
-    `REEL DA FARE:\n${String(prompt).slice(0, 3000)}\n\nRispondi SOLO JSON: {"ricerche": ["6 ricerche in INGLESE, 1-3 parole, concrete e filmabili che servono a QUESTO reel; niente marchi. Almeno 4 su 6 SENZA persone in primo piano (oggetti, luci, mani, ambienti, dettagli, natura), perché le clip con volti riconoscibili vengono scartate"]}`, { maxTokens: 300 }).catch(() => ({ ricerche: [] }));
+    `REEL DA FARE:\n${String(prompt).slice(0, 3000)}\n\nRispondi SOLO JSON: {"ricerche": ["8 ricerche in INGLESE, 1-3 parole, concrete e filmabili che servono a QUESTO reel (al suo gancio, alla sua storia, alla sua chiusura); niente marchi; tutte diverse tra loro. Almeno 5 su 8 SENZA persone in primo piano (oggetti, luci, mani, ambienti, dettagli, natura), perché le clip con volti riconoscibili vengono scartate"]}`, { maxTokens: 300 }).catch(() => ({ ricerche: [] }));
   const cand = [], visti = new Set(), errori = [];
-  for (const r of (q.ricerche || []).slice(0, 6)) {
+  for (const r of (q.ricerche || []).slice(0, 8)) {
     try {
-      const uV = 'https://pixabay.com/api/videos/?' + new URLSearchParams({ key, q: String(r).slice(0, 80), safesearch: 'true', per_page: '8', video_type: 'film' });
+      const uV = 'https://pixabay.com/api/videos/?' + new URLSearchParams({ key, q: String(r).slice(0, 80), safesearch: 'true', per_page: '12', video_type: 'film' });
       let x0 = await fetch(uV); if (x0.status === 429) { await new Promise((z) => setTimeout(z, 2500)); x0 = await fetch(uV); }
       if (!x0.ok) { errori.push('Pixabay ' + x0.status); continue; }
       for (const v of (await x0.json()).hits || []) {
@@ -843,14 +843,22 @@ export async function clipLibere(env, cfg, prompt, quante = 14, usate = new Set(
   }
   // l'occhio guarda le anteprime (una per clip) e tiene solo quelle adatte
   const imm = [];
-  for (const c of cand.slice(0, 24)) { try { const b = await fetch(c.anteprima); if (!b.ok) continue; const u8 = new Uint8Array(await b.arrayBuffer()); if (u8.byteLength > 2e6) continue; let s = ''; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode(...u8.subarray(i, i + 32768)); imm.push({ cosa: 'clip-' + c.id, jpeg: btoa(s) }); } catch (_) {} }
+  for (const c of cand.slice(0, 36)) { try { const b = await fetch(c.anteprima); if (!b.ok) continue; const u8 = new Uint8Array(await b.arrayBuffer()); if (u8.byteLength > 2e6) continue; let s = ''; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode(...u8.subarray(i, i + 32768)); imm.push({ cosa: 'clip-' + c.id, jpeg: btoa(s) }); } catch (_) {} }
   let ok = new Set(cand.map((c) => 'clip-' + c.id));
   if (imm.length) {
     const v = await S.visioneEconomica(cfg, 'Sei l\'occhio di AGENZIA MOMENTO AI: scegli clip d\'archivio per un reel di un cliente. Scarta quelle con volti riconoscibili in primo piano, scritte o marchi, contesti estranei o delicati (divise, armi, politica, religione, ospedali), e quelle fuori tema o brutte.',
       `REEL: ${String(prompt).slice(0, 1500)}\nPer ogni anteprima rispondi SOLO JSON: {"clip": [{"nome": "nome esatto", "tieni": true, "cosa": "cosa si vede"}]}`, imm, 2500).catch(() => null);
     if (v?.clip) ok = new Set(v.clip.filter((x) => x.tieni).map((x) => x.nome));
   }
-  const scelte = cand.filter((c) => ok.has('clip-' + c.id)).slice(0, quante); for (const c of scelte) usate.add(c.id);
+  // OGNI CLIP UNA VOLTA SOLA: una clip di Pixabay presa da un reel non va in un altro per 45 giorni (prima i 3 reel di Natale
+  // avevano le stesse clip ed erano uguali). La prenotazione è atomica: due reel che cercano insieme non prendono la stessa clip
+  const scelte = [];
+  for (const c of cand.filter((c) => ok.has('clip-' + c.id))) {
+    if (scelte.length >= quante) break;
+    const pr = await one(env, "INSERT INTO cache_analisi (chiave, dati, quando) VALUES (?,?,?) ON CONFLICT(chiave) DO UPDATE SET dati=excluded.dati, quando=excluded.quando WHERE cache_analisi.quando < ? OR cache_analisi.dati = excluded.dati RETURNING chiave",
+      'pixabay:' + c.id, 'lavoro ' + (lavoroId || '?'), ora(), new Date(Date.now() - 45 * 864e5).toISOString()).catch(() => ({ chiave: 1 }));
+    if (pr) { scelte.push(c); usate.add(c.id); }
+  }
   await log(env, null, 'regia', `🎞 clip libere: ${(q.ricerche || []).length} ricerche, ${cand.length} trovate, ${imm.length} guardate, ${scelte.length} tenute${errori.length ? ' · errori: ' + [...new Set(errori)].join(', ') : ''}`, scelte.length ? 'info' : 'warn');
   return scelte.map((c) => ({ nome: `pixabay_${c.id}.mp4`, url: c.url, durata: c.durata }));
 }
@@ -878,10 +886,11 @@ export async function clipHeygen(env, cfg, prompt, quante = 6) { // 6 scene da 8
 }
 // le clip di chi non ha girato: PRIMA le clip libere e gratuite di Pixabay; se non bastano per un reel vero di 40 s
 // (meno di 6 clip diverse) si aggiungono scene AI di HeyGen, che si pagano, insieme alle clip libere trovate
-export async function clipSenzaGirato(env, cfg, prompt, usate, niente_AI = false) {
-  const libere = await clipLibere(env, cfg, prompt, 14, usate).catch(() => []);
-  if (libere.length >= 6 || niente_AI || cfg.CLIP_AI === 'no') return libere;
-  const h = await clipHeygen(env, cfg, prompt, Math.max(4, 8 - libere.length)).catch(() => []);
+export async function clipSenzaGirato(env, cfg, prompt, usate, niente_AI = false, lavoroId = null) {
+  // un reel vero di almeno 40 s ha bisogno di almeno 8 clip DIVERSE (pezzi da 3-5 s, mai la stessa inquadratura due volte)
+  const libere = await clipLibere(env, cfg, prompt, 14, usate || new Set(), lavoroId).catch(() => []);
+  if (libere.length >= 8 || niente_AI || cfg.CLIP_AI === 'no') return libere;
+  const h = await clipHeygen(env, cfg, prompt, Math.max(3, 10 - libere.length)).catch(() => []);
   return [...libere, ...h];
 }
 // la fase clip ritira i video HeyGen finiti: true = tutti pronti (o scartati), false = ancora in generazione

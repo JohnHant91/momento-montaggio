@@ -417,7 +417,7 @@ async function faseClip(env, cfg, L) {
     if (!(await ritiraHeygen(env, cfg, L))) return false;
     L = await one(env, 'SELECT * FROM lavori WHERE id=?', L.id);
     if (!J(L.pcloud, []).some((v) => v?.url)) {
-      const libere = await clipLibere(env, cfg, L.prompt).catch(() => []);
+      const libere = await clipLibere(env, cfg, L.prompt, 14, new Set(), L.id).catch(() => []);
       await run(env, 'UPDATE lavori SET pcloud=?, aggiornato=? WHERE id=?', libere.length ? JSON.stringify(libere) : null, ora(), L.id);
       L = await one(env, 'SELECT * FROM lavori WHERE id=?', L.id);
     }
@@ -427,8 +427,8 @@ async function faseClip(env, cfg, L) {
     // un reel di un cliente senza girato: si riprova con le clip libere di Pixabay prima di chiedere riprese
     const { clipSenzaGirato } = await import('./agenzia.js');
     const giaAI = await env.VIDEO.get('clipai-' + L.id); // le scene AI si pagano: una sola generazione per reel
-    if (!giaAI) await env.VIDEO.put('clipai-' + L.id, '1', { expirationTtl: 30 * 86400 });
-    const libere = await clipSenzaGirato(env, cfg, L.prompt, undefined, !!giaAI).catch(() => []);
+    const libere = await clipSenzaGirato(env, cfg, L.prompt, undefined, !!giaAI, L.id).catch(() => []);
+    if (!giaAI && libere.some((v) => v?.heygen)) await env.VIDEO.put('clipai-' + L.id, '1', { expirationTtl: 30 * 86400 }); // segnata solo se l'AI è stata usata davvero
     if (libere.length) {
       await run(env, "UPDATE lavori SET pcloud=?, fonte='url', aggiornato=? WHERE id=?", JSON.stringify(libere), ora(), L.id);
       return faseClip(env, cfg, { ...L, pcloud: JSON.stringify(libere), fonte: 'url' });
@@ -1178,6 +1178,10 @@ almeno metà dei pezzi da clip diverse o da momenti diversi delle stesse clip (l
       const maxT = Math.floor(durTot / 5) + 1, prima2 = piano.titoli.length;
       piano.titoli = piano.titoli.slice(0, maxT).map((t) => ({ ...t, testo: corte(t.testo), stile: t0.stile, font: t0.font, animazione: t0.animazione, unita: t0.unita }));
       if (prima2 > piano.titoli.length) note.push(`${prima2 - piano.titoli.length} titoli di troppo tolti`);
+      // IL GANCIO SI LEGGE SUBITO: la frase del primo secondo entra intera dal fotogramma 0 (prima arrivava lettera per lettera
+      // e a 0,5 s si leggeva «QUANTI…»), tutta insieme, con un'entrata breve; resta almeno 2,5 s
+      const g = piano.titoli.find((t) => Number(t.da) < 1.5);
+      if (g) { g.da = 0; g.unita = 'riga'; if (!g.animazione || /lung|rimbalzo/.test(g.animazione)) g.animazione = 'dissolvi_su'; if (g.stile === 'macchina') g.stile = 'impatto'; g.a = Math.max(Number(g.a) || 0, 2.5); g.gancio = true; }
     }
     const st0 = S2.find((x) => x.testo)?.testo; let scr = 0;
     S2.forEach((x, k) => {
@@ -1196,6 +1200,8 @@ almeno metà dei pezzi da clip diverse o da momenti diversi delle stesse clip (l
     if (note.length) await log(env, L.id, 'regista', 'controllo delle regole di montaggio: ' + note.join(' · '));
   }
   const versione = (prima?.versione || 0) + 1;
+  // regola 4 anche al montaggio: se il montatore toglie o accorcia pezzi (mossi, tagli sul gesto) deve riallungare fino a 40 s
+  if (!eAvatar && formato === 'montaggio') piano.durata_minima = DURATA_MIN_REEL;
   // Chiara ripassa titoli, copertina e caption prima del montaggio: la sua nota arriva a Johnny con il reel
   const notaChiara = await ripassoChiara(env, cfg, Ccl, 'reel', { titoli: (piano.titoli || []).map((t) => t.testo || t), copertina: piano.copertina?.testo, caption: piano.caption || p.caption, chiusura: piano.chiusura?.testo || p.chiusura }).catch(() => null);
   // il verso che Johnny ha dato a una clip ("girala") vale anche per i montaggi dopo: non deve ridirlo

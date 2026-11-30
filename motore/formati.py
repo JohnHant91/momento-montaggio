@@ -1306,6 +1306,8 @@ class MontatoreCompleto(TalkingHead):
             return min(voti) if voti else (99, 99, vicino)
 
         cambiati, spostati = 0, 0
+        for s in segmenti:
+            s.setdefault("_pianificata", float(s["durata"]))
         for k, s in enumerate(segmenti):
             vel = 0.5 if s.get("rallenty") else float(s.get("velocita", 1) or 1)
             serve = float(s["durata"]) * vel
@@ -1386,6 +1388,83 @@ class MontatoreCompleto(TalkingHead):
                 self.qc.append(f"pezzo {s.get('nome') or ''} trema in ogni tratto: servono altre riprese")
             tolti = []
         self.avvisa("editor", f"controllo il girato: {spostati} pezzi spostati sul tratto fermo, {cambiati} clip mosse sostituite con altre riprese" + (f", {len(tolti)} pezzi mossi tolti" if tolti else ""))
+        self.allunga_al_minimo(segmenti, riserve, usati, migliore)
+
+    def allunga_al_minimo(self, segmenti, riserve, usati, migliore):
+        """REGOLA 4 DI JOHNNY: il reel dura ALMENO durata_minima secondi (40). Se la scelta dei tratti ha tolto pezzi mossi o li ha
+        accorciati sul gesto, il reel non può uscire da 22-28 s: 1) ogni pezzo torna alla durata decisa dal regista, se la clip lo
+        permette; 2) i pezzi si allungano un poco ciascuno (massimo 6,5 s); 3) si aggiungono pezzi nuovi da momenti DIVERSI delle
+        clip (riserve, poi altri tratti delle stesse clip, mai a meno di 2 s da un tratto già usato), prima della chiusura."""
+        minimo = float(self.p.get("durata_minima") or 0)
+        if not minimo or not segmenti or all(x.get("in_bloccato") for x in segmenti):
+            return
+        tot = lambda: sum(float(x["durata"]) for x in segmenti)
+        prima = tot()
+        if prima >= minimo:
+            return
+
+        def vel(x):
+            return 0.5 if x.get("rallenty") else float(x.get("velocita", 1) or 1)
+
+        def spazio(x):
+            """secondi di reel che il pezzo può ancora prendere dalla sua clip senza invadere un altro tratto usato"""
+            if x.get("in_bloccato"):
+                return 0.0
+            v, a = vel(x), float(x.get("in", 0))
+            fine = float(x["_info"]["dur"]) - 0.1
+            dopo = [b0 + 2.0 for b0, _ in usati.get(x["file"], []) if b0 + 2.0 > a + float(x["durata"]) * v + 0.01]
+            return max(0.0, (min([fine] + dopo) - a) / v - float(x["durata"]))
+
+        def aggiungi(x, quanto):
+            x["durata"] = round(float(x["durata"]) + quanto, 2)
+        # 1) torna alla durata del regista
+        for x in segmenti:
+            manca = float(x.get("_pianificata", x["durata"])) - float(x["durata"])
+            if manca > 0.05 and tot() < minimo:
+                aggiungi(x, min(manca, spazio(x), minimo - tot()))
+        # 2) un poco a tutti, a giri, mai oltre 6,5 s per pezzo
+        for _ in range(6):
+            if tot() >= minimo:
+                break
+            mossi = False
+            for x in segmenti:
+                d = min(spazio(x), 6.5 - float(x["durata"]), 1.0, minimo - tot())
+                if d > 0.15:
+                    aggiungi(x, d)
+                    mossi = True
+            if not mossi:
+                break
+        # 3) pezzi nuovi da momenti diversi (prima le riserve, poi altri tratti delle clip già montate)
+        aggiunti = 0
+        fonti = [(r["file"], r["_info"], r.get("nome"), r.get("clip")) for r in riserve] + \
+                [(x["file"], x["_info"], x.get("nome"), x.get("clip")) for x in segmenti]
+        visti = set()
+        modello = {k: v for k, v in segmenti[max(0, len(segmenti) - 2)].items() if not k.startswith("_") and k not in (
+            "testo", "effetto", "rallenty", "velocita", "zoom_fisso", "fuoco", "correzione", "ruota_extra", "specchia", "in_bloccato",
+            "gesto", "audio", "in_preciso", "centro_x", "motivo", "transizione_in")}
+        for f, info, nome, clip in fonti:
+            if tot() >= minimo or aggiunti >= 8:
+                break
+            if f in visti:
+                continue
+            visti.add(f)
+            serve = min(4.0, max(2.2, minimo - tot()))
+            if float(info["dur"]) < serve + 0.2:
+                continue
+            _, voto, t = migliore(f, info, serve, float(info["dur"]) / 2 - serve / 2)
+            if voto > self.BUONO * 1.3 or any(a0 - serve < t < b0 for a0, b0 in usati.get(f, [])):
+                continue
+            nuovo = dict(modello, file=f, _info=info, nome=nome, clip=clip, durata=round(serve, 2), _pianificata=round(serve, 2), in_preciso=True,
+                         transizione_in="dissolvenza" if aggiunti % 2 else "taglio", motivo="pezzo aggiunto per arrivare alla durata minima")
+            nuovo["in"] = t
+            segmenti.insert(max(1, len(segmenti) - 1), nuovo)
+            usati.setdefault(f, []).append((t - 2.0, t + serve + 2.0))
+            aggiunti += 1
+        dopo = tot()
+        self.report.append(f"durata minima {minimo:.0f}s: da {prima:.1f}s a {dopo:.1f}s" + (f" ({aggiunti} pezzi aggiunti da momenti diversi)" if aggiunti else ""))
+        self.avvisa("editor", f"reel troppo corto dopo la scelta dei tratti ({prima:.0f} s): riallungato a {dopo:.0f} s" + (f" con {aggiunti} pezzi nuovi" if aggiunti else ""), "info" if dopo >= minimo - 0.5 else "warn")
+        if dopo < minimo - 0.5:
+            self.qc.append(f"il girato non basta per {minimo:.0f} s: il reel dura {dopo:.0f} s")
 
     def monta(self, out_finale):
         t0 = time.time()
