@@ -247,9 +247,9 @@ async function fotoAI(env, cfg, P, quante = 6) {
 
 async function fasefoto(env, cfg, P) {
   if (!P.pcloud) {
-    // prima le foto generate con l'AI su misura; se sono poche si completano con le foto libere dal web
-    const ai = await fotoAI(env, cfg, P).catch(() => []);
-    const viste = [...ai, ...(ai.length >= 4 || cfg.FOTO_WEB === 'no' ? [] : await fotoDalWeb(env, cfg, P).catch(() => []))];
+    // PRIMA le foto libere e gratuite dal web; solo se sono poche (meno di 3) si generano con l'AI, che si paga
+    const web = cfg.FOTO_WEB === 'no' ? [] : await fotoDalWeb(env, cfg, P).catch(() => []);
+    const viste = [...web, ...(web.length >= 3 ? [] : await fotoAI(env, cfg, P, 6 - web.length).catch(() => []))];
     await run(env, "UPDATE post_lavori SET foto=?, fase='contenuti', errore=NULL, tentativi=0, blocco_fino=NULL, aggiornato=? WHERE id=?", JSON.stringify(viste.length ? { web: true, totale: viste.length, foto: viste } : { nessuna: true, foto: [] }), ora(), P.id);
     await log(env, null, 'analista', viste.length ? `📷 post #${P.id}: nessuna cartella del cliente: ${viste.filter((x) => x.ai).length} foto generate con l'AI e ${viste.filter((x) => !x.ai).length} foto libere dal web` : `post #${P.id}: nessuna cartella di foto e nessuna foto libera adatta sul web, i contenuti saranno grafici`);
     return;

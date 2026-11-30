@@ -857,10 +857,12 @@ export async function clipHeygen(env, cfg, prompt, quante = 4) {
   if (out.length) await log(env, null, 'regia', `🤖 HeyGen genera ${out.length} scene AI per il reel (${out.map((x) => x.scena).join(' · ').slice(0, 300)}): pronte in qualche minuto`);
   return out;
 }
-// le clip di chi non ha girato: prima l'AI di HeyGen, se non va le clip libere di Pixabay
-export async function clipSenzaGirato(env, cfg, prompt, usate, soloLibere = false) {
-  if (cfg.CLIP_AI !== 'no' && !soloLibere) { const h = await clipHeygen(env, cfg, prompt).catch(() => []); if (h.length) return h; }
-  return clipLibere(env, cfg, prompt, 10, usate);
+// le clip di chi non ha girato: PRIMA le clip libere e gratuite di Pixabay; solo se non bastano (meno di 3) l'AI di HeyGen, che si paga
+export async function clipSenzaGirato(env, cfg, prompt, usate, niente_AI = false) {
+  const libere = await clipLibere(env, cfg, prompt, 10, usate).catch(() => []);
+  if (libere.length >= 3 || niente_AI || cfg.CLIP_AI === 'no') return libere;
+  const h = await clipHeygen(env, cfg, prompt).catch(() => []);
+  return h.length ? h : libere;
 }
 // la fase clip ritira i video HeyGen finiti: true = tutti pronti (o scartati), false = ancora in generazione
 export async function ritiraHeygen(env, cfg, L) {
