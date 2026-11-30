@@ -255,7 +255,9 @@ Rispondi SOLO JSON:
     String(out.titolo || R.titolo).slice(0, 120), '[]', JSON.stringify(proposte), Number(out.consigliata) || 0, String(out.messaggio || ''), Number(out.cliente_id) || null, ora(), ora(), R.id);
   // Johnny approva SOLO il finale: Alba sceglie da sola la proposta che consiglia e fa partire gli uffici.
   // Se la partenza non riesce, le proposte restano lì e sceglie lui (come prima). Con APPROVAZIONI_INTERMEDIE = si torna la scelta a mano.
-  if (!(await intermedie(env))) {
+  // REGOLA DI JOHNNY: la proposta la approva lui (eventualmente scrivendo cosa vuole) prima che parta la produzione.
+  // Alba parte da sola solo se Johnny lo imposta (PROPOSTA_AUTO = si).
+  if (!(await intermedie(env)) && (await one(env, "SELECT valore FROM impostazioni WHERE chiave='PROPOSTA_AUTO'").catch(() => null))?.valore === 'si') {
     const k = proposte[Number(out.consigliata) || 0] ? Number(out.consigliata) || 0 : 0;
     try {
       await run(env, "UPDATE riunioni SET stato='avvio' WHERE id=?", R.id);
@@ -267,7 +269,8 @@ Rispondi SOLO JSON:
     } catch (e) { await run(env, "UPDATE riunioni SET stato='proposte' WHERE id=? AND stato='avvio'", R.id); await log(env, null, 'capo', `⚠️ riunione #${R.id}: non sono riuscita a partire da sola (${String(e?.message || e).slice(0, 160)}): scegli tu la proposta`, 'warn'); }
   }
   await run(env, 'INSERT INTO chat (canale, ruolo, testo, quando) VALUES (?,?,?,?)', 'capo', 'assistant', `${out.messaggio || 'Riunione finita.'} Le ${proposte.length} proposte sono qui: #/riunione/${R.id}`, ora());
-  await log(env, null, 'capo', `📋 riunione #${R.id} finita: ${proposte.length} proposte, scegli tu`);
+  await log(env, null, 'capo', `📋 riunione #${R.id} finita: ${proposte.length} proposte, approva tu quella da produrre (puoi scrivere cosa cambiare)`);
+  await inviaPush(env, '📋 Proposte pronte', `"${String(out.titolo || R.titolo || R.richiesta).slice(0, 70)}": approva la proposta e parte la produzione`, `#/riunione/${R.id}`).catch(() => {});
   await inviaPush(env, '📋 Proposte pronte', `${proposte.length} idee per "${String(out.titolo || R.richiesta).slice(0, 60)}": scegline una`, `#/riunione/${R.id}`).catch(() => {});
 }
 
