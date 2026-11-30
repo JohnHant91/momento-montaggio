@@ -600,6 +600,7 @@ const EFFETTI_SPLIT = ['scrivi', 'cornice', 'cursore', 'coriandoli', 'fantasma',
 const FONT_SPLIT = { titoli: ['Instrument Serif', 'Playfair Display', 'Fraunces', 'DM Serif Display', 'Inter', 'Space Grotesk', 'Manrope'], testo: ['Inter', 'Space Grotesk', 'Manrope'], mono: ['JetBrains Mono', 'IBM Plex Mono'] };
 
 const SISTEMA_REGISTA = `${REGOLAMENTO}
+PROPOSTA VINCOLANTE: se il prompt del lavoro contiene la PROPOSTA APPROVATA, le MODIFICHE SCRITTE DA JOHNNY o il reel progettato (QUESTO REEL), il montaggio segue ESATTAMENTE quel gancio, quella storia, quei testi e quella chiusura.
 
 Sei il Regista e il Copy di Momento Produzione. Trasformi la SCHEDA TECNICA del Direttore creativo in un
 PIANO DI MONTAGGIO preciso che un montatore automatico eseguirà alla lettera. Scegli i pezzi migliori dalle clip analizzate

@@ -358,6 +358,15 @@ export async function eseguiPiano(env, out, testo, clienteId, origine = '', riun
     cid = r.id;
   }
   if (cid && !(await cliente(env, cid))) cid = null;
+  // LA PROPOSTA APPROVATA (con le modifiche scritte da Johnny) è il prompt vincolante per scrittore, grafico e montatore
+  if (riunioneId) {
+    const Rr = await one(env, 'SELECT proposte, scelta, consigliata, modifica FROM riunioni WHERE id=?', riunioneId).catch(() => null);
+    const Pp = J(Rr?.proposte, [])[Rr?.scelta ?? Rr?.consigliata ?? 0];
+    if (Pp) {
+      const bloccoP = `PROPOSTA APPROVATA (VINCOLANTE per scrittore, grafico e montatore: si fa QUESTA, così com'è scritta, non un'altra idea): «${Pp.titolo}». Gancio: ${Pp.gancio || '-'}. ${String(Pp.sintesi || '').slice(0, 1500)}\nPassi: ${(Pp.passi || []).join(' | ').slice(0, 1500)}${Pp.stile_scelto?.come_si_applica ? '\nCome si applica lo stile: ' + String(Pp.stile_scelto.come_si_applica).slice(0, 800) : ''}${Rr.modifica ? '\nMODIFICHE SCRITTE DA JOHNNY (da rispettare alla lettera, vincono su tutto il resto): ' + String(Rr.modifica).slice(0, 2000) : ''}`;
+      for (const [k, c] of [['post', 'brief'], ['reel', 'prompt'], ['avatar', 'note']]) if (out[k]?.[c] && !String(out[k][c]).includes('PROPOSTA APPROVATA')) out[k][c] = bloccoP + '\n' + out[k][c];
+    }
+  }
   const creati = [];
   // i contenuti li produce il comparto (post, avatar, reel): gli incarichi che li riscriverebbero come testi, calendari, piani o modelli sono doppioni e non partono.
   // Restano la scheda del cliente e ciò che riguarda gestionale, contabilità, sito e prenotazioni.
