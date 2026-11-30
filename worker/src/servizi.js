@@ -526,3 +526,9 @@ export async function pcloudLinkDownload(link, fileid) {
   const d = await pcloudApi(link, 'getpublinkdownload', { fileid });
   return `https://${d.hosts[0]}${d.path}`;
 }
+
+// VISIONE A RISPARMIO: per guardare e scartare foto o clip basta Gemini (gratuito); Claude solo se Gemini non risponde.
+export async function visioneEconomica(cfg, sistema, testo, immagini, maxTokens = 3000) {
+  if (cfg.GEMINI_API_KEY) { try { return await geminiVisione(cfg, sistema, testo, immagini); } catch (_) { /* quota o errore: ripiego su Claude */ } }
+  return claudeVisione(cfg, cfg.CLAUDE_MODEL, sistema, testo, immagini, maxTokens);
+}

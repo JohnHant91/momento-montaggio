@@ -126,6 +126,11 @@ async function immagineBase64(url) {
 
 async function faseStudio(env, cfg, P) {
   const V = J(P.virali, {}), post = V.post || [];
+  if (!post.length) { // nessun post virale trovato (es. credito Apify finito): niente studio a vuoto, si risparmia una chiamata
+    await run(env, "UPDATE post_lavori SET studio=?, fase='foto', errore=NULL, tentativi=0, blocco_fino=NULL, aggiornato=? WHERE id=?", JSON.stringify({ sintesi: '', immagini_viste: 0 }), ora(), P.id);
+    await log(env, null, 'occhi', `👁️ post #${P.id}: nessun post virale da studiare, si va avanti con la ricerca della riunione`);
+    return;
+  }
   const immagini = [];
   for (const [i, p] of post.slice(0, 6).entries()) for (const u of (p.immagini || []).slice(0, 2)) {
     const b = await immagineBase64(u);
@@ -199,7 +204,7 @@ async function fotoDalWeb(env, cfg, P) {
   let viste = [], scartiVisti = 0, erroriVis = 0;
   for (let k = 0; k < immagini.length; k += 5) {
     const gr = immagini.slice(k, k + 5);
-    const out = await S.claudeVisione(cfg, cfg.CLAUDE_MODEL, 'Sei Ada, photo editor di AGENZIA MOMENTO AI. Scegli foto d\'archivio libere da usare nei post Instagram di un cliente. Scarta foto brutte, sgranate, fuori tema, con scritte o marchi. Scarta le foto con un volto riconoscibile in primo piano (non abbiamo la liberatoria) e quelle con contesti estranei o delicati (divise, armi, politica, religione, ospedali, notizie). Vanno bene dettagli, oggetti, luci, mani, persone di spalle, sfocate o lontane, ambienti.',
+    const out = await S.visioneEconomica(cfg, 'Sei Ada, photo editor di AGENZIA MOMENTO AI. Scegli foto d\'archivio libere da usare nei post Instagram di un cliente. Scarta foto brutte, sgranate, fuori tema, con scritte o marchi. Scarta le foto con un volto riconoscibile in primo piano (non abbiamo la liberatoria) e quelle con contesti estranei o delicati (divise, armi, politica, religione, ospedali, notizie). Vanno bene dettagli, oggetti, luci, mani, persone di spalle, sfocate o lontane, ambienti.',
       `CLIENTE: ${P.cliente}\nBRIEF: ${String(P.brief || '').slice(0, 2500)}\nPer ogni foto rispondi SOLO JSON: {"foto": [{"nome": "nome esatto", "descrizione": "cosa si vede", "qualita": 1-10, "spazio_testo": "alto/basso/sinistra/nessuno", "uso": "copertina | slide | sfondo | scarta", "motivo_scarto": "se scarta"}]}`, gr.map(({ cosa, jpeg }) => ({ cosa, jpeg })), 2500).catch(() => null);
     if (!out) { erroriVis++; continue; }
     for (const x of out.foto || []) { const f = lotto.find((l) => l.nome === x.nome); if (!f) continue; if (x.uso !== 'scarta' && (x.qualita || 0) >= 5) viste.push({ ...x, web: f.web, fonte: f.fonte, licenza: f.licenza, autore: f.autore }); else scartiVisti++; }
