@@ -1210,7 +1210,7 @@ async function incarico(id) {
   if (I.stato === 'in_coda' || I.stato === 'in_corso' || I.figli.some((f) => f.stato === 'in_coda' || f.stato === 'in_corso')) timer = setTimeout(rotta, 6000);
 }
 
-const ST_RIU = { in_corso: 'in corso', proposte: 'proposte da scegliere', decisa: 'decisa', report: 'report pronto', chiusa: 'rifatta', errore: 'errore' };
+const ST_RIU = { in_corso: 'in corso', avvio: 'in partenza', proposte: 'proposte da scegliere', decisa: 'decisa', report: 'report pronto', chiusa: 'rifatta', errore: 'errore' };
 const PILL_RIU = { in_corso: 'corso', proposte: 'errore', decisa: 'pronto', report: 'pronto', chiusa: '', errore: 'errore' };
 // ---------------------------------------------------------------- PROFILO IG: reel con l'avatar di Johnny
 const FASI_AV = [['ricerca', '📚 Sofia si documenta'], ['virali', '🔥 Zoe studia i video virali'], ['copioni', '✍️ Nora scrive i copioni'], ['approvazione', '✅ Approvi tu'], ['avatar', '🎭 Ava genera con il tuo avatar'], ['montaggio', '🎬 Il comparto Reel monta'], ['fatto', 'Pronti']];
@@ -1324,23 +1324,28 @@ async function riunionePagina(id) {
       (P.per_johnny?.length ? '<h2>Cosa serve da te</h2><div class="card"><ul>' + lista(P.per_johnny) + '</ul></div>' : '') + verbale;
     return;
   }
-  const scelta = R.stato === 'decisa' ? R.scelta : null;
+  const scelta = R.stato === 'decisa' ? R.scelta : null, avvio = R.stato === 'avvio';
+  if (avvio) setTimeout(() => { if (location.hash === '#/riunione/' + id) rotta(); }, 4000);
   $('#app').innerHTML = testa +
     '<div class="card" style="margin-top:12px">🧭 <b>Alba:</b> ' + e(R.messaggio || '') + '</div>' +
-    '<h2>' + (scelta == null ? 'Scegli come procedere' : 'Hai scelto') + '</h2>' +
+    (avvio ? '<div class="card" style="background:#0e9f9a14">⏳ Alba sta facendo partire la proposta consigliata. Tra qualche secondo puoi sceglierne un’altra.</div>' : '') +
+    '<h2>' + (scelta == null ? 'Scegli come procedere' : 'Partita questa') + '</h2>' +
+    (scelta != null ? '<p class="mut">Se preferisci un’altra proposta, premi «Usa questa invece»: i lavori della scelta attuale si fermano (se non hai ancora approvato niente) e parte quella nuova.</p>' : '') +
     R.proposte.map((P, i) => '<div class="card"' + (scelta === i ? ' style="outline:2px solid var(--teal)"' : scelta != null ? ' style="opacity:.55"' : '') + '><div class="riga"><b style="flex:1;font-size:17px">' + (i + 1) + '. ' + e(P.titolo) + '</b>' + (i === R.consigliata ? '<span class="pill pronto">consigliata</span>' : '') + (P.tempi ? '<span class="pill">' + e(P.tempi) + '</span>' : '') + '</div>' +
       '<p>' + e(P.sintesi || '') + '</p>' + (P.passi?.length ? '<ol>' + P.passi.map((x) => '<li>' + e(x) + '</li>').join('') + '</ol>' : '') +
       '<p class="mut"><b>Pro:</b> ' + e(P.pro || '') + ' · <b>Contro:</b> ' + e(P.contro || '') + '</p>' +
       (P.domande?.length ? '<p class="mut"><b>Domande per te:</b> ' + P.domande.map(e).join(' · ') + '</p>' : '') +
-      (scelta == null ? '<label>Vuoi cambiare qualcosa prima di partire? (facoltativo)</label><textarea id="mod_' + i + '" placeholder="Es. niente reel, solo post; aggiungi una storia al giorno; tono più ironico…"></textarea><div class="riga" style="margin-top:8px"><button data-sc="' + i + '">Scegli questa</button></div>' : '') + '</div>').join('') +
+      (avvio ? '' : scelta === i ? '<p class="mut"><b>✅ Questa è partita.</b></p>' : '<label>Vuoi cambiare qualcosa prima di partire? (facoltativo)</label><textarea id="mod_' + i + '" placeholder="Es. niente reel, solo post; aggiungi una storia al giorno; tono più ironico…"></textarea><div class="riga" style="margin-top:8px"><button data-sc="' + i + '">' + (scelta == null ? 'Scegli questa' : 'Usa questa invece') + '</button></div>') + '</div>').join('') +
     (scelta == null ? '<h2>Nessuna ti convince?</h2><div class="card"><textarea id="r_nota" placeholder="Dì ad Alba cosa non va: i capireparto rifanno la riunione con le tue indicazioni"></textarea><div class="riga" style="margin-top:8px"><button class="sec" id="r_rifai">Rifate la riunione</button></div></div>' : '') +
     (R.esito ? '<h2>Partito</h2><div class="card">' + (R.esito.incarichi || []).map((i) => '<a href="#/incarico/' + i + '">incarico #' + i + '</a>').join(' · ') + (R.esito.reel ? ' · <a href="#/lavoro/' + R.esito.reel + '">reel #' + R.esito.reel + '</a>' : '') + (R.esito.piano ? ' · <a href="#/copioni/' + R.esito.piano + '">copioni #' + R.esito.piano + '</a>' : '') + (R.modifica ? '<p class="mut">Con le tue modifiche: ' + e(R.modifica) + '</p>' : '') + '</div>' : '') +
     verbale + '<div id="r_er" class="err"></div>';
   document.querySelectorAll('[data-sc]').forEach((b) => b.onclick = async () => {
     const i = Number(b.dataset.sc);
+    const testo0 = b.textContent;
+    if (scelta != null && !confirm('Fermo i lavori della proposta partita e faccio partire questa?')) return;
     document.querySelectorAll('[data-sc]').forEach((x) => { x.disabled = true; }); b.textContent = 'Alba fa partire gli uffici…';
-    try { await chiama('/api/riunioni/' + id + '/scegli', { method: 'POST', body: { indice: i, modifica: $('#mod_' + i).value } }); rotta(); }
-    catch (x) { $('#r_er').textContent = x.message; document.querySelectorAll('[data-sc]').forEach((y) => { y.disabled = false; }); b.textContent = 'Scegli questa'; }
+    try { await chiama('/api/riunioni/' + id + '/scegli', { method: 'POST', body: { indice: i, modifica: ($('#mod_' + i) || {}).value || '' } }); rotta(); }
+    catch (x) { $('#r_er').textContent = x.message; $('#r_er').scrollIntoView({ behavior: 'smooth', block: 'center' }); document.querySelectorAll('[data-sc]').forEach((y) => { y.disabled = false; }); b.textContent = testo0; }
   });
   if ($('#r_rifai')) $('#r_rifai').onclick = async () => { const r = await chiama('/api/riunioni/' + id + '/rifai', { method: 'POST', body: { nota: $('#r_nota').value } }); location.hash = '#/riunione/' + r.id; };
 }

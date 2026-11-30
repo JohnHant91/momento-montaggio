@@ -240,12 +240,13 @@ Rispondi SOLO JSON:
   if (!(await intermedie(env))) {
     const k = proposte[Number(out.consigliata) || 0] ? Number(out.consigliata) || 0 : 0;
     try {
+      await run(env, "UPDATE riunioni SET stato='avvio' WHERE id=?", R.id);
       const Rn = await one(env, 'SELECT * FROM riunioni WHERE id=?', R.id);
       await scegli(env, Rn, k, '');
       await log(env, null, 'capo', `🚀 riunione #${R.id} finita: Alba è partita da sola con "${String(proposte[k].titolo || '').slice(0, 80)}". Johnny approva solo il risultato finale`);
       await inviaPush(env, '🚀 Lavoro partito', `"${String(proposte[k].titolo || out.titolo || R.richiesta).slice(0, 70)}": ti avviso quando è pronto da approvare`, `#/riunione/${R.id}`).catch(() => {});
       return;
-    } catch (e) { await log(env, null, 'capo', `⚠️ riunione #${R.id}: non sono riuscita a partire da sola (${String(e?.message || e).slice(0, 160)}): scegli tu la proposta`, 'warn'); }
+    } catch (e) { await run(env, "UPDATE riunioni SET stato='proposte' WHERE id=? AND stato='avvio'", R.id); await log(env, null, 'capo', `⚠️ riunione #${R.id}: non sono riuscita a partire da sola (${String(e?.message || e).slice(0, 160)}): scegli tu la proposta`, 'warn'); }
   }
   await run(env, 'INSERT INTO chat (canale, ruolo, testo, quando) VALUES (?,?,?,?)', 'capo', 'assistant', `${out.messaggio || 'Riunione finita.'} Le ${proposte.length} proposte sono qui: #/riunione/${R.id}`, ora());
   await log(env, null, 'capo', `📋 riunione #${R.id} finita: ${proposte.length} proposte, scegli tu`);
@@ -332,6 +333,8 @@ export async function convocaSettimanale(env, manuale = false) {
 export async function avanzaRiunioni(env) {
   await schemaRiunioni(env);
   const adesso = ora();
+  // una partenza automatica interrotta a metà (worker fermato) non lascia la riunione bloccata: torna alle proposte da scegliere
+  await run(env, "UPDATE riunioni SET stato='proposte' WHERE stato='avvio' AND aggiornato < ?", new Date(Date.now() - 10 * 60e3).toISOString()).catch(() => {});
   const aperte = await all(env, "SELECT * FROM riunioni WHERE stato='in_corso' AND (blocco_fino IS NULL OR blocco_fino < ?) ORDER BY id LIMIT 2", adesso);
   if (!aperte.length) return;
   const cfg = await configurazione(env);
@@ -396,9 +399,24 @@ export async function apiRiunioni(req, env, p, m, json) {
   if (!R) return json({ errore: 'riunione non trovata' }, 404);
   if (m === 'GET' && !mm[2]) return json({ ...R, partecipanti: J(R.partecipanti, []), verbale: J(R.verbale, []), proposte: J(R.proposte, []), report: J(R.report), esito: J(R.esito), nomi: NOME });
   if (m === 'POST' && mm[2] === 'scegli') {
-    if (R.stato !== 'proposte') return json({ errore: R.stato === 'decisa' ? 'hai già scelto per questa riunione' : 'la riunione non è ancora finita' }, 400);
-    const d = await corpo();
-    return json(await scegli(env, R, Number(d.indice) || 0, String(d.modifica || '').trim().slice(0, 3000)));
+    const d = await corpo(), idx = Number(d.indice) || 0;
+    if (R.stato === 'avvio') return json({ errore: 'Alba sta facendo partire la proposta consigliata proprio adesso: tra qualche secondo puoi cambiarla da qui' }, 409);
+    if (R.stato === 'decisa') {
+      if (idx === R.scelta && !String(d.modifica || '').trim()) return json({ messaggio: 'È già questa la proposta partita.' });
+      const es = J(R.esito, {}) || {};
+      if (es.reel) { const L = await one(env, 'SELECT stato, fase FROM lavori WHERE id=?', es.reel).catch(() => null); if (L && !['errore', 'annullato'].includes(L.stato)) return json({ errore: 'Il reel di questa scelta è già in montaggio: annullalo da In lavorazione, poi scegli l’altra proposta' }, 400); }
+      const P0 = await all(env, 'SELECT id, stato, contenuti FROM post_lavori WHERE riunione_id=?', R.id).catch(() => []);
+      const tocca = P0.filter((x) => !(J(x.contenuti, {})?.post || []).some((y) => y.finale === 'approvato' || y.ig_id));
+      if (P0.length && tocca.length < P0.length) return json({ errore: 'Hai già approvato contenuti di questa scelta: per cambiare strada rilancia la richiesta da Nuovo' }, 400);
+      for (const x of tocca) await run(env, 'DELETE FROM post_lavori WHERE id=?', x.id);
+      if (es.piano) await run(env, "DELETE FROM avatar_piani WHERE id=? AND (video IS NULL OR video='[]' OR video='null')", es.piano).catch(() => {});
+      for (const i of es.incarichi || []) await run(env, "UPDATE incarichi SET stato='annullato', aggiornato=? WHERE id=? AND stato<>'fatto'", ora(), i).catch(() => {});
+      await run(env, "UPDATE riunioni SET stato='proposte' WHERE id=?", R.id);
+      await log(env, null, 'capo', `🔁 riunione #${R.id}: Johnny cambia proposta (da ${Number(R.scelta) + 1} a ${idx + 1}): fermati ${tocca.length} lavori della scelta precedente`);
+      return json(await scegli(env, { ...R, stato: 'proposte' }, idx, String(d.modifica || '').trim().slice(0, 3000)));
+    }
+    if (R.stato !== 'proposte') return json({ errore: 'la riunione non è ancora finita' }, 400);
+    return json(await scegli(env, R, idx, String(d.modifica || '').trim().slice(0, 3000)));
   }
   if (m === 'POST' && mm[2] === 'rifai') {
     const d = await corpo();

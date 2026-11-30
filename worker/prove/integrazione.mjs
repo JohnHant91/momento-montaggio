@@ -329,5 +329,17 @@ console.log('\nImportazione da pCloud');
   a = await chiama('/api/archivio?cartella=' + encodeURIComponent('Clienti/Torretta/Caffè')); ok(a.j.voci.length >= 1, 'i file importati si vedono nella cartella');
   const x = await W.fetch(new Request('https://x/api/motore/importa/' + iid + '/inizio?i=0', { method: 'POST', headers: { 'x-pass': 'sbagliato'.repeat(5) } }), env); ok(x.status === 403, 'senza lasciapassare il motore non scrive');
 }
+// CAMBIO DI PROPOSTA dopo la partenza automatica: si fermano i lavori non approvati e parte l'altra
+{ const db = env.DB._db, adesso = new Date().toISOString();
+  const pr = [{ titolo: 'A', sintesi: 'a', piano: { post: { tipo: 'post', numero: 2, brief: 'prova A' } } }, { titolo: 'B', sintesi: 'b', piano: { post: { tipo: 'post', numero: 2, brief: 'prova B' } } }];
+  const rid = db.prepare("INSERT INTO riunioni (tipo, stato, richiesta, cliente_id, partecipanti, titolo, proposte, consigliata, scelta, esito, creato, aggiornato) VALUES ('richiesta','decisa','Cliente: Prova. 2 post su prova',3,'[]','prova',?,0,0,'{}',?,?) RETURNING id").get(JSON.stringify(pr), adesso, adesso).id;
+  const vecchio = db.prepare("INSERT INTO post_lavori (cliente_id, cliente, tipo, numero, brief, stato, fase, riunione_id, creato, aggiornato) VALUES (3,'Prova','post',2,'prova A','in_corso','ricerca',?,?,?) RETURNING id").get(rid, adesso, adesso).id;
+  let r = await chiama('/api/riunioni/' + rid + '/scegli', { method: 'POST', body: { indice: 1 } });
+  const nuovi = db.prepare('SELECT id, brief FROM post_lavori WHERE riunione_id=?').all(rid);
+  ok(r.status === 200 && !nuovi.some((x) => x.id === vecchio) && nuovi.length >= 1 && nuovi.every((x) => /prova B/.test(x.brief)) && db.prepare('SELECT scelta FROM riunioni WHERE id=?').get(rid).scelta === 1, 'cambio proposta: il lavoro vecchio si ferma e parte la nuova ' + JSON.stringify(r.j).slice(0, 120));
+  db.prepare("UPDATE riunioni SET stato='avvio' WHERE id=?").run(rid);
+  r = await chiama('/api/riunioni/' + rid + '/scegli', { method: 'POST', body: { indice: 0 } });
+  ok(r.status === 409, 'durante la partenza automatica il clic aspetta, niente doppia partenza');
+  db.prepare('DELETE FROM post_lavori WHERE riunione_id=?').run(rid); db.prepare('DELETE FROM riunioni WHERE id=?').run(rid); }
 console.log('\n' + (errori.length ? '❌ ' + errori.length + ' problemi:\n - ' + errori.join('\n - ') : '✅ tutto ok') + '\n');
 process.exit(errori.length ? 1 : 0);
