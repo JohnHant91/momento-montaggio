@@ -402,6 +402,17 @@ export async function eseguiPiano(env, out, testo, clienteId, origine = '', riun
   // il calendario chiesto da Johnny (giorni di uscita, storie per contenuto) segue ogni lavoro che nasce dalla richiesta
   const calL = (String(testo || '').match(BLOCCO_CAL) || [])[0];
   if (calL) { for (const k of [['reel', 'prompt'], ['post', 'brief'], ['avatar', 'note']]) if (out[k[0]] && !BLOCCO_CAL.test(String(out[k[0]][k[1]] || ''))) out[k[0]][k[1]] = String(out[k[0]][k[1]] || '') + '\n' + calL; }
+  // evento del gestionale: indicato in Nuovo ([EVENTO DAL GESTIONALE: id]) o riconosciuto dalle parole della richiesta
+  { const idE = (String(testo || '').match(/\[EVENTO DAL GESTIONALE: ([\w-]+)\]/) || [])[1];
+    const E = idE ? (await eventiGestionale(env, { tutti: true, id: idE }).catch(() => []))[0] : !/DATI DELL.EVENTO/.test(testo || '') ? await eventoPerTesto(env, testo) : null;
+    if (E) {
+      const riga = rigaEvento(E), blocco = `[EVENTO DAL GESTIONALE: ${E.id}]`;
+      for (const k of [['reel', 'prompt'], ['post', 'brief'], ['avatar', 'note']]) if (out[k[0]]) { let v = String(out[k[0]][k[1]] || ''); if (!v.includes('dal gestionale di Johnny')) v += '\n' + riga; if (!v.includes(blocco)) v += '\n' + blocco; out[k[0]][k[1]] = v; }
+      // senza un periodo chiesto, i contenuti escono nei giorni dell'evento (da domani)
+      if (!BLOCCO_CAL.test(testo || '') && E.al) { const dom = new Date(Date.now() + 86400e3 + 3600e3).toISOString().slice(0, 10), da = E.dal > dom ? E.dal : dom;
+        if (E.al >= da) for (const k of [['reel', 'prompt'], ['post', 'brief'], ['avatar', 'note']]) if (out[k[0]] && !BLOCCO_CAL.test(out[k[0]][k[1]] || '')) out[k[0]][k[1]] += `\n[CALENDARIO: dal ${da} al ${E.al}]`; }
+      if (!idE) await log(env, null, 'capo', `📅 la richiesta parla di «${E.titolo || E.concept}»: prendo date, luogo e prenotazioni dal gestionale`);
+    } }
   // i dati dell'evento confermati da Johnny arrivano interi a chi scrive e a chi monta (non ci si affida al riassunto della riunione)
   const datiEv = (String(testo || '').match(/DATI DELL.EVENTO confermati[^\n]*/) || [])[0];
   if (datiEv) { for (const k of [['reel', 'prompt'], ['post', 'brief'], ['avatar', 'note']]) if (out[k[0]] && !String(out[k[0]][k[1]] || '').includes(datiEv.slice(0, 60))) out[k[0]][k[1]] = String(out[k[0]][k[1]] || '') + '\n' + datiEv; }
@@ -590,6 +601,7 @@ export async function apiAgenzia(req, env, p, m, json) {
     }
     return json({ id: r.id });
   }
+  if (p === '/api/gestionale/eventi' && m === 'GET') return json(await eventiGestionale(env));
   if (p === '/api/gestionale/clienti' && m === 'GET') {
     if (!env.GEST) return json([]);
     const r = (await env.GEST.prepare("SELECT id, data FROM records WHERE store='clienti' ORDER BY updated DESC").all()).results;
@@ -734,4 +746,40 @@ Rispondi SOLO JSON: {"domande": [{"id": 1, "domanda": "...", "esempio": "..."}]}
   }
   if (kc && m === 'DELETE') { await run(env, 'DELETE FROM clienti WHERE id=?', kc[1]); return json({ ok: true }); }
   return null;
+}
+
+// EVENTI DAL GESTIONALE (solo lettura). Johnny gli eventi li segna nel gestionale: titolo, date, luogo, e lì registra le prenotazioni (turni).
+// L'agenzia li legge da lì: niente da riscrivere a mano. Nomi e telefoni di chi ha prenotato NON escono mai dal gestionale.
+const MESI_IT = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+const dataIT = (d) => { const m = String(d || '').match(/^(\d{4})-(\d\d)-(\d\d)/); return m ? `${Number(m[3])} ${MESI_IT[Number(m[2]) - 1]}` : ''; };
+export async function eventiGestionale(env, { tutti = false, id = null } = {}) {
+  if (!env.GEST) return [];
+  const R = (await env.GEST.prepare("SELECT id, data FROM records WHERE store='eventi'" + (id ? ' AND id=?' : '')).bind(...(id ? [id] : [])).all().catch(() => ({ results: [] }))).results;
+  const T = (await env.GEST.prepare("SELECT data FROM records WHERE store='turni'").all().catch(() => ({ results: [] }))).results.map((x) => J(x.data, {}));
+  const oggi = new Date(Date.now() + 3600e3).toISOString().slice(0, 10);
+  return R.map((x) => {
+    const d = J(x.data, {}), dal = d.data || '', al = d.al || d.data || '';
+    const tu = T.filter((t) => t.evento === x.id && !/annull|cancell/i.test(t.stato || ''));
+    const giorni = {}; for (const t of tu) if (t.data) giorni[t.data] = (giorni[t.data] || 0) + 1;
+    return { id: x.id, titolo: d.titolo || '', tipo: d.tipo || '', concept: d.concept || '', dal, al, ora: d.ora || '', ora_fine: d.oraFine || '', luogo: d.location || '', stato: d.stato || '',
+      prenotazioni: tu.length, persone: tu.reduce((s, t) => s + (Number(t.persone) || 0), 0), giorni_prenotati: Object.entries(giorni).sort().map(([g, n]) => ({ g, n })) };
+  }).filter((e) => tutti || (e.al >= oggi && !/annull|cancell/i.test(e.stato))).sort((a, b) => String(a.dal).localeCompare(String(b.dal)));
+}
+// la riga che arriva a chi scrive: solo dati pubblicabili (niente budget, niente nomi)
+export function rigaEvento(E) {
+  const v = [['Evento', [E.titolo, E.concept].filter(Boolean).join(' / ')], ['Tipo', E.tipo], ['Date', E.dal && E.al && E.al !== E.dal ? `dal ${dataIT(E.dal)} al ${dataIT(E.al)}` : dataIT(E.dal)],
+    ['Orari', E.ora ? E.ora + (E.ora_fine ? ' - ' + E.ora_fine : '') : ''], ['Luogo', E.luogo]].filter((x) => x[1]);
+  return `DATI DELL’EVENTO dal gestionale di Johnny (sono veri: usali così come sono; correggi solo evidenti errori di battitura nei nomi, es. "Christams" → "Christmas"; quello che qui manca non va nominato né inventato): ${v.map((x) => x[0] + ': ' + String(x[1]).replace(/[\[\]|\n]/g, ' ')).join(' | ')}.`
+    + (E.prenotazioni ? ` Prenotazioni già registrate: ${E.prenotazioni}${E.persone ? ' (' + E.persone + ' persone)' : ''}: è vero, si può dire che c'è già chi ha prenotato, mai i nomi.` : '');
+}
+// richiesta senza evento indicato: si cerca nel gestionale un evento futuro con le stesse parole (shooting, natale, titolo…)
+export async function eventoPerTesto(env, testo) {
+  const E = await eventiGestionale(env).catch(() => []); if (!E.length) return null;
+  const t = String(testo || '').toLowerCase().replace(/\[[^\]]*\]/g, ' ');
+  // parole dello stesso concetto (natale, christmas, xmas…) contano una volta sola: per riconoscere l'evento servono DUE concetti diversi (es. shooting + natale)
+  const fam = (w) => /^(natal|chris|xmas)/.test(w) ? 'natale' : w.slice(0, 5);
+  const pesa = (e) => { const f = new Set(); for (const w of `${e.titolo} ${e.concept} ${e.tipo}`.toLowerCase().match(/[a-zàèéìòù]{4,}/g) || []) {
+      const k = fam(w); if (k === 'natale' ? /natal|christmas|xmas/.test(t) : t.includes(w.slice(0, 5))) f.add(k); } return f.size; };
+  const best = E.map((e) => ({ e, n: pesa(e) })).sort((a, b) => b.n - a.n)[0];
+  return best && best.n >= 2 ? best.e : null;
 }

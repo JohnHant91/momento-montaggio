@@ -1350,13 +1350,16 @@ async function riunionePagina(id) {
 // IN LAVORAZIONE: tutto ciò che l'agenzia sta facendo adesso, in un posto solo, con quello che si è fermato e come sbloccarlo
 // NUOVO: l'unica cosa che Johnny deve fare per far partire un lavoro. Argomento, per chi, che cosa: il resto lo fa l'agenzia.
 async function nuovoArgomento() {
-  const [Cl, K, Ar] = await Promise.all([chiama('/api/clienti').catch(() => []), chiama('/api/conteggi').catch(() => ({})), chiama('/api/archivio/cartelle').catch(() => [])]);
+  const [Cl, K, Ar, EV] = await Promise.all([chiama('/api/clienti').catch(() => []), chiama('/api/conteggi').catch(() => ({})), chiama('/api/archivio/cartelle').catch(() => []), chiama('/api/gestionale/eventi').catch(() => [])]);
+  const MESI_EV = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+  const dIT = (d) => { const m = String(d || '').match(/^(\\d{4})-(\\d\\d)-(\\d\\d)/); return m ? Number(m[3]) + ' ' + MESI_EV[Number(m[2]) - 1] : ''; };
   const clienti = Cl.filter((c) => !/profilo instagram/i.test(c.nome || ''));
   const cas = (n, t, link, d) => '<a class="card" href="' + link + '" style="flex:1;min-width:150px;text-decoration:none;color:inherit;margin:0"><div style="font-size:28px;font-weight:700">' + (n || 0) + '</div><b>' + t + '</b><div class="mut">' + d + '</div></a>';
   $('#app').innerHTML = '<h1>Di cosa parliamo?</h1><p class="mut">Dai l’argomento o l’obiettivo e scegli quanti contenuti vuoi. Il come lo decide l’agenzia: studia il tema, sceglie idee e taglio di ogni contenuto e li produce. Tu li rivedi solo quando sono finiti.</p>' +
     '<div class="card"><label>Argomento o obiettivo</label><textarea id="na_t" style="min-height:110px" placeholder="es. promuovere lo shooting di Natale dal 1 al 23 dicembre e far prenotare i posti liberi"></textarea>' +
     '<div class="riga" style="gap:10px;flex-wrap:wrap;align-items:flex-end"><div style="flex:2;min-width:180px"><label>Per chi</label><select id="na_c"><option value="mio">Il mio profilo Instagram</option>' + clienti.map((c) => '<option value="' + c.id + '">' + e(c.nome) + '</option>').join('') + '</select></div>' +
-    '</div><label style="margin-top:12px">Cosa deve produrre</label><div class="riga" style="gap:8px;flex-wrap:wrap">' +
+    '</div>' + (EV.length ? '<label style="margin-top:12px">Evento dal gestionale</label><select id="na_e"><option value="">Nessun evento</option>' + EV.map((x) => '<option value="' + e(x.id) + '">' + e((x.titolo || x.concept || x.tipo) + ' · ' + (x.al && x.al !== x.dal ? 'dal ' + dIT(x.dal) + ' al ' + dIT(x.al) : dIT(x.dal)) + (x.luogo ? ' · ' + x.luogo : '') + (x.prenotazioni ? ' · ' + x.prenotazioni + ' prenotazioni' : '')) + '</option>').join('') + '</select><div class="mut" style="margin-top:4px">Date, luogo e prenotazioni li prendo da lì.</div>' : '') +
+    '<label style="margin-top:12px">Cosa deve produrre</label><div class="riga" style="gap:8px;flex-wrap:wrap">' +
     [['reel', 'Reel', true], ['carosello', 'Carosello', false], ['post', 'Post', false]].map(([k, t, on]) => '<label class="na_riga" style="display:flex;gap:8px;align-items:center;margin:0;font-weight:400;border:1px solid #0002;border-radius:10px;padding:8px 10px;flex:1;min-width:230px"><input type="checkbox" class="na_k" data-k="' + k + '"' + (on ? ' checked' : '') + ' style="width:auto"><span style="flex:1">' + t + '</span><input type="number" class="na_q" data-k="' + k + '" min="1" max="93" value="1" inputmode="numeric" style="width:64px" aria-label="Quanti ' + t + '"><select class="na_f" data-k="' + k + '" style="width:auto" aria-label="' + t + ': in tutto o al giorno"><option value="tutto">in tutto</option><option value="giorno">al giorno</option></select></label>').join('') +
     '<label style="display:flex;gap:8px;align-items:center;margin:0;font-weight:400;border:1px solid #0002;border-radius:10px;padding:8px 10px;flex:1;min-width:230px"><input type="checkbox" id="na_s" checked style="width:auto"><span style="flex:1">Storie (accompagnano post e caroselli)</span><select id="na_sn" style="width:auto" aria-label="Quante storie per ogni contenuto"><option value="">decide l’agenzia</option>' + [1, 2, 3, 4, 5].map((n) => '<option value="' + n + '">' + n + ' per contenuto</option>').join('') + '</select></label></div>' +
     '<label style="margin-top:12px">Periodo di uscita (facoltativo; serve se chiedi contenuti «al giorno»)</label><div class="riga" style="gap:8px;flex-wrap:wrap;align-items:center"><span class="mut">dal</span><input type="date" id="na_d1" style="width:auto;flex:1;min-width:140px"><span class="mut">al</span><input type="date" id="na_d2" style="width:auto;flex:1;min-width:140px"></div>' +
@@ -1385,8 +1388,17 @@ async function nuovoArgomento() {
   // se nell'argomento Johnny scrive il periodo ("dal 1 dicembre al 23 dicembre", "due storie al giorno"), lo leggo e riempio io i campi: lui controlla i conti qui sotto
   const toccati = {};
   const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'], NUM = { un: 1, uno: 1, una: 1, due: 2, tre: 3, quattro: 4, cinque: 5 };
+  const evSel = () => EV.find((x) => $('#na_e') && x.id === $('#na_e').value) || null;
+  const usaEvento = () => { const E = evSel(); if (!E || toccati.date) { mostraConti(); return; }
+    const dom = new Date(Date.now() + 86400e3).toISOString().slice(0, 10), da = E.dal > dom ? E.dal : dom; if (E.al && E.al >= da) { $('#na_d1').value = da; $('#na_d2').value = E.al; } mostraConti(); };
+  if ($('#na_e')) $('#na_e').addEventListener('change', () => { toccati.evento = 1; usaEvento(); });
   const leggiTesto = () => {
     const t = $('#na_t').value.toLowerCase();
+    // il testo parla di un evento del gestionale? lo scelgo io (Johnny può cambiarlo)
+    if ($('#na_e') && !toccati.evento) { const fam = (w) => /^(natal|chris|xmas)/.test(w) ? 'natale' : w.slice(0, 5);
+      const pesa = (x) => { const f = new Set(); ((x.titolo + ' ' + x.concept + ' ' + x.tipo).toLowerCase().match(/[a-zàèéìòù]{4,}/g) || []).forEach((w) => { const k = fam(w); if (k === 'natale' ? /natal|christmas|xmas/.test(t) : t.includes(w.slice(0, 5))) f.add(k); }); return f.size; };
+      const b = EV.map((x) => [x, pesa(x)]).sort((a, c) => c[1] - a[1])[0]; const v = b && b[1] >= 2 ? b[0].id : '';
+      if ($('#na_e').value !== v) { $('#na_e').value = v; usaEvento(); } }
     const m = t.match(/dal(?:l[’'])?\\s*(\\d{1,2})°?\\s*([a-zàèéìòù]+)?\\s+al(?:l[’'])?\\s*(\\d{1,2})°?\\s*([a-zàèéìòù]+)/);
     if (m && !toccati.date) {
       const m2 = MESI.indexOf(m[4]), m1 = m[2] && MESI.indexOf(m[2]) >= 0 ? MESI.indexOf(m[2]) : m2;
@@ -1426,6 +1438,7 @@ async function nuovoArgomento() {
     // il calendario chiesto viaggia con la richiesta: giorni di uscita e storie per contenuto
     const calP = [K.giorni ? 'dal ' + K.d1 + ' al ' + K.d2 : '', ...(K.giorni ? scelti.map((x) => x.k + ' ' + x.per + ' ' + (x.f === 'giorno' ? 'al giorno' : 'in tutto')) : []), K.storie && K.sn ? 'storie ' + K.sn + ' per contenuto' : ''].filter(Boolean);
     const cal = calP.length ? '\\n[CALENDARIO: ' + calP.join('; ') + ']' : '';
+    const EVs = evSel(), evB = EVs ? '\\n[EVENTO DAL GESTIONALE: ' + EVs.id + ']' : '';
     const clip = pc ? ' (uso clip girate da me, archivio: ' + pc + ')' : '', feed = scelti.some((x) => x.k !== 'reel'), storie = feed ? (conStorie ? '' : '\\nSENZA STORIE.') : '';
     // il mio profilo: una richiesta per tipo (ognuno ha il suo comparto). Un cliente: una richiesta sola con tutto, la riunione divide il lavoro
     // una richiesta sola con tutto, per i clienti e per il mio profilo: una sola ricerca e una sola riunione, che poi divide il lavoro tra i comparti
@@ -1449,13 +1462,15 @@ async function nuovoArgomento() {
         stile = esito.blocco || ''; letto = esito; copLetta = { f: fi, e: esito };
       }
       // è un evento o una promozione? Allora servono i dati veri: li chiedo qui, già riempiti con quelli letti dalla copertina
-      if (/(evento|shooting|open ?day|inaugurazion|workshop|corso|serata|promo|offert|sconto|prenot|iscri|lancio|black friday|saldi|apertura)/i.test(arg) && !(datiEv && datiEv.per === arg)) {
-        const I = (letto && letto.stile && letto.stile.informazioni) || {}, itD = (d) => d ? d.split('-').reverse().join('/') : '';
+      if ((EVs || /(evento|shooting|open ?day|inaugurazion|workshop|corso|serata|promo|offert|sconto|prenot|iscri|lancio|black friday|saldi|apertura)/i.test(arg)) && !(datiEv && datiEv.per === arg)) {
+        const I0 = (letto && letto.stile && letto.stile.informazioni) || {}, itD = (d) => d ? d.split('-').reverse().join('/') : '';
+        // prima il gestionale (dati di Johnny), poi la copertina
+        const I = EVs ? { ...I0, evento: I0.evento || [EVs.titolo, EVs.concept].filter(Boolean).join(' – '), date: EVs.al && EVs.al !== EVs.dal ? 'dal ' + dIT(EVs.dal) + ' al ' + dIT(EVs.al) : dIT(EVs.dal) || I0.date, orari: I0.orari || (EVs.ora ? EVs.ora + (EVs.ora_fine ? ' - ' + EVs.ora_fine : '') : ''), luogo: EVs.luogo || I0.luogo } : I0;
         const Cq = c === 'mio' ? Cl.find((x) => /profilo instagram/i.test(x.nome || '')) : Cl.find((x) => String(x.id) === c);
         let FX = {}; try { FX = JSON.parse((Cq && Cq.dati_fissi) || '{}') || {}; } catch (x) { FX = {}; }
         const campi = [['evento', 'Cosa promuoviamo', I.evento || '', 'es. Shooting di Natale in studio'], ['date', 'Date', I.date || (K.giorni ? 'dal ' + itD(K.d1) + ' al ' + itD(K.d2) : ''), 'es. dal 1 al 23 dicembre'], ['orari', 'Orari', I.orari || '', 'es. 10:00 - 19:00'], ['luogo', 'Luogo', I.luogo || FX.luogo || '', 'es. Studio Momento, via…'],
           ['prezzo', 'Prezzo o offerta', I.prezzo || '', 'es. 49 € con 10 foto'], ['prenota', 'Come si prenota', I.contatti || FX.prenota || '', 'es. messaggio in direct o WhatsApp al…'], ['posti', 'Posti disponibili', '', 'es. 4 turni al giorno, ne restano 12'], ['altro', 'Cosa è compreso e altro da sapere', (I.altro || []).join('; '), 'es. set natalizio, 30 minuti, galleria privata']];
-        $('#na_r').innerHTML = '<div class="card" style="margin:0"><b>Prima di partire: i dati dell’evento</b><p class="mut" style="margin:6px 0 10px">' + (letto ? 'Ho già scritto quello che ho letto sulla copertina: controlla e completa.' : (FX.luogo || FX.prenota) ? 'Luogo e prenotazione li ricordo dall’ultima volta: completa il resto.' : 'Servono per non scrivere contenuti vaghi.') + ' Lascia vuoto quello che non vuoi dire: non verrà nominato.</p>' +
+        $('#na_r').innerHTML = '<div class="card" style="margin:0"><b>Prima di partire: i dati dell’evento</b><p class="mut" style="margin:6px 0 10px">' + (EVs ? 'Ho preso dal gestionale ' + (EVs.titolo || 'l’evento') + (EVs.prenotazioni ? ' (' + EVs.prenotazioni + ' prenotazioni registrate)' : '') + (letto ? ' e dalla copertina' : '') + ': controlla e completa solo quello che manca.' : letto ? 'Ho già scritto quello che ho letto sulla copertina: controlla e completa.' : (FX.luogo || FX.prenota) ? 'Luogo e prenotazione li ricordo dall’ultima volta: completa il resto.' : 'Servono per non scrivere contenuti vaghi.') + ' Lascia vuoto quello che non vuoi dire: non verrà nominato.</p>' +
           campi.map((f) => '<label style="margin-top:8px">' + f[1] + '</label><input class="na_ev" data-k="' + f[1] + '" value="' + e(f[2]) + '" placeholder="' + e(f[3]) + '">').join('') +
           '<div class="riga" style="gap:8px;margin-top:12px;flex-wrap:wrap"><button id="na_ev_ok" style="width:auto">✅ Conferma e avvia</button><button class="sec" id="na_ev_no" style="width:auto">Avvia senza dati</button></div></div>';
         const parti = (conDati) => { if (conDati) { const val = (k) => ((document.querySelector('.na_ev[data-k="' + k + '"]') || {}).value || '').trim(); // luogo e prenotazione restano al cliente per la prossima volta
@@ -1469,10 +1484,10 @@ async function nuovoArgomento() {
       const risposte = [];
       for (const [i, testo] of richieste.entries()) {
         $('#na_r').innerHTML = '<p class="mut">Avvio il lavoro' + (richieste.length > 1 ? ' ' + (i + 1) + ' di ' + richieste.length : '') + '…</p>';
-        const r = await chiama('/api/capo', { method: 'POST', body: { testo: testo.replace('§DATI§', dati) + (stile ? '\\n' + stile : ''), cliente_id: c === 'mio' ? null : Number(c) } });
+        const r = await chiama('/api/capo', { method: 'POST', body: { testo: testo.replace('§DATI§', dati) + evB + (stile ? '\\n' + stile : ''), cliente_id: c === 'mio' ? null : Number(c) } });
         risposte.push(r.risposta || '');
       }
-      $('#na_i').value = ''; $('#na_t').value = ''; $('#na_d1').value = ''; $('#na_d2').value = ''; delete toccati.date; delete toccati.freq; delete toccati.storie; copLetta = null; datiEv = null;
+      $('#na_i').value = ''; $('#na_t').value = ''; $('#na_d1').value = ''; $('#na_d2').value = ''; delete toccati.date; delete toccati.freq; delete toccati.storie; delete toccati.evento; copLetta = null; datiEv = null; if ($('#na_e')) $('#na_e').value = '';
       $('#na_r').innerHTML = '<div class="card" style="margin:0"><b>Partito' + (stile ? ', con lo stile della copertina' : '') + '.</b>' + risposte.map((x) => '<p style="margin:6px 0">' + e(x) + '</p>').join('') + '<div style="margin-top:8px"><a class="btn" href="#/lavorazione">Guarda a che punto è ▸</a></div></div>';
     } catch (x) { $('#na_r').innerHTML = '<div class="err">' + (/load failed|failed to fetch|network/i.test(x.message) ? 'La connessione è caduta mentre partiva il lavoro. Guarda in <a href="#/lavorazione">In lavorazione</a>: se il lavoro non c’è, premi di nuovo Avvia.' : e(x.message)) + '</div>'; }
     $('#na_go').disabled = false;

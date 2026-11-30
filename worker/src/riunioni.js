@@ -164,6 +164,15 @@ async function svolgiRichiesta(env, cfg, R) {
       return;
     }
   }
+  // l'evento del gestionale entra nella richiesta prima della ricerca: Sofia e Alba lavorano sui dati veri
+  if (!/dal gestionale di Johnny/.test(R.richiesta || '')) {
+    const { eventiGestionale, eventoPerTesto, rigaEvento } = await import('./agenzia.js');
+    const idE = (String(R.richiesta || '').match(/\[EVENTO DAL GESTIONALE: ([\w-]+)\]/) || [])[1];
+    const E = idE ? (await eventiGestionale(env, { tutti: true, id: idE }).catch(() => []))[0] : !/DATI DELL.EVENTO/.test(R.richiesta || '') ? await eventoPerTesto(env, R.richiesta).catch(() => null) : null;
+    if (E) { const k = String(R.richiesta).indexOf('\n['), riga = '\n' + rigaEvento(E) + (idE ? '' : `\n[EVENTO DAL GESTIONALE: ${E.id}]`);
+      R.richiesta = k >= 0 ? R.richiesta.slice(0, k) + riga + R.richiesta.slice(k) : R.richiesta + riga;
+      await run(env, 'UPDATE riunioni SET richiesta=? WHERE id=?', R.richiesta, R.id); }
+  }
   if (auto && !R.ricerca) {
     const { out: st, fonti } = await claudeWeb(cfg, `Sei Sofia, ricercatrice di AGENZIA MOMENTO AI. Prima della riunione studi l'argomento che Johnny ha dato, per contenuti social che devono FAR CRESCERE I FOLLOWER della pagina.
 Studia l'argomento A TUTTO CAMPO, non solo i problemi: novità e notizie recenti, tendenze, studi e report di settore, dati, come funziona davvero, strumenti e tecniche, confronti, errori comuni, miti da smontare, curiosità che pochi conoscono, casi ed esempi reali, e anche i problemi e le domande che le persone hanno (forum, domande frequenti, ricerche più comuni).
