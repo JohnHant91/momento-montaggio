@@ -465,10 +465,7 @@ export async function eseguiPiano(env, out, testo, clienteId, origine = '', riun
         await log(env, null, 'capo', `🎨 ${C2.nome}: stile di montaggio "${GENERI[nuovo].nome}" (ruota: ultimi usati ${fatti.slice(0, 3).map((k) => GENERI[k]?.nome || k).join(', ') || 'nessuno'})`);
       }
     }
-    // niente girato del cliente: clip libere da Pixabay al posto delle sue
-    let libere = [];
-    if (!pc && !arch) { libere = await clipSenzaGirato(env, await configurazione(env), (notaReel ? notaReel + '\n\nCAMPAGNA:\n' : '') + out.reel.prompt, clipUsate).catch(() => []);
-      if (!libere.length) await log(env, null, 'regia', '⚠️ nessun girato del cliente e niente scene AI o clip libere: il reel riprova da solo alla fase clip', 'warn'); }
+    const libere = []; // senza girato del cliente le clip (Pixabay, poi AI) le cerca la fase clip del reel: l'avvio resta veloce
     const promptR = (C2 ? `Cliente: ${C2.nome}. ` : '') + (stileR?.genere && !/Stile:/i.test(out.reel.prompt) ? `Stile: ${GENERI[stileR.genere].nome}. ` : '') + out.reel.prompt + (notaReel || (quantiReel > 1 ? `\nREEL ${kR + 1} DI ${quantiReel} della stessa campagna: gancio, storia, momento raccontato e clip diversi dagli altri ${quantiReel - 1}. Stesso obiettivo, stessa chiamata all'azione.` : '')) + (libere.length ? (libere[0]?.heygen ? '\nCLIP: sono scene generate con l\'AI (HeyGen), non girate dal cliente: montale come racconto, non presentarle come lavori o luoghi veri del cliente; i testi e la chiusura con il logo portano il messaggio.' : '\nCLIP: sono clip d\'archivio libere (Pixabay), non girate dal cliente: usale come atmosfera e b-roll, non presentarle come lavori o luoghi del cliente; i testi e la chiusura con il logo portano il messaggio.') : '');
     const r = libere.length
       ? await one(env, "INSERT INTO lavori (prompt, pcloud, link_rif, fonte, stile, creato, aggiornato) VALUES (?,?,?,'url',?,?,?) RETURNING id", promptR, JSON.stringify(libere), JSON.stringify([...new Set([...(await riferimentiCliente(env, cid)), ...(quantiReel > 1 ? [...shortsRiunione.slice(kR * 2, kR * 2 + 3), ...shortsRiunione.slice(0, 1)] : shortsRiunione.slice(0, 4)).map((v) => v.url)])]), stileR ? JSON.stringify(stileR) : null, ora(), ora())

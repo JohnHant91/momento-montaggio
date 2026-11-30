@@ -343,7 +343,7 @@ const ICO = {
 };
 // IL PERCORSO DI JOHNNY in 4 schermate: dà l'argomento, guarda a che punto è, approva il finito, pubblica. Tutto il resto è dietro le quinte.
 const VOCI = [['nuovo', 'Nuovo', '#/'], ['lavorazione', 'In lavorazione', '#/lavorazione'], ['approvazioni', 'Da approvare', '#/approvazioni'], ['approvati', 'Pronti', '#/approvati']];
-const STRUMENTI = [['agenzia', 'Agenzia 3D', '#/agenzia'], ['riunioni', 'Riunioni', '#/riunioni'], ['calendario', 'Calendario', '#/calendario'], ['clienti', 'Clienti', '#/clienti'], ['archivio', 'Archivio', '#/archivio'], ['profilo', 'Profilo IG', '#/profilo'], ['gestionale', 'Gestionale', '#/gestionale'], ['costi', 'Costi', '#/costi']];
+const STRUMENTI = [['agenzia', 'Agenzia 3D', '#/agenzia'], ['calendario', 'Calendario', '#/calendario'], ['clienti', 'Clienti', '#/clienti'], ['archivio', 'Archivio', '#/archivio'], ['profilo', 'Profilo IG', '#/profilo'], ['gestionale', 'Gestionale', '#/gestionale'], ['costi', 'Costi', '#/costi']];
 const voce = (v) => '<a class="vm" href="' + v[2] + '" data-k="' + v[0] + '"><svg viewBox="0 0 24 24">' + ICO[v[0]] + '</svg><span class="tx">' + v[1] + '</span>' + (['costi', 'riunioni', 'lavorazione', 'approvazioni'].includes(v[0]) ? '<span class="num" id="num_' + v[0] + '"></span>' : '') + '</a>';
 function menu(on) {
   document.body.classList.toggle('dentro', !!on);
@@ -1182,7 +1182,7 @@ async function azienda() {
     return;
   }
   const C = await clientiSel('k_cli', '', 'cliente: lo capisce Alba');
-  const daScegliere = riunioni.filter((x) => x.stato === 'proposte').map((x) => ({ t: '🗳️ PROPOSTE DA SCEGLIERE', b: x.titolo || x.richiesta || '', link: '#/riunione/' + x.id, img: null, i: '🗳️' }));
+  const daScegliere = riunioni.filter((x) => x.stato === 'proposte').map((x) => ({ t: '🗳️ PROPOSTE DA SCEGLIERE', b: x.titolo || x.richiesta || '', link: '#/approvazioni', img: null, i: '🗳️' }));
   const ultimoReport = riunioni.find((x) => x.tipo === 'settimanale' && x.stato === 'report');
   const daApprovareAv = avatarL.filter((x) => x.stato === 'da_approvare').map((x) => ({ t: '🎭 COPIONI AVATAR DA APPROVARE', b: x.argomento, link: '#/profilo/' + x.id, img: null, i: '🎭' }));
   const daPost = postL.filter((x) => ['da_approvare', 'da_vedere', 'fatto'].includes(x.stato)).slice(0, 4).map((x) => ({ t: x.stato === 'da_approvare' ? '🗂️ CAROSELLI DA APPROVARE' : x.stato === 'da_vedere' ? '🎨 SLIDE DA GUARDARE' : '🗂️ CAROSELLI PRONTI', b: (x.cliente || '') + (x.titolo ? ' · ' + x.titolo : ''), link: '#/post/' + x.id, img: x.stato === 'fatto' ? '/api/post/' + x.id + '/slide/1-1.png' : null, i: '🗂️' }));
@@ -1227,7 +1227,7 @@ async function azienda() {
     try {
       const r = await chiama('/api/capo', { method: 'POST', body: { testo: t, cliente_id: $('#k_cli').value || null } });
       $('#k_t').value = '';
-      $('#k_r').innerHTML = '<div class="card">🧭 <b>Alba:</b> ' + e(r.risposta) + (r.riunione ? '<div style="margin-top:8px"><a class="btn" href="#/riunione/' + r.riunione + '">Segui la riunione ▸</a></div>' : r.avatar ? '<div style="margin-top:8px"><a class="btn" href="#/profilo/' + r.avatar + '">Segui il lavoro sul profilo ▸</a></div>' : r.post ? '<div style="margin-top:8px"><a class="btn" href="#/post/' + r.post + '">Segui i caroselli ▸</a></div>' : '') + '</div>';
+      $('#k_r').innerHTML = '<div class="card">🧭 <b>Alba:</b> ' + e(r.risposta) + (r.riunione ? '<div style="margin-top:8px" class="mut">Quando le proposte sono pronte ti arrivano in <a href="#/approvazioni">Approvazioni</a>.</div>' : r.avatar ? '<div style="margin-top:8px"><a class="btn" href="#/profilo/' + r.avatar + '">Segui il lavoro sul profilo ▸</a></div>' : r.post ? '<div style="margin-top:8px"><a class="btn" href="#/post/' + r.post + '">Segui i caroselli ▸</a></div>' : '') + '</div>';
     } catch (x) { $('#k_r').innerHTML = '<div class="err">' + e(x.message) + '</div>'; }
     $('#k_go').disabled = false;
   };
@@ -1830,7 +1830,7 @@ async function approvazioni() {
         '<textarea class="po_cap" data-p="' + P.id + '" data-n="' + x.n + '" style="min-height:70px">' + e(x.caption || '') + '</textarea></div>').join('') +
       '<div class="riga" style="gap:6px;margin-top:8px"><button class="po_go" data-p="' + P.id + '" style="width:auto">✅ Approva i selezionati</button>' + btnDel('/api/post/' + P.id, 'i caroselli di ' + (P.cliente || '')) + '</div></div>'; })(P) + '</div>').join('');
   // 5. proposte delle riunioni
-  const bRi = riD.filter(Boolean).map((R) => '<div class="card ap"><b>🤝 ' + e(R.titolo || R.richiesta || 'Riunione') + '</b><div class="mut" style="margin-bottom:8px">' + e(R.cliente || '') + ' · <a href="#/riunione/' + R.id + '">verbale completo</a></div>' +
+  const bRi = riD.filter(Boolean).map((R) => '<div class="card ap"><b>🤝 ' + e(R.titolo || R.richiesta || 'Riunione') + '</b><div class="mut" style="margin-bottom:8px">' + e(R.cliente || '') + '</div>' +
     (R.proposte || []).map((pr, k) => '<div class="ap-voce' + (k === R.consigliata ? ' consigliata' : '') + '"><b>' + (k === R.consigliata ? '⭐ ' : '') + e(pr.titolo) + '</b><div style="font-size:14px;margin:4px 0">' + e(pr.sintesi || '') + '</div>' +
       '<div class="mut">' + e(pr.tempi || '') + (pr.costo ? ' · ' + e(pr.costo) : '') + '</div><textarea class="ri_mod" data-r="' + R.id + '" data-i="' + k + '" placeholder="Vuoi cambiare qualcosa prima di approvarla? Scrivilo qui (es. più ironica, niente prezzi, il terzo reel sul dietro le quinte)" style="margin-top:6px;min-height:50px"></textarea><button class="ri_go" data-r="' + R.id + '" data-i="' + k + '" style="width:auto;margin-top:6px">✅ Approva questa e produci</button></div>').join('') + '<div style="margin-top:8px">' + btnDel('/api/riunioni/' + R.id, 'la riunione “' + (R.titolo || R.richiesta || '') + '”') + '</div></div>').join('');
   // 6. documenti degli agenti

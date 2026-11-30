@@ -358,6 +358,13 @@ export async function avanzaRiunioni(env) {
   const adesso = ora();
   // una partenza automatica interrotta a metà (worker fermato) non lascia la riunione bloccata: torna alle proposte da scegliere
   await run(env, "UPDATE riunioni SET stato='proposte' WHERE stato='avvio' AND aggiornato < ?", new Date(Date.now() - 10 * 60e3).toISOString()).catch(() => {});
+  // proposte approvate da Johnny: si producono qui, una alla volta, fuori dal clic
+  for (const D of await all(env, "SELECT * FROM riunioni WHERE stato='da_avviare' ORDER BY id LIMIT 2").catch(() => [])) {
+    const Rd = await one(env, "UPDATE riunioni SET stato='proposte', aggiornato=? WHERE id=? AND stato='da_avviare' RETURNING *", ora(), D.id);
+    if (!Rd) continue;
+    try { await scegli(env, Rd, Number(Rd.scelta) || 0, Rd.modifica || ''); }
+    catch (e) { await run(env, "UPDATE riunioni SET stato='da_avviare', errore=?, aggiornato=? WHERE id=?", String(e.message || e).slice(0, 300), ora(), D.id); await log(env, null, 'capo', `⚠️ produzione della richiesta #${D.id} non partita: ${String(e.message || e).slice(0, 200)} (riprovo)`, 'warn'); }
+  }
   const aperte = await all(env, "SELECT * FROM riunioni WHERE stato='in_corso' AND (blocco_fino IS NULL OR blocco_fino < ?) ORDER BY id LIMIT 2", adesso);
   if (!aperte.length) return;
   const cfg = await configurazione(env);
@@ -438,8 +445,12 @@ export async function apiRiunioni(req, env, p, m, json) {
       await log(env, null, 'capo', `🔁 riunione #${R.id}: Johnny cambia proposta (da ${Number(R.scelta) + 1} a ${idx + 1}): fermati ${tocca.length} lavori della scelta precedente`);
       return json(await scegli(env, { ...R, stato: 'proposte' }, idx, String(d.modifica || '').trim().slice(0, 3000)));
     }
+    if (R.stato === 'da_avviare') return json({ ok: true, messaggio: 'Approvata: la produzione sta partendo.' });
     if (R.stato !== 'proposte') return json({ errore: 'la riunione non è ancora finita' }, 400);
-    return json(await scegli(env, R, idx, String(d.modifica || '').trim().slice(0, 3000)));
+    // si registra la scelta e si risponde subito: la produzione parte in background (il giro successivo), mai due volte
+    const ok = await one(env, "UPDATE riunioni SET stato='da_avviare', scelta=?, modifica=?, blocco_fino=NULL, aggiornato=? WHERE id=? AND stato='proposte' RETURNING id", idx, String(d.modifica || '').trim().slice(0, 3000) || null, ora(), R.id);
+    if (ok) await log(env, null, 'capo', `✅ Johnny ha approvato la proposta ${idx + 1} della richiesta #${R.id}${d.modifica ? ' con le sue modifiche' : ''}: parte la produzione`);
+    return json({ ok: true, messaggio: 'Approvata: la produzione parte entro un minuto.' });
   }
   if (m === 'POST' && mm[2] === 'rifai') {
     const d = await corpo();
