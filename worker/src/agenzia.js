@@ -388,6 +388,7 @@ export async function eseguiPiano(env, out, testo, clienteId, origine = '', riun
   if (/SENZA STORIE/.test(String(testo)) && out.post && !/SENZA STORIE/.test(String(out.post.brief || ''))) out.post.brief = String(out.post.brief || '') + '\nSENZA STORIE.';
   const stL = stileDelLavoro(testo);
   if (stL) { for (const k of [['reel', 'prompt'], ['post', 'brief'], ['avatar', 'note']]) if (out[k[0]] && !BLOCCO_STILE.test(String(out[k[0]][k[1]] || ''))) out[k[0]][k[1]] = String(out[k[0]][k[1]] || '') + '\n' + stL.blocco; }
+  let nReel = 0;
   { const capo = (String(testo || '').match(/^(?:Cliente: [^\n]*?\. |Per il mio profilo: )((?:\d+ (?:post|carosell[oi]|reel)(?: \+ )?)+)/) || [])[1];
     if (capo) {
       const n = (re) => Number((capo.match(re) || [])[1]) || 0, nP = n(/(\d+) post/), nC = n(/(\d+) carosell/), nR = n(/(\d+) reel/);
@@ -396,7 +397,7 @@ export async function eseguiPiano(env, out, testo, clienteId, origine = '', riun
         out.post.numero = nP + nC; out.post.tipo = nP && nC ? 'misto' : nP ? 'post' : 'carosello';
         out.post.brief = `NUMERI DECISI DA JOHNNY (non si cambiano): ${nP ? nP + ' post singoli (una sola immagine ciascuno)' : ''}${nP && nC ? ' e ' : ''}${nC ? nC + ' caroselli' : ''}. ` + out.post.brief;
       } else if (out.post) { await log(env, null, 'capo', '✂️ la riunione aveva aggiunto post o caroselli che Johnny non ha chiesto: tolti'); out.post = null; }
-      if (nR > 0) { if (out.avatar?.argomento) out.avatar.numero = nR; }
+      if (nR > 0) { nReel = nR; if (out.avatar?.argomento) out.avatar.numero = nR; else if (!suo && !out.reel?.prompt) out.reel = { prompt: String(out.post?.brief || testo || '').slice(0, 8000) }; }
       else if (out.avatar || out.reel) { await log(env, null, 'capo', '✂️ la riunione aveva aggiunto reel che Johnny non ha chiesto: tolti'); out.avatar = null; out.reel = null; }
     } }
   // il calendario chiesto da Johnny (giorni di uscita, storie per contenuto) segue ogni lavoro che nasce dalla richiesta
@@ -420,7 +421,8 @@ export async function eseguiPiano(env, out, testo, clienteId, origine = '', riun
   const datiEv = (String(testo || '').match(/DATI DELL.EVENTO confermati[^\n]*/) || [])[0];
   if (datiEv) { for (const k of [['reel', 'prompt'], ['post', 'brief'], ['avatar', 'note']]) if (out[k[0]] && !String(out[k[0]][k[1]] || '').includes(datiEv.slice(0, 60))) out[k[0]][k[1]] = String(out[k[0]][k[1]] || '') + '\n' + datiEv; }
   let reel = null, piano = null;
-  if (out.reel?.prompt) {
+  const quantiReel = out.reel?.prompt ? Math.max(1, Math.min(12, nReel || 1)) : 0, reelTutti = [], clipUsate = new Set();
+  for (let kR = 0; kR < quantiReel; kR++) { // tanti reel quanti ne ha chiesti Johnny, ognuno diverso
     const C2 = await cliente(env, cid);
     const pc = /code=/.test(out.reel.pcloud || '') ? out.reel.pcloud : null;
     // lo stile: quello chiesto, purché non sia uno degli ultimi due usati per questo cliente; altrimenti il primo della rotazione non ancora usato
@@ -436,15 +438,15 @@ export async function eseguiPiano(env, out, testo, clienteId, origine = '', riun
     }
     // niente girato del cliente: clip libere da Pixabay al posto delle sue
     let libere = [];
-    if (!pc && !arch) { libere = await clipLibere(env, await configurazione(env), out.reel.prompt).catch(() => []);
+    if (!pc && !arch) { libere = await clipLibere(env, await configurazione(env), out.reel.prompt + (quantiReel > 1 ? `\nQuesto è il reel ${kR + 1} di ${quantiReel}: scegli clip per un angolo diverso dagli altri.` : ''), 10, clipUsate).catch(() => []);
       await log(env, null, 'regia', libere.length ? `🎞 nessun girato del cliente: ho scelto ${libere.length} clip libere da Pixabay (uso commerciale consentito)` : '⚠️ nessun girato del cliente e nessuna clip libera adatta: il reel aspetta le clip in Archivio', libere.length ? 'info' : 'warn'); }
-    const promptR = (C2 ? `Cliente: ${C2.nome}. ` : '') + (stileR?.genere && !/Stile:/i.test(out.reel.prompt) ? `Stile: ${GENERI[stileR.genere].nome}. ` : '') + out.reel.prompt + (libere.length ? '\nCLIP: sono clip d\'archivio libere (Pixabay), non girate dal cliente: usale come atmosfera e b-roll, non presentarle come lavori o luoghi del cliente; i testi e la chiusura con il logo portano il messaggio.' : '');
+    const promptR = (C2 ? `Cliente: ${C2.nome}. ` : '') + (stileR?.genere && !/Stile:/i.test(out.reel.prompt) ? `Stile: ${GENERI[stileR.genere].nome}. ` : '') + out.reel.prompt + (quantiReel > 1 ? `\nREEL ${kR + 1} DI ${quantiReel} della stessa campagna: gancio, storia, momento raccontato e clip diversi dagli altri ${quantiReel - 1}. Stesso obiettivo, stessa chiamata all'azione.` : '') + (libere.length ? '\nCLIP: sono clip d\'archivio libere (Pixabay), non girate dal cliente: usale come atmosfera e b-roll, non presentarle come lavori o luoghi del cliente; i testi e la chiusura con il logo portano il messaggio.' : '');
     const r = libere.length
       ? await one(env, "INSERT INTO lavori (prompt, pcloud, link_rif, fonte, stile, creato, aggiornato) VALUES (?,?,?,'url',?,?,?) RETURNING id", promptR, JSON.stringify(libere), JSON.stringify(await riferimentiCliente(env, cid)), stileR ? JSON.stringify(stileR) : null, ora(), ora())
       : await one(env, "INSERT INTO lavori (prompt, pcloud, link_rif, fonte, stile, creato, aggiornato) VALUES (?,?,?,?,?,?,?) RETURNING id", promptR, pc || arch, JSON.stringify(await riferimentiCliente(env, cid)), !pc && arch ? 'archivio' : 'pcloud', stileR ? JSON.stringify(stileR) : null, ora(), ora());
-    reel = r.id;
+    reel = reel || r.id; reelTutti.push(r.id);
     if (!pc && arch) await log(env, r.id, 'regia', `🗂️ clip dall'archivio: ${arch}`);
-    await log(env, r.id, 'regia', '🎬 nuovo reel deciso in riunione: il Direttore creativo parte entro un minuto');
+    await log(env, r.id, 'regia', quantiReel > 1 ? `🎬 reel ${kR + 1} di ${quantiReel} deciso in riunione: il Direttore creativo parte entro un minuto` : '🎬 nuovo reel deciso in riunione: il Direttore creativo parte entro un minuto');
   }
   if (out.copioni?.argomenti?.length) {
     const C2 = await cliente(env, cid);
@@ -467,7 +469,7 @@ export async function eseguiPiano(env, out, testo, clienteId, origine = '', riun
     post = postTutti[0];
   }
   await log(env, null, 'capo', `🧭 ${creati.length} incarichi assegnati${reel ? ', 1 reel' : ''}${piano ? ', 1 piano copioni' : ''}${avatarTutti.length ? `, reel con avatar in ${avatarTutti.length} ${avatarTutti.length === 1 ? 'lavoro' : 'lavori'}` : ''}${postTutti.length ? `, post e caroselli in ${postTutti.length} ${postTutti.length === 1 ? 'lavoro' : 'lavori'}` : ''}: ${String(testo).slice(0, 80)}`);
-  return { cliente_id: cid, incarichi: creati, reel, piano, avatar, post, avatar_tutti: avatarTutti, post_tutti: postTutti };
+  return { cliente_id: cid, incarichi: creati, reel, reel_tutti: reelTutti, piano, avatar, post, avatar_tutti: avatarTutti, post_tutti: postTutti };
 }
 
 // ------------------------------------------------------------------ API
@@ -796,7 +798,7 @@ export async function eventoPerTesto(env, testo) {
 // CLIP LIBERE DA PIXABAY: un reel di un cliente senza girato (niente cartella in Archivio, niente pCloud) non si ferma più.
 // Si cercano clip con licenza Pixabay (uso commerciale libero, senza attribuzione), l'occhio dell'agenzia guarda le anteprime
 // e scarta volti riconoscibili e contesti fuori luogo; poi il montatore le monta come le clip di Johnny.
-export async function clipLibere(env, cfg, prompt, quante = 10) {
+export async function clipLibere(env, cfg, prompt, quante = 10, usate = new Set()) {
   const key = env.PIXABAY_API_KEY || cfg.PIXABAY_API_KEY; if (!key) return [];
   const q = await S.claude(cfg, 'Sei il direttore della fotografia di AGENZIA MOMENTO AI. Scegli le parole per cercare clip video d\'archivio libere per un reel.',
     `REEL DA FARE:\n${String(prompt).slice(0, 3000)}\n\nRispondi SOLO JSON: {"ricerche": ["5 ricerche in INGLESE, 1-3 parole, concrete e filmabili (soggetti, azioni, atmosfere) che servono a QUESTO reel; niente marchi"]}`, { maxTokens: 300 }).catch(() => ({ ricerche: [] }));
@@ -807,7 +809,7 @@ export async function clipLibere(env, cfg, prompt, quante = 10) {
       let x0 = await fetch(uV); if (x0.status === 429) { await new Promise((z) => setTimeout(z, 2500)); x0 = await fetch(uV); }
       if (!x0.ok) continue;
       for (const v of (await x0.json()).hits || []) {
-        if (visti.has(v.id) || !v.duration || v.duration > 40) continue; visti.add(v.id);
+        if (visti.has(v.id) || usate.has(v.id) || !v.duration || v.duration > 40) continue; visti.add(v.id);
         const f = ['large', 'medium'].map((k) => v.videos?.[k]).find((x) => x?.url && x.width >= 1080) || v.videos?.medium; if (!f?.url) continue;
         cand.push({ id: v.id, url: f.url, durata: v.duration, anteprima: v.videos?.medium?.thumbnail || v.videos?.small?.thumbnail, ricerca: r });
       }
@@ -822,5 +824,6 @@ export async function clipLibere(env, cfg, prompt, quante = 10) {
       `REEL: ${String(prompt).slice(0, 1500)}\nPer ogni anteprima rispondi SOLO JSON: {"clip": [{"nome": "nome esatto", "tieni": true, "cosa": "cosa si vede"}]}`, imm, 2500).catch(() => null);
     if (v?.clip) ok = new Set(v.clip.filter((x) => x.tieni).map((x) => x.nome));
   }
-  return cand.filter((c) => ok.has('clip-' + c.id)).slice(0, quante).map((c) => ({ nome: `pixabay_${c.id}.mp4`, url: c.url, durata: c.durata }));
+  const scelte = cand.filter((c) => ok.has('clip-' + c.id)).slice(0, quante); for (const c of scelte) usate.add(c.id);
+  return scelte.map((c) => ({ nome: `pixabay_${c.id}.mp4`, url: c.url, durata: c.durata }));
 }
