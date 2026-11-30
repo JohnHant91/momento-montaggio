@@ -197,6 +197,7 @@ async function fotoDalWeb(env, cfg, P) {
       `CLIENTE: ${P.cliente}\nBRIEF: ${String(P.brief || '').slice(0, 2500)}\nPer ogni foto rispondi SOLO JSON: {"foto": [{"nome": "nome esatto", "descrizione": "cosa si vede", "qualita": 1-10, "spazio_testo": "alto/basso/sinistra/nessuno", "uso": "copertina | slide | sfondo | scarta"}]}`, immagini.map(({ cosa, jpeg }) => ({ cosa, jpeg })), 3000).catch(() => ({ foto: [] }));
     for (const x of out.foto || []) { const f = lotto.find((l) => l.nome === x.nome); if (f && x.uso !== 'scarta' && (x.qualita || 0) >= 6) viste.push({ ...x, web: f.web, fonte: f.fonte, licenza: f.licenza, autore: f.autore }); }
   }
+  await log(env, null, 'analista', `📷 post #${P.id}: foto dal web: ${(q.ricerche || []).length} ricerche, ${cand.length} trovate, ${immagini.length} guardate, ${viste.length} scelte${errori.length ? ' · errori: ' + [...new Set(errori)].slice(0, 3).join(', ') : ''}`, viste.length ? 'info' : 'warn');
   return viste;
 }
 
