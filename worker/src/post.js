@@ -517,6 +517,10 @@ export async function apiPost(req, env, p, m, json) {
     const Ct = J(P.contenuti, {});
     const x = (Ct.post || []).find((y) => Number(y.n) === Number(d.n));
     if (!x) return json({ errore: 'post non trovato' }, 404);
+    // il testo (didascalia e hashtag) lo può correggere Johnny a mano: vale con qualunque azione, o da solo con azione "testo"
+    if (typeof d.caption === 'string') x.caption = d.caption.slice(0, 2200);
+    if (Array.isArray(d.hashtag)) x.hashtag = d.hashtag.map((h) => String(h).replace(/^#/, '').trim()).filter(Boolean).slice(0, 30);
+    if (d.azione === 'testo') { await run(env, 'UPDATE post_lavori SET contenuti=?, aggiornato=? WHERE id=?', JSON.stringify(Ct), ora(), P.id); return json({ ok: true }); }
     if (d.azione === 'approva') { x.finale = 'approvato'; x.approvato_il = ora();
       // Chiara gli assegna il primo posto libero del calendario; se c'era già una data futura (dal piano) resta quella
       if (!(x.data_proposta && new Date(x.data_proposta) > new Date())) { try { const Cq = P.cliente_id ? await one(env, 'SELECT * FROM clienti WHERE id=?', P.cliente_id) : null; if (Cq) { await run(env, 'UPDATE post_lavori SET contenuti=? WHERE id=?', JSON.stringify(Ct), P.id); const tq = x.tipo === 'post' ? 'post' : 'carosello'; const q = await prossimoSlot(env, Cq, tq, (() => { const cal = calendarioDelLavoro(P.brief); return cal?.[tq] || (cal?.giorni?.length ? cal.giorni : null); })()); if (q) x.data_proposta = q; } } catch (e) { console.log('slot post', e.message); } } }

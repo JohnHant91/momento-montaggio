@@ -1728,7 +1728,9 @@ async function approvazioni() {
         daVedere.map((x) => { const tutte = per[x.n] || [], ks = tutte.filter((z) => z[0] < 100), stz = tutte.filter((z) => z[0] >= 100).sort((a, b) => a[0] - b[0]); return '<div class="ap-voce"><b>' + x.n + '. ' + e(x.titolo || '') + '</b> <span class="mut">' + (ks.length > 1 ? 'carosello · ' + ks.length + ' slide: scorri col dito' : 'post') + '</span>' +
           giroHTML(ks.sort((a, b) => a[0] - b[0]).map(([, k]) => '/api/post/' + P.id + '/slide/' + k.split('/')[1])) +
           (stz.length ? '<div class="mut" style="margin-top:8px">Storie che lo accompagnano il giorno d’uscita (' + stz.length + '): escono da sole attorno all’ora del post</div><div class="sl-fila">' + stz.map(([, k]) => '<a href="/api/post/' + P.id + '/slide/' + k.split('/')[1] + '" target="_blank"><img loading="lazy" src="/api/post/' + P.id + '/slide/' + k.split('/')[1] + '" style="aspect-ratio:9/16"></a>').join('') + '</div>' : '') +
-          (x.caption ? '<div style="white-space:pre-wrap;font-size:14px;margin:8px 0 2px;max-width:440px">' + e(x.caption) + ((x.hashtag || []).length ? '\\n\\n' + e(x.hashtag.map((h) => '#' + String(h).replace(/^#/, '')).join(' ')) : '') + '</div>' : '') +
+          '<label style="margin-top:8px">Didascalia (modificabile)</label><textarea class="po_capf" data-p="' + P.id + '" data-n="' + x.n + '" style="min-height:90px;max-width:440px">' + e(x.caption || '') + '</textarea>' +
+          '<input class="po_hashf" data-p="' + P.id + '" data-n="' + x.n + '" value="' + e((x.hashtag || []).map((h) => '#' + String(h).replace(/^#/, '')).join(' ')) + '" placeholder="#hashtag" style="max-width:440px;margin-top:4px">' +
+          '<button class="sec po_fin" data-p="' + P.id + '" data-n="' + x.n + '" data-a="testo" style="width:auto;margin-top:4px">💾 Salva il testo</button>' +
           '<div class="riga" style="gap:6px;flex-wrap:wrap;margin-top:6px"><button class="po_fin" data-p="' + P.id + '" data-n="' + x.n + '" data-a="approva" style="width:auto">✅ Approva</button><button class="rosso po_fin" data-p="' + P.id + '" data-n="' + x.n + '" data-a="scarta" style="width:auto">🗑 Scarta</button></div>' +
           '<div class="riga" style="gap:8px;margin-top:6px"><input class="po_nota" data-p="' + P.id + '" data-n="' + x.n + '" placeholder="Cosa cambio? es. titolo più corto, togli la slide 3, colori più caldi" style="flex:1"><button class="sec po_fin" data-p="' + P.id + '" data-n="' + x.n + '" data-a="rifai" style="width:auto">✏️ Rifallo</button></div></div>'; }).join('') +
         '<div class="riga" style="gap:6px;margin-top:8px"><button class="sec po_rifai" data-p="' + P.id + '" style="width:auto">Rifai l’impaginazione</button>' + btnDel('/api/post/' + P.id, 'i caroselli di ' + (P.cliente || '')) + '</div></div>'; }
@@ -1741,7 +1743,7 @@ async function approvazioni() {
   // 5. proposte delle riunioni
   const bRi = riD.filter(Boolean).map((R) => '<div class="card ap"><b>🤝 ' + e(R.titolo || R.richiesta || 'Riunione') + '</b><div class="mut" style="margin-bottom:8px">' + e(R.cliente || '') + ' · <a href="#/riunione/' + R.id + '">verbale completo</a></div>' +
     (R.proposte || []).map((pr, k) => '<div class="ap-voce' + (k === R.consigliata ? ' consigliata' : '') + '"><b>' + (k === R.consigliata ? '⭐ ' : '') + e(pr.titolo) + '</b><div style="font-size:14px;margin:4px 0">' + e(pr.sintesi || '') + '</div>' +
-      '<div class="mut">' + e(pr.tempi || '') + (pr.costo ? ' · ' + e(pr.costo) : '') + '</div><button class="ri_go" data-r="' + R.id + '" data-i="' + k + '" style="width:auto;margin-top:6px">Scegli questa</button></div>').join('') + '<div style="margin-top:8px">' + btnDel('/api/riunioni/' + R.id, 'la riunione “' + (R.titolo || R.richiesta || '') + '”') + '</div></div>').join('');
+      '<div class="mut">' + e(pr.tempi || '') + (pr.costo ? ' · ' + e(pr.costo) : '') + '</div><textarea class="ri_mod" data-r="' + R.id + '" data-i="' + k + '" placeholder="Vuoi cambiare qualcosa prima di approvarla? Scrivilo qui (es. più ironica, niente prezzi, il terzo reel sul dietro le quinte)" style="margin-top:6px;min-height:50px"></textarea><button class="ri_go" data-r="' + R.id + '" data-i="' + k + '" style="width:auto;margin-top:6px">✅ Approva questa e produci</button></div>').join('') + '<div style="margin-top:8px">' + btnDel('/api/riunioni/' + R.id, 'la riunione “' + (R.titolo || R.richiesta || '') + '”') + '</div></div>').join('');
   // 6. documenti degli agenti
   const bDoc = Doc.map((d) => '<details class="card ap"><summary><b>📄 ' + e(d.titolo || 'Documento') + '</b> <span class="mut">' + e((AGENTI[d.agente] || {}).n || d.agente) + (d.cliente ? ' · ' + e(d.cliente) : '') + ' · ' + fa(d.aggiornato) + '</span></summary>' +
     (d.sintesi ? '<p>' + e(d.sintesi) + '</p>' : '') + (d.documento ? '<div class="md" style="max-height:420px;overflow:auto">' + md(d.documento) + '</div>' : '') +
@@ -1818,12 +1820,14 @@ async function approvazioni() {
     if (!n.length) return alert('Seleziona almeno un carosello'); azione(b, () => chiama('/api/post/' + pid + '/approva', { method: 'POST', body: { n, modifiche } })); });
   document.querySelectorAll('.po_fin').forEach((b) => b.onclick = async () => {
     const corpo = { n: Number(b.dataset.n), azione: b.dataset.a };
+    const capf = document.querySelector('.po_capf[data-p="' + b.dataset.p + '"][data-n="' + b.dataset.n + '"]'), hasf = document.querySelector('.po_hashf[data-p="' + b.dataset.p + '"][data-n="' + b.dataset.n + '"]');
+    if (capf) corpo.caption = capf.value; if (hasf) corpo.hashtag = hasf.value.split(/[\\s,]+/).filter(Boolean);
     if (b.dataset.a === 'rifai') { corpo.nota = document.querySelector('.po_nota[data-p="' + b.dataset.p + '"][data-n="' + b.dataset.n + '"]').value.trim(); if (!corpo.nota) return; b.textContent = 'Lo riscrivo…'; }
     b.disabled = true;
-    try { await chiama('/api/post/' + b.dataset.p + '/finale', { method: 'POST', body: corpo }); rotta(); } catch (x) { b.disabled = false; alert(x.message); }
+    try { await chiama('/api/post/' + b.dataset.p + '/finale', { method: 'POST', body: corpo }); if (b.dataset.a === 'testo') { b.disabled = false; b.textContent = '✓ Testo salvato'; return; } rotta(); } catch (x) { b.disabled = false; alert(x.message); }
   });
   document.querySelectorAll('.po_rifai').forEach((b) => b.onclick = () => azione(b, () => chiama('/api/post/' + b.dataset.p + '/riprova', { method: 'POST', body: {} })));
-  document.querySelectorAll('.ri_go').forEach((b) => b.onclick = () => azione(b, () => chiama('/api/riunioni/' + b.dataset.r + '/scegli', { method: 'POST', body: { indice: Number(b.dataset.i) } })));
+  document.querySelectorAll('.ri_go').forEach((b) => b.onclick = () => azione(b, () => chiama('/api/riunioni/' + b.dataset.r + '/scegli', { method: 'POST', body: { indice: Number(b.dataset.i), modifica: ((document.querySelector('.ri_mod[data-r="' + b.dataset.r + '"][data-i="' + b.dataset.i + '"]') || {}).value || '').trim() } })));
   document.querySelectorAll('.doc_ok').forEach((b) => b.onclick = () => azione(b, () => chiama('/api/incarichi/' + b.dataset.id + '/visto', { method: 'POST', body: {} })));
 }
 
