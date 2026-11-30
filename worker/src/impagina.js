@@ -113,11 +113,11 @@ export function slideHTML({ slide, i, totale, stile, logo, profilo, tema, firma,
   if (m === 'copertina_foto') {
     fondo = T.scuro;
     corpo = `<div class="foto piena" style="background-image:url('${foto}')"></div><div class="velo"></div>${logoTag}
-      <div class="basso"><div class="barra" style="background:${T.accento}"></div><h1 style="font-size:${tg(118)}px;color:#fff">${titolo}</h1>${testo ? `<p style="color:rgba(255,255,255,.88)">${testo}</p>` : ''}</div><div class="scorri" style="color:#fff">scorri</div>`;
+      <div class="basso"><div class="barra" style="background:${T.accento}"></div><h1 style="font-size:${tg(118)}px;color:#fff">${titolo}</h1>${testo ? `<p style="color:rgba(255,255,255,.88)">${testo}</p>` : ''}</div>${totale > 1 ? '<div class="scorri" style="color:#fff">scorri</div>' : ''}`;
   } else if (m === 'copertina_titolo') {
     fondo = T.accento;
     const c = suColore(T.accento);
-    corpo = `<div class="forma" style="background:${T.scuro}"></div>${logoTag}<div class="centro"><h1 style="font-size:${tg(140)}px;color:${c}">${titolo}</h1>${testo ? `<p style="color:${c};opacity:.85">${testo}</p>` : ''}</div><div class="scorri" style="color:${c}">scorri</div>`;
+    corpo = `<div class="forma" style="background:${T.scuro}"></div>${logoTag}<div class="centro"><h1 style="font-size:${tg(140)}px;color:${c}">${titolo}</h1>${testo ? `<p style="color:${c};opacity:.85">${testo}</p>` : ''}</div>${totale > 1 ? `<div class="scorri" style="color:${c}">scorri</div>` : ''}`;
   } else if (m === 'foto_testo') {
     corpo = `<div class="foto alta" style="background-image:url('${foto}')"></div>${pagina}<div class="sotto"><h2 style="font-size:${tg(76)}px">${titolo}</h2>${testo ? `<p>${testo}</p>` : ''}</div>`;
   } else if (m === 'lista') {
