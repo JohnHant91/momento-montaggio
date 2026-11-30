@@ -169,20 +169,15 @@ async function fotoDalWeb(env, cfg, P) {
       for (const x of (await x0.json()).photos || []) { const k = 'px' + x.id; if (visti.has(k)) continue; visti.add(k);
         cand.push({ nome: 'web-px' + x.id + '.jpg', web: x.src?.large2x || x.src?.original, miniatura: x.src?.medium, fonte: x.url, licenza: 'Pexels', autore: x.photographer || '', ricerca: r }); }
     } catch (e) { errori.push(String(e.message || e)); }
+    // Openverse blocca le richieste che arrivano da Cloudflare (verifica anti-bot): non si usa
     try {
-      const x0 = await fetch('https://api.openverse.org/v1/images/?' + new URLSearchParams({ q: query, license: 'cc0,pdm', page_size: '8', mature: 'false' }), { headers: UA });
-      if (!x0.ok) throw new Error('Openverse ' + x0.status);
-      for (const x of (await x0.json()).results || []) { if (visti.has(x.id) || (x.width && x.width < 900)) continue; visti.add(x.id);
-        cand.push({ nome: 'web-' + String(x.id).slice(0, 8) + '.jpg', web: x.url, miniatura: `https://api.openverse.org/v1/images/${x.id}/thumb/`, fonte: x.foreign_landing_url || x.source || '', licenza: x.license, autore: x.creator || '', ricerca: r }); }
-    } catch (e) { errori.push(String(e.message || e)); }
-    try {
-      const x0 = await fetch('https://commons.wikimedia.org/w/api.php?' + new URLSearchParams({ action: 'query', generator: 'search', gsrsearch: 'filetype:bitmap ' + query, gsrnamespace: '6', gsrlimit: '12', prop: 'imageinfo', iiprop: 'url|extmetadata|size', iiurlwidth: '1600', format: 'json', origin: '*' }), { headers: UA });
+      const x0 = await fetch('https://commons.wikimedia.org/w/api.php?' + new URLSearchParams({ action: 'query', generator: 'search', gsrsearch: 'filetype:bitmap ' + query, gsrnamespace: '6', gsrlimit: '40', prop: 'imageinfo', iiprop: 'url|extmetadata|size', iiurlwidth: '1280', format: 'json', origin: '*' }), { headers: UA });
       if (!x0.ok) throw new Error('Commons ' + x0.status);
       for (const pg of Object.values((await x0.json()).query?.pages || {})) {
         const ii = pg.imageinfo?.[0]; if (!ii?.thumburl || (ii.width && ii.width < 900)) continue;
-        const lic = String(ii.extmetadata?.LicenseShortName?.value || ''); if (!/^(CC0|Public domain|PD)/i.test(lic)) continue;
+        const lic = String(ii.extmetadata?.LicenseShortName?.value || ''); if (!/^(CC0|Public domain|PD\b|No restrictions)/i.test(lic)) continue; // solo foto senza obblighi: niente attribuzione da mettere nei post del cliente
         const k = 'wm' + pg.pageid; if (visti.has(k)) continue; visti.add(k);
-        cand.push({ nome: 'web-wm' + pg.pageid + '.jpg', web: ii.thumburl, miniatura: ii.thumburl.replace(/\/1600px-/, '/640px-'), fonte: ii.descriptionurl, licenza: lic, autore: String(ii.extmetadata?.Artist?.value || '').replace(/<[^>]+>/g, '').slice(0, 80), ricerca: r }); }
+        cand.push({ nome: 'web-wm' + pg.pageid + '.jpg', web: ii.thumburl, miniatura: ii.thumburl, fonte: ii.descriptionurl, licenza: lic, autore: String(ii.extmetadata?.Artist?.value || '').replace(/<[^>]+>/g, '').slice(0, 80), ricerca: r }); }
     } catch (e) { errori.push(String(e.message || e)); }
   }
   if (!cand.length && errori.length) await log(env, null, 'analista', `📷 post #${P.id}: le fonti di foto libere non rispondono (${[...new Set(errori)].slice(0, 4).join(', ')})`, 'warn');
