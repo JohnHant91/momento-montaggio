@@ -420,6 +420,13 @@ export async function eseguiPiano(env, out, testo, clienteId, origine = '', riun
   // i dati dell'evento confermati da Johnny arrivano interi a chi scrive e a chi monta (non ci si affida al riassunto della riunione)
   const datiEv = (String(testo || '').match(/DATI DELL.EVENTO confermati[^\n]*/) || [])[0];
   if (datiEv) { for (const k of [['reel', 'prompt'], ['post', 'brief'], ['avatar', 'note']]) if (out[k[0]] && !String(out[k[0]][k[1]] || '').includes(datiEv.slice(0, 60))) out[k[0]][k[1]] = String(out[k[0]][k[1]] || '') + '\n' + datiEv; }
+  // L'AVATAR È LA FACCIA DI JOHNNY: solo sul suo profilo. Per un cliente i reel si fanno con le sue clip o con scene AI di HeyGen.
+  if (!suo && out.avatar?.argomento) {
+    if (!out.reel?.prompt) out.reel = { prompt: String(out.avatar.note || out.avatar.argomento || testo).slice(0, 8000) };
+    nReel = nReel || Math.max(1, Number(out.avatar.numero) || 1);
+    out.avatar = null;
+    await log(env, null, 'capo', '🎭 lavoro per un cliente: niente video con l’avatar di Johnny, i reel si fanno con scene generate da HeyGen');
+  }
   let reel = null, piano = null;
   const quantiReel = out.reel?.prompt ? Math.max(1, Math.min(12, nReel || 1)) : 0, reelTutti = [], clipUsate = new Set();
   for (let kR = 0; kR < quantiReel; kR++) { // tanti reel quanti ne ha chiesti Johnny, ognuno diverso
@@ -438,9 +445,9 @@ export async function eseguiPiano(env, out, testo, clienteId, origine = '', riun
     }
     // niente girato del cliente: clip libere da Pixabay al posto delle sue
     let libere = [];
-    if (!pc && !arch) { libere = await clipLibere(env, await configurazione(env), out.reel.prompt + (quantiReel > 1 ? `\nQuesto è il reel ${kR + 1} di ${quantiReel}: scegli clip per un angolo diverso dagli altri.` : ''), 10, clipUsate).catch(() => []);
-      await log(env, null, 'regia', libere.length ? `🎞 nessun girato del cliente: ho scelto ${libere.length} clip libere da Pixabay (uso commerciale consentito)` : '⚠️ nessun girato del cliente e nessuna clip libera adatta: il reel aspetta le clip in Archivio', libere.length ? 'info' : 'warn'); }
-    const promptR = (C2 ? `Cliente: ${C2.nome}. ` : '') + (stileR?.genere && !/Stile:/i.test(out.reel.prompt) ? `Stile: ${GENERI[stileR.genere].nome}. ` : '') + out.reel.prompt + (quantiReel > 1 ? `\nREEL ${kR + 1} DI ${quantiReel} della stessa campagna: gancio, storia, momento raccontato e clip diversi dagli altri ${quantiReel - 1}. Stesso obiettivo, stessa chiamata all'azione.` : '') + (libere.length ? '\nCLIP: sono clip d\'archivio libere (Pixabay), non girate dal cliente: usale come atmosfera e b-roll, non presentarle come lavori o luoghi del cliente; i testi e la chiusura con il logo portano il messaggio.' : '');
+    if (!pc && !arch) { libere = await clipSenzaGirato(env, await configurazione(env), out.reel.prompt + (quantiReel > 1 ? `\nQuesto è il reel ${kR + 1} di ${quantiReel}: racconta un momento e un angolo diversi dagli altri.` : ''), clipUsate).catch(() => []);
+      if (!libere.length) await log(env, null, 'regia', '⚠️ nessun girato del cliente e niente scene AI o clip libere: il reel riprova da solo alla fase clip', 'warn'); }
+    const promptR = (C2 ? `Cliente: ${C2.nome}. ` : '') + (stileR?.genere && !/Stile:/i.test(out.reel.prompt) ? `Stile: ${GENERI[stileR.genere].nome}. ` : '') + out.reel.prompt + (quantiReel > 1 ? `\nREEL ${kR + 1} DI ${quantiReel} della stessa campagna: gancio, storia, momento raccontato e clip diversi dagli altri ${quantiReel - 1}. Stesso obiettivo, stessa chiamata all'azione.` : '') + (libere.length ? (libere[0]?.heygen ? '\nCLIP: sono scene generate con l\'AI (HeyGen), non girate dal cliente: montale come racconto, non presentarle come lavori o luoghi veri del cliente; i testi e la chiusura con il logo portano il messaggio.' : '\nCLIP: sono clip d\'archivio libere (Pixabay), non girate dal cliente: usale come atmosfera e b-roll, non presentarle come lavori o luoghi del cliente; i testi e la chiusura con il logo portano il messaggio.') : '');
     const r = libere.length
       ? await one(env, "INSERT INTO lavori (prompt, pcloud, link_rif, fonte, stile, creato, aggiornato) VALUES (?,?,?,'url',?,?,?) RETURNING id", promptR, JSON.stringify(libere), JSON.stringify(await riferimentiCliente(env, cid)), stileR ? JSON.stringify(stileR) : null, ora(), ora())
       : await one(env, "INSERT INTO lavori (prompt, pcloud, link_rif, fonte, stile, creato, aggiornato) VALUES (?,?,?,?,?,?,?) RETURNING id", promptR, pc || arch, JSON.stringify(await riferimentiCliente(env, cid)), !pc && arch ? 'archivio' : 'pcloud', stileR ? JSON.stringify(stileR) : null, ora(), ora());
@@ -827,4 +834,51 @@ export async function clipLibere(env, cfg, prompt, quante = 10, usate = new Set(
   const scelte = cand.filter((c) => ok.has('clip-' + c.id)).slice(0, quante); for (const c of scelte) usate.add(c.id);
   await log(env, null, 'regia', `🎞 clip libere: ${(q.ricerche || []).length} ricerche, ${cand.length} trovate, ${imm.length} guardate, ${scelte.length} tenute${errori.length ? ' · errori: ' + [...new Set(errori)].join(', ') : ''}`, scelte.length ? 'info' : 'warn');
   return scelte.map((c) => ({ nome: `pixabay_${c.id}.mp4`, url: c.url, durata: c.durata }));
+}
+
+// CLIP GENERATE CON L'AI DI HEYGEN (HeyGen Video 1, text-to-video): la strada scelta da Johnny quando un cliente non ha girato suo.
+// Mai il suo avatar: sono scene generate (ambienti, oggetti, persone inventate), verticali, senza testi né marchi.
+// Il video non è pronto subito: qui si avvia la generazione, la fase clip del reel aspetta e ritira i video finiti.
+export async function clipHeygen(env, cfg, prompt, quante = 4) {
+  if (!cfg.HEYGEN_API_KEY) return [];
+  const q = await S.claude(cfg, 'Sei il direttore della fotografia di AGENZIA MOMENTO AI. Scrivi le scene da generare con un modello video AI per un reel verticale di un cliente.',
+    `REEL DA FARE:\n${String(prompt).slice(0, 5000)}\n\nScrivi ${quante} scene diverse, nell'ordine del racconto del reel, che insieme lo raccontano. Ogni scena: una sola inquadratura di 6-8 secondi, in INGLESE, concreta e cinematografica (soggetto, azione, ambiente, luce, movimento di macchina, atmosfera), stile realistico e coerente tra le scene (stessa luce e palette). Regole: niente testi, scritte o loghi nell'immagine; niente persone famose o reali riconoscibili; niente marchi; le persone, se servono, sono inventate e naturali. Le scritte del reel le mette dopo il montatore. Rispondi SOLO JSON: {"scene": [{"titolo": "breve, in italiano", "prompt": "prompt in inglese"}]}`, { maxTokens: 2000 }).catch(() => ({ scene: [] }));
+  const out = [];
+  for (const [i, sc] of (q.scene || []).slice(0, quante).entries()) {
+    try {
+      const r = await fetch('https://api.heygen.com/v3/models/videos', { method: 'POST', headers: { 'x-api-key': cfg.HEYGEN_API_KEY, 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ model: 'heygen-video-1', mode: 'text_to_video', prompt: String(sc.prompt).slice(0, 4000), duration: 8, aspect_ratio: '9:16', resolution: '1080p', prompt_enhancement: 'quality' }) });
+      const d = await r.json().catch(() => ({}));
+      const id = d?.data?.video_id;
+      if (!id) { await log(env, null, 'regia', `⚠️ HeyGen non ha accettato la scena ${i + 1}: ${r.status} ${JSON.stringify(d.error || d).slice(0, 200)}`, 'warn'); if (r.status === 402) break; continue; }
+      out.push({ nome: `heygen_${id}.mp4`, heygen: id, scena: String(sc.titolo || '').slice(0, 80), dal: Date.now() });
+    } catch (e) { await log(env, null, 'regia', `⚠️ HeyGen: ${String(e.message || e).slice(0, 200)}`, 'warn'); }
+  }
+  if (out.length) await log(env, null, 'regia', `🤖 HeyGen genera ${out.length} scene AI per il reel (${out.map((x) => x.scena).join(' · ').slice(0, 300)}): pronte in qualche minuto`);
+  return out;
+}
+// le clip di chi non ha girato: prima l'AI di HeyGen, se non va le clip libere di Pixabay
+export async function clipSenzaGirato(env, cfg, prompt, usate, soloLibere = false) {
+  if (cfg.CLIP_AI !== 'no' && !soloLibere) { const h = await clipHeygen(env, cfg, prompt).catch(() => []); if (h.length) return h; }
+  return clipLibere(env, cfg, prompt, 10, usate);
+}
+// la fase clip ritira i video HeyGen finiti: true = tutti pronti (o scartati), false = ancora in generazione
+export async function ritiraHeygen(env, cfg, L) {
+  const lista = J(L.pcloud, []); let attesa = false, cambiato = false;
+  for (const v of lista) {
+    if (!v?.heygen || v.url || v.fallito) continue;
+    try {
+      const r = await fetch('https://api.heygen.com/v3/models/videos/' + v.heygen, { headers: { 'x-api-key': cfg.HEYGEN_API_KEY, accept: 'application/json' } });
+      const d = (await r.json().catch(() => ({})))?.data || {};
+      if (d.status === 'completed' && d.video_url) { v.url = d.video_url; v.durata = d.duration || 8; cambiato = true; }
+      else if (['failed', 'cancelled'].includes(d.status) || r.status === 404) { v.fallito = String(d.failure_message || d.error?.message || d.status || r.status).slice(0, 120); cambiato = true; }
+      else if (Date.now() - (v.dal || Date.now()) > 3 * 3600e3) { v.fallito = 'non finita in 3 ore'; cambiato = true; }
+      else attesa = true;
+    } catch (_) { attesa = true; }
+  }
+  if (cambiato) await run(env, 'UPDATE lavori SET pcloud=?, aggiornato=? WHERE id=?', JSON.stringify(lista), ora(), L.id);
+  if (attesa) return false;
+  const pronte = lista.filter((v) => v?.url).length, falliti = lista.filter((v) => v?.fallito).length;
+  if (cambiato) await log(env, L.id, 'regia', `🤖 HeyGen: ${pronte} scene pronte${falliti ? `, ${falliti} non riuscite` : ''}`, falliti && !pronte ? 'warn' : 'info');
+  return true;
 }

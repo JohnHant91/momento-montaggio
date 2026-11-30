@@ -381,14 +381,26 @@ export const FONTI = {
 };
 
 async function faseClip(env, cfg, L) {
+  // scene AI di HeyGen ancora in generazione: si aspetta (il giro dopo le ritira); se nessuna riesce si ripiega sulle clip libere
+  if (L.fonte === 'url' && J(L.pcloud, []).some((v) => v?.heygen)) {
+    const { ritiraHeygen, clipLibere } = await import('./agenzia.js');
+    if (!(await ritiraHeygen(env, cfg, L))) return false;
+    L = await one(env, 'SELECT * FROM lavori WHERE id=?', L.id);
+    if (!J(L.pcloud, []).some((v) => v?.url)) {
+      const libere = await clipLibere(env, cfg, L.prompt).catch(() => []);
+      await run(env, 'UPDATE lavori SET pcloud=?, aggiornato=? WHERE id=?', libere.length ? JSON.stringify(libere) : null, ora(), L.id);
+      L = await one(env, 'SELECT * FROM lavori WHERE id=?', L.id);
+    }
+  }
   const fonte = FONTI[L.fonte || 'pcloud'] || FONTI.pcloud;
   if (!fonte.pronta(L) && !J(L.stile, null)?.avatar && !/profilo instagram/i.test(String(L.prompt || '').slice(0, 120)) && cfg.CLIP_LIBERE !== 'no') {
     // un reel di un cliente senza girato: si riprova con le clip libere di Pixabay prima di chiedere riprese
-    const { clipLibere } = await import('./agenzia.js');
-    const libere = await clipLibere(env, cfg, L.prompt).catch(() => []);
+    const { clipSenzaGirato } = await import('./agenzia.js');
+    const giaAI = await env.VIDEO.get('clipai-' + L.id); // le scene AI si pagano: una sola generazione per reel
+    if (!giaAI) await env.VIDEO.put('clipai-' + L.id, '1', { expirationTtl: 30 * 86400 });
+    const libere = await clipSenzaGirato(env, cfg, L.prompt, undefined, !!giaAI).catch(() => []);
     if (libere.length) {
       await run(env, "UPDATE lavori SET pcloud=?, fonte='url', aggiornato=? WHERE id=?", JSON.stringify(libere), ora(), L.id);
-      await log(env, L.id, 'regia', `🎞 nessun girato del cliente: ho trovato ${libere.length} clip libere da Pixabay (uso commerciale consentito)`);
       return faseClip(env, cfg, { ...L, pcloud: JSON.stringify(libere), fonte: 'url' });
     }
   }
