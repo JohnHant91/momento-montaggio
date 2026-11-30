@@ -44,7 +44,7 @@ export async function log(env, lavoroId, agente, messaggio, livello = 'info') {
     lavoroId, agente, String(messaggio).slice(0, 600), livello, ora());
 }
 
-export const CHIAVI_SEGRETE = ['ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'YOUTUBE_API_KEY', 'APIFY_TOKEN', 'GITHUB_TOKEN', 'HEYGEN_API_KEY'];
+export const CHIAVI_SEGRETE = ['ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'YOUTUBE_API_KEY', 'APIFY_TOKEN', 'GITHUB_TOKEN', 'HEYGEN_API_KEY', 'PEXELS_API_KEY'];
 export const CHIAVI_OPZIONI = ['CLAUDE_MODEL', 'CLAUDE_MODEL_LIGHT', 'APIFY_TIKTOK_ACTOR', 'APIFY_INSTAGRAM_ACTOR', 'NUM_RIFERIMENTI', 'DURATA_MAX', 'MESI_RICERCA', 'HEYGEN_AVATAR', 'HEYGEN_VOCE', 'HEYGEN_DOLLARI_MINUTO', 'COSTI_FISSI', 'CAMBIO_USD_EUR', 'IG_CLIENTE_ID'];
 
 // configurazione: i segreti di Cloudflare hanno la precedenza su quelli salvati dalla pagina Impostazioni

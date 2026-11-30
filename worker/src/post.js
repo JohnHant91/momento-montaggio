@@ -158,16 +158,38 @@ Rispondi SOLO JSON:
 async function fotoDalWeb(env, cfg, P) {
   const q = await S.claude(cfg, 'Sei Ada, photo editor. Scegli le parole per cercare foto d\'archivio libere da usare come immagini di sfondo e di atmosfera nei post di un cliente.',
     `CLIENTE: ${P.cliente} · NICCHIA: ${P.nicchia || ''}\nBRIEF: ${String(P.brief || '').slice(0, 3000)}\n\nRispondi SOLO JSON: {"ricerche": ["5 ricerche in INGLESE, 2-3 parole ciascuna, concrete e fotografabili (es. 'family christmas tree', 'christmas lights bokeh'): soggetti e atmosfere che servono a QUESTI contenuti. Niente marchi, niente persone famose"]}`, { maxTokens: 400 }).catch(() => ({ ricerche: [] }));
-  const cand = [], visti = new Set();
+  // tre fonti, tutte con licenze che permettono l'uso commerciale: Pexels (se c'è la chiave gratuita), Openverse e Wikimedia Commons (solo CC0 e pubblico dominio)
+  const cand = [], visti = new Set(), errori = [], UA = { 'user-agent': 'MomentoAgencyAI/1.0 (https://momentoproduzione.it; agenzia@momentoproduzione.it)' };
+  const pexels = env.PEXELS_API_KEY || cfg.PEXELS_API_KEY;
   for (const r of (q.ricerche || []).slice(0, 5)) {
+    const query = String(r).slice(0, 60);
+    if (pexels) try {
+      const x0 = await fetch('https://api.pexels.com/v1/search?' + new URLSearchParams({ query, per_page: '8', orientation: 'portrait' }), { headers: { Authorization: pexels } });
+      if (!x0.ok) throw new Error('Pexels ' + x0.status);
+      for (const x of (await x0.json()).photos || []) { const k = 'px' + x.id; if (visti.has(k)) continue; visti.add(k);
+        cand.push({ nome: 'web-px' + x.id + '.jpg', web: x.src?.large2x || x.src?.original, miniatura: x.src?.medium, fonte: x.url, licenza: 'Pexels', autore: x.photographer || '', ricerca: r }); }
+    } catch (e) { errori.push(String(e.message || e)); }
     try {
-      const u = 'https://api.openverse.org/v1/images/?' + new URLSearchParams({ q: String(r).slice(0, 60), license: 'cc0,pdm', page_size: '8', mature: 'false' });
-      const j = await (await fetch(u, { headers: { 'user-agent': 'MomentoAgencyAI/1.0 (momentoproduzione)' } })).json();
-      for (const x of j.results || []) { if (visti.has(x.id) || (x.width && x.width < 900)) continue; visti.add(x.id);
+      const x0 = await fetch('https://api.openverse.org/v1/images/?' + new URLSearchParams({ q: query, license: 'cc0,pdm', page_size: '8', mature: 'false' }), { headers: UA });
+      if (!x0.ok) throw new Error('Openverse ' + x0.status);
+      for (const x of (await x0.json()).results || []) { if (visti.has(x.id) || (x.width && x.width < 900)) continue; visti.add(x.id);
         cand.push({ nome: 'web-' + String(x.id).slice(0, 8) + '.jpg', web: x.url, miniatura: `https://api.openverse.org/v1/images/${x.id}/thumb/`, fonte: x.foreign_landing_url || x.source || '', licenza: x.license, autore: x.creator || '', ricerca: r }); }
-    } catch (_) { /* una ricerca che non risponde la salto */ }
+    } catch (e) { errori.push(String(e.message || e)); }
+    try {
+      const x0 = await fetch('https://commons.wikimedia.org/w/api.php?' + new URLSearchParams({ action: 'query', generator: 'search', gsrsearch: 'filetype:bitmap ' + query, gsrnamespace: '6', gsrlimit: '12', prop: 'imageinfo', iiprop: 'url|extmetadata|size', iiurlwidth: '1600', format: 'json', origin: '*' }), { headers: UA });
+      if (!x0.ok) throw new Error('Commons ' + x0.status);
+      for (const pg of Object.values((await x0.json()).query?.pages || {})) {
+        const ii = pg.imageinfo?.[0]; if (!ii?.thumburl || (ii.width && ii.width < 900)) continue;
+        const lic = String(ii.extmetadata?.LicenseShortName?.value || ''); if (!/^(CC0|Public domain|PD)/i.test(lic)) continue;
+        const k = 'wm' + pg.pageid; if (visti.has(k)) continue; visti.add(k);
+        cand.push({ nome: 'web-wm' + pg.pageid + '.jpg', web: ii.thumburl, miniatura: ii.thumburl.replace(/\/1600px-/, '/640px-'), fonte: ii.descriptionurl, licenza: lic, autore: String(ii.extmetadata?.Artist?.value || '').replace(/<[^>]+>/g, '').slice(0, 80), ricerca: r }); }
+    } catch (e) { errori.push(String(e.message || e)); }
   }
-  const lotto = cand.slice(0, 14), immagini = [];
+  if (!cand.length && errori.length) await log(env, null, 'analista', `📷 post #${P.id}: le fonti di foto libere non rispondono (${[...new Set(errori)].slice(0, 4).join(', ')})`, 'warn');
+  // un po' da ogni ricerca, non tutte dalla prima
+  const perR = {}; for (const c of cand) (perR[c.ricerca] = perR[c.ricerca] || []).push(c);
+  const lotto = [], code = Object.values(perR); for (let k = 0; lotto.length < 14 && code.some((x) => x.length); k = (k + 1) % code.length) { const c = code[k].shift(); if (c) lotto.push(c); }
+  const immagini = [];
   for (const f of lotto) { const b = await immagineBase64(f.miniatura); if (b) immagini.push({ cosa: f.nome, jpeg: b.jpeg, f }); }
   let viste = [];
   if (immagini.length) {
