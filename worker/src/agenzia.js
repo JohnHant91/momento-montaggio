@@ -434,8 +434,14 @@ export async function eseguiPiano(env, out, testo, clienteId, origine = '', riun
         await log(env, null, 'capo', `🎨 ${C2.nome}: stile di montaggio "${GENERI[nuovo].nome}" (ruota: ultimi usati ${fatti.slice(0, 3).map((k) => GENERI[k]?.nome || k).join(', ') || 'nessuno'})`);
       }
     }
-    const r = await one(env, "INSERT INTO lavori (prompt, pcloud, link_rif, fonte, stile, creato, aggiornato) VALUES (?,?,?,?,?,?,?) RETURNING id",
-      (C2 ? `Cliente: ${C2.nome}. ` : '') + (stileR?.genere && !/Stile:/i.test(out.reel.prompt) ? `Stile: ${GENERI[stileR.genere].nome}. ` : '') + out.reel.prompt, pc || arch, JSON.stringify(await riferimentiCliente(env, cid)), !pc && arch ? 'archivio' : 'pcloud', stileR ? JSON.stringify(stileR) : null, ora(), ora());
+    // niente girato del cliente: clip libere da Pixabay al posto delle sue
+    let libere = [];
+    if (!pc && !arch) { libere = await clipLibere(env, await configurazione(env), out.reel.prompt).catch(() => []);
+      await log(env, null, 'regia', libere.length ? `🎞 nessun girato del cliente: ho scelto ${libere.length} clip libere da Pixabay (uso commerciale consentito)` : '⚠️ nessun girato del cliente e nessuna clip libera adatta: il reel aspetta le clip in Archivio', libere.length ? 'info' : 'warn'); }
+    const promptR = (C2 ? `Cliente: ${C2.nome}. ` : '') + (stileR?.genere && !/Stile:/i.test(out.reel.prompt) ? `Stile: ${GENERI[stileR.genere].nome}. ` : '') + out.reel.prompt + (libere.length ? '\nCLIP: sono clip d\'archivio libere (Pixabay), non girate dal cliente: usale come atmosfera e b-roll, non presentarle come lavori o luoghi del cliente; i testi e la chiusura con il logo portano il messaggio.' : '');
+    const r = libere.length
+      ? await one(env, "INSERT INTO lavori (prompt, pcloud, link_rif, fonte, stile, creato, aggiornato) VALUES (?,?,?,'url',?,?,?) RETURNING id", promptR, JSON.stringify(libere), JSON.stringify(await riferimentiCliente(env, cid)), stileR ? JSON.stringify(stileR) : null, ora(), ora())
+      : await one(env, "INSERT INTO lavori (prompt, pcloud, link_rif, fonte, stile, creato, aggiornato) VALUES (?,?,?,?,?,?,?) RETURNING id", promptR, pc || arch, JSON.stringify(await riferimentiCliente(env, cid)), !pc && arch ? 'archivio' : 'pcloud', stileR ? JSON.stringify(stileR) : null, ora(), ora());
     reel = r.id;
     if (!pc && arch) await log(env, r.id, 'regia', `🗂️ clip dall'archivio: ${arch}`);
     await log(env, r.id, 'regia', '🎬 nuovo reel deciso in riunione: il Direttore creativo parte entro un minuto');
@@ -785,4 +791,35 @@ export async function eventoPerTesto(env, testo) {
       const k = fam(w); if (k === 'natale' ? /natal|christmas|xmas/.test(t) : t.includes(w.slice(0, 5))) f.add(k); } return f.size; };
   const best = E.map((e) => ({ e, n: pesa(e) })).sort((a, b) => b.n - a.n)[0];
   return best && best.n >= 2 ? best.e : null;
+}
+
+// CLIP LIBERE DA PIXABAY: un reel di un cliente senza girato (niente cartella in Archivio, niente pCloud) non si ferma più.
+// Si cercano clip con licenza Pixabay (uso commerciale libero, senza attribuzione), l'occhio dell'agenzia guarda le anteprime
+// e scarta volti riconoscibili e contesti fuori luogo; poi il montatore le monta come le clip di Johnny.
+export async function clipLibere(env, cfg, prompt, quante = 10) {
+  const key = env.PIXABAY_API_KEY || cfg.PIXABAY_API_KEY; if (!key) return [];
+  const q = await S.claude(cfg, 'Sei il direttore della fotografia di AGENZIA MOMENTO AI. Scegli le parole per cercare clip video d\'archivio libere per un reel.',
+    `REEL DA FARE:\n${String(prompt).slice(0, 3000)}\n\nRispondi SOLO JSON: {"ricerche": ["5 ricerche in INGLESE, 1-3 parole, concrete e filmabili (soggetti, azioni, atmosfere) che servono a QUESTO reel; niente marchi"]}`, { maxTokens: 300 }).catch(() => ({ ricerche: [] }));
+  const cand = [], visti = new Set();
+  for (const r of (q.ricerche || []).slice(0, 5)) {
+    try {
+      const x0 = await fetch('https://pixabay.com/api/videos/?' + new URLSearchParams({ key, q: String(r).slice(0, 80), safesearch: 'true', per_page: '6', video_type: 'film' }));
+      if (!x0.ok) continue;
+      for (const v of (await x0.json()).hits || []) {
+        if (visti.has(v.id) || !v.duration || v.duration > 40) continue; visti.add(v.id);
+        const f = ['large', 'medium'].map((k) => v.videos?.[k]).find((x) => x?.url && x.width >= 1080) || v.videos?.medium; if (!f?.url) continue;
+        cand.push({ id: v.id, url: f.url, durata: v.duration, anteprima: v.videos?.medium?.thumbnail || v.videos?.small?.thumbnail, ricerca: r });
+      }
+    } catch (_) { /* ricerca saltata */ }
+  }
+  // l'occhio guarda le anteprime (una per clip) e tiene solo quelle adatte
+  const imm = [];
+  for (const c of cand.slice(0, 16)) { try { const b = await fetch(c.anteprima); if (!b.ok) continue; const u8 = new Uint8Array(await b.arrayBuffer()); if (u8.byteLength > 2e6) continue; let s = ''; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode(...u8.subarray(i, i + 32768)); imm.push({ cosa: 'clip-' + c.id, jpeg: btoa(s) }); } catch (_) {} }
+  let ok = new Set(cand.map((c) => 'clip-' + c.id));
+  if (imm.length) {
+    const v = await S.claudeVisione(cfg, cfg.CLAUDE_MODEL, 'Sei l\'occhio di AGENZIA MOMENTO AI: scegli clip d\'archivio per un reel di un cliente. Scarta quelle con volti riconoscibili in primo piano, scritte o marchi, contesti estranei o delicati (divise, armi, politica, religione, ospedali), e quelle fuori tema o brutte.',
+      `REEL: ${String(prompt).slice(0, 1500)}\nPer ogni anteprima rispondi SOLO JSON: {"clip": [{"nome": "nome esatto", "tieni": true, "cosa": "cosa si vede"}]}`, imm, 2500).catch(() => null);
+    if (v?.clip) ok = new Set(v.clip.filter((x) => x.tieni).map((x) => x.nome));
+  }
+  return cand.filter((c) => ok.has('clip-' + c.id)).slice(0, quante).map((c) => ({ nome: `pixabay_${c.id}.mp4`, url: c.url, durata: c.durata }));
 }
