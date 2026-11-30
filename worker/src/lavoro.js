@@ -416,6 +416,17 @@ async function faseClip(env, cfg, L) {
     const { ritiraHeygen, clipLibere } = await import('./agenzia.js');
     if (!(await ritiraHeygen(env, cfg, L))) return false;
     L = await one(env, 'SELECT * FROM lavori WHERE id=?', L.id);
+    // HeyGen senza credito o scene fallite: se le clip pronte sono meno di 8, si cerca ancora tra quelle gratuite (una volta)
+    const pronte = J(L.pcloud, []).filter((v) => v?.url);
+    if (pronte.length < 8 && !(await env.VIDEO.get('integra-' + L.id))) {
+      await env.VIDEO.put('integra-' + L.id, '1', { expirationTtl: 30 * 86400 });
+      const altre = await clipLibere(env, cfg, L.prompt + '\n\nCERCA ALTRE INQUADRATURE, diverse da quelle già trovate: dettagli, ambienti, luci, mani, oggetti del racconto.', 10 - pronte.length, new Set(), L.id).catch(() => []);
+      if (altre.length) {
+        await run(env, 'UPDATE lavori SET pcloud=?, aggiornato=? WHERE id=?', JSON.stringify([...J(L.pcloud, []), ...altre]), ora(), L.id);
+        await log(env, L.id, 'regia', `🎞 aggiunte ${altre.length} clip gratuite: ora sono ${pronte.length + altre.length}`);
+        L = await one(env, 'SELECT * FROM lavori WHERE id=?', L.id);
+      }
+    }
     if (!J(L.pcloud, []).some((v) => v?.url)) {
       const libere = await clipLibere(env, cfg, L.prompt, 14, new Set(), L.id).catch(() => []);
       await run(env, 'UPDATE lavori SET pcloud=?, aggiornato=? WHERE id=?', libere.length ? JSON.stringify(libere) : null, ora(), L.id);
