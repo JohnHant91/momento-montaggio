@@ -282,7 +282,8 @@ async function faseRicerca(env, cfg, L) {
 async function faseRiferimenti(env, cfg, L) {
   const rif = J(L.riferimenti, []);
   if (!rif.length) return true; // nessun riferimento trovato: si passa alle clip
-  if (!L.motore_visto) {
+  const primoGiro = !L.motore_visto;
+  if (primoGiro) {
     let gia = 0;
     for (const r of rif) {
       if (r.stato !== 'da_guardare') continue;
@@ -291,7 +292,6 @@ async function faseRiferimenti(env, cfg, L) {
     }
     await run(env, 'UPDATE lavori SET riferimenti=?, motore_visto=? WHERE id=?', JSON.stringify(rif), ora(), L.id);
     if (gia) await log(env, L.id, 'occhi', `${gia} reel già visti in passato: non li riguardo`);
-    if (rif.some((r) => r.stato === 'da_guardare')) await log(env, L.id, 'motore', `chiamo il motore GitHub: scarico e misuro ${rif.filter((r) => r.stato === 'da_guardare').length} reel di riferimento`);
   }
   // gli Shorts di YouTube li guarda Gemini direttamente dal link (YouTube blocca lo scarico dalle macchine del motore)
   const daYt = rif.filter((r) => r.video?.piattaforma === 'youtube' && r.video?.url && (r.stato === 'da_guardare' || (r.stato === 'saltato' && /scaric|bot|format/i.test(r.errore || '')))).slice(0, 4);
@@ -303,12 +303,20 @@ async function faseRiferimenti(env, cfg, L) {
         await run(env, 'INSERT OR REPLACE INTO cache_analisi (chiave, dati, quando) VALUES (?,?,?)', chiaveRif(r.video), JSON.stringify(a), ora()).catch(() => {}); } }
       catch (e) { r.stato = 'saltato'; r.errore = String(e.message || e).slice(0, 160); }
     }
-    if (fatti) { for (const r of rif) if (r.stato === 'da_guardare' && r.video?.piattaforma === 'youtube') r.stato = 'saltato';
+    if (fatti) {
       await log(env, L.id, 'occhi', `👁️ Iris ha guardato ${fatti} Shorts di YouTube di riferimento direttamente dal link`);
       await aggiungiAnalisi(env, cfg, chiaveSettore(settore, String(L.prompt || '').slice(0, 1500)), rif).catch(() => {}); }
     await run(env, 'UPDATE lavori SET riferimenti=? WHERE id=?', JSON.stringify(rif), L.id);
   }
-  if (rif.some((r) => r.stato === 'da_guardare')) return avvisoMotore(env, L);
+  // YouTube blocca lo scarico dalle macchine del motore: gli Shorts non guardati da Gemini si saltano, al motore vanno solo gli altri
+  let tolti = 0;
+  for (const r of rif) if (r.stato === 'da_guardare' && r.video?.piattaforma === 'youtube') { r.stato = 'saltato'; r.errore = 'YouTube: guardati solo dal link'; tolti++; }
+  if (tolti) await run(env, 'UPDATE lavori SET riferimenti=? WHERE id=?', JSON.stringify(rif), L.id);
+  const alMotore = rif.filter((r) => r.stato === 'da_guardare').length;
+  if (alMotore) {
+    if (primoGiro) { await log(env, L.id, 'motore', `chiamo il motore GitHub: scarico e misuro ${alMotore} reel di riferimento`); }
+    return avvisoMotore(env, L);
+  }
   if (!rif.some((r) => r.stato === 'fatto')) { // nessun riferimento leggibile: il reel non si ferma, va avanti con lo stile e il regolamento
     await log(env, L.id, 'occhi', '⚠️ nessun reel di riferimento leggibile: vado avanti con lo stile scelto', 'warn');
     await run(env, 'UPDATE lavori SET motore_visto=NULL WHERE id=?', L.id);
@@ -706,7 +714,7 @@ JSON (i campi "solo talking_head" e "solo carosello" mettili solo per quel forma
                           dice dove deve stare l'attenzione (es. \"nel finale l'attenzione sulla scatola\") nei pezzi dove quell'oggetto c'è",
                 "in_preciso": true se il momento esatto conta (il montatore altrimenti può spostare l'inizio di ±0,8 s sul tratto più fermo)}],
   "sottotitoli": {"usare": bool, "stile": "parola_per_parola|karaoke_evidenziato|sottotitolo_classico|piccoli_alto (solo talking_head: sottotitoli piccoli in alto, i concetti li portano i cartelli)", "posizione": "terzo_inferiore"},
-  "titoli": [{"testo": "1-6 parole", "da": secondi sul reel, "a": secondi, "stile": "...", "posizione": "alto|sx|dx|basso|centro", "sotto": "riga piccola facoltativa", "numero": {"valore": n, "prima": "€", "dopo": " ore"} (solo stile numero), "parole": ["solo stile rotazione"]}] (solo montaggio: 3-8 titoli in motion graphics sui momenti forti, mai sulla faccia),
+  "titoli": [{"testo": "frase COMPLETA di 2-8 parole (mai a metà)", "da": secondi sul reel, "a": secondi, "stile": "...", "posizione": "alto|sx|dx|basso|centro", "sotto": "riga piccola facoltativa", "numero": {"valore": n, "prima": "€", "dopo": " ore"} (solo stile numero), "parole": ["solo stile rotazione"]}] (solo montaggio: 3-8 titoli in motion graphics sui momenti forti, mai sulla faccia),
   "elementi": [{"tipo": "freccia|freccia_curva|cerchio|riquadro|sottolinea|scarabocchio|spunta|croce|scintille|lente|conto_rovescia|etichetta|punto|stelle", "da": secondi, "a": secondi, "x": 0-1, "y": 0-1 (punto del fotogramma: dove sta il dettaglio da indicare; la freccia punta lì), "verso": "sx|dx|su|giu", "testo": "solo etichetta", "numero": "solo conto_rovescia (es. 3)", "dimensione": 0.5-2} ] (solo montaggio: 0-6 elementi grafici disegnati a mano per indicare un dettaglio, una cosa giusta/sbagliata, un momento; mai sulla faccia),
   "barra": true/false (barra di avanzamento in alto per tutto il reel: utile nei reel lunghi o a punti),
   "look_reel": {"grana": 0-0.15, "vignetta": 0-0.6, "particelle": "neve|polvere|coriandoli|bokeh|null", "tinta": "#hex o null", "tinta_forza": 0-0.4} (solo montaggio),
@@ -1161,7 +1169,10 @@ almeno metà dei pezzi da clip diverse o da momenti diversi delle stesse clip (l
     });
     if (effTolti) note.push(`${effTolti} effetti tolti (troppi o su pezzi troppo corti)`);
     // 4) TITOLI E SCRITTE: uno stile, un font, una animazione; al massimo uno ogni 5 s; mai su pezzi sotto 1,2 s; max 6 parole
-    const corte = (t) => String(t || '').trim().split(/\s+/).slice(0, 6).join(' ');
+    // mai una frase tagliata a metà (prima "QUANDO È STATA L'ULTIMA FOTO TUTTI" perdeva "insieme?"): fino a 9 parole resta intera,
+    // oltre si taglia alla fine di una frase o a una virgola, mai a metà
+    const corte = (t) => { const w = String(t || '').trim().split(/\s+/).filter(Boolean); if (w.length <= 9) return w.join(' ');
+      let k = -1; for (let i = 0; i < 9; i++) if (/[.!?,;:]$/.test(w[i])) k = i; return (k >= 2 ? w.slice(0, k + 1) : w).join(' ').replace(/[,;:]$/, ''); };
     const t0 = (piano.titoli || [])[0];
     if (t0) {
       const maxT = Math.floor(durTot / 5) + 1, prima2 = piano.titoli.length;
@@ -1265,7 +1276,9 @@ async function faseMontaggio(env, cfg, L) {
 
 async function lavora(env, cfg, L, scadenza) {
   while (Date.now() < scadenza) {
-    L = await one(env, 'SELECT * FROM lavori WHERE id=?', L.id);
+    const id = L.id;
+    L = await one(env, 'SELECT * FROM lavori WHERE id=?', id);
+    if (!L) return 'cancellato'; // cancellato mentre era in lavorazione: si ferma senza errori
     let finita = true;
     cfg = chi(cfg, { area: 'reel', lavoro_id: L.id, agente: { piano: 'direttore', ricerca: 'scout_yt', riferimenti: 'occhi', clip: 'analista', scheda: 'regista', regia: 'regista', montaggio: 'editor' }[L.fase] || 'regia' });
     if (L.fase === 'piano') await fasePiano(env, cfg, L);
@@ -1304,6 +1317,7 @@ export async function avanza(env) {
       try {
         const esito = await lavora(env, cfg, L, inizio + BUDGET_MS);
         // in attesa (es. del motore GitHub): lo rimetto in fila tra un minuto, senza contarlo come tentativo
+        if (esito === 'cancellato') continue;
         if (esito === 'attesa') await run(env, 'UPDATE lavori SET blocco_fino=?, tentativi=0 WHERE id=?', new Date(Date.now() + 50e3).toISOString(), L.id);
         else await run(env, 'UPDATE lavori SET blocco_fino=NULL WHERE id=?', L.id);
       } catch (e) {
@@ -1313,7 +1327,9 @@ export async function avanza(env) {
         // pausa prima del nuovo tentativo (prima ripartiva subito e bruciava i 3 tentativi in un secondo)
         const pausa = new Date(Date.now() + (credito ? 10 : 2) * 60e3).toISOString();
         await run(env, 'UPDATE lavori SET stato=?, errore=?, blocco_fino=?, tentativi=?, aggiornato=? WHERE id=?', stop ? 'errore' : 'in_corso', credito ? 'Credito Claude esaurito: riparto da solo quando lo ricarichi' : msg, stop ? null : pausa, credito ? 0 : L.tentativi, ora(), L.id);
-        const fase = (await one(env, 'SELECT fase FROM lavori WHERE id=?', L.id))?.fase || L.fase;
+        const ancora = await one(env, 'SELECT fase FROM lavori WHERE id=?', L.id);
+        if (!ancora) continue; // lavoro cancellato nel frattempo
+        const fase = ancora.fase || L.fase;
         await log(env, L.id, 'regia', credito ? '⏸️ credito Claude esaurito: il reel riparte da solo quando lo ricarichi' : `${stop ? '❌ fermo' : '⚠️ riprovo tra 2 minuti'} (fase ${fase}): ${msg}`, stop || credito ? 'errore' : 'warn');
       }
     }
