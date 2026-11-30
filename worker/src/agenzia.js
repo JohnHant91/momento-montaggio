@@ -428,12 +428,23 @@ export async function eseguiPiano(env, out, testo, clienteId, origine = '', riun
     await log(env, null, 'capo', '🎭 lavoro per un cliente: niente video con l’avatar di Johnny, i reel si fanno con scene generate da HeyGen');
   }
   let reel = null, piano = null;
-  const quantiReel = out.reel?.prompt ? Math.max(1, Math.min(12, nReel || 1)) : 0, reelTutti = [], clipUsate = new Set();
+  const quantiReel = out.reel?.prompt ? Math.max(1, Math.min(12, nReel || 1)) : 0, reelTutti = [], clipUsate = new Set(), stiliUsati = [];
+  // PIÙ REEL = PIÙ IDEE: prima si pensano N reel davvero diversi (storia, gancio, scene, stile di montaggio), poi ognuno parte col suo
+  let concetti = [];
+  if (quantiReel > 1) {
+    const cfgC = await configurazione(env);
+    concetti = (await S.claude(cfgC, 'Sei il direttore creativo di AGENZIA MOMENTO AI. Progetti una serie di reel Instagram per la stessa campagna: devono essere DIVERSI tra loro a colpo d\'occhio (storia, gancio, ritmo, immagini, stile di montaggio), con lo stesso obiettivo.',
+      `BRIEF DELLA CAMPAGNA:\n${String(out.reel.prompt).slice(0, 7000)}\n\nProgetta ${quantiReel} reel. Ognuno con un'idea, un formato e un ritmo diversi (es. uno racconto emotivo lento, uno dinamico sul ritmo, uno con un numero o un fatto forte, uno conto alla rovescia/ultima chiamata). Stili di montaggio possibili (usa chiavi DIVERSE): ${ROTAZIONE.map((k) => k + ' = ' + GENERI[k].nome).join('; ')}.\nRispondi SOLO JSON: {"reel": [{"titolo": "...", "idea": "2 frasi: cosa racconta e perché è diverso dagli altri", "gancio": "testo dei primi 2 secondi", "storia": "4-6 battute in ordine, cosa si vede e quale testo compare", "chiusura": "ultima schermata con la chiamata all'azione", "ricerche_clip": ["5 ricerche in inglese, 1-3 parole, filmabili, DIVERSE da quelle degli altri reel"], "stile": "una chiave di stile"}]}`, { maxTokens: 5000 }).catch(() => ({ reel: [] }))).reel || [];
+    if (concetti.length) await log(env, null, 'capo', `💡 ${concetti.length} reel diversi: ${concetti.map((c) => `«${c.titolo}» (${GENERI[c.stile]?.nome || c.stile})`).join(' · ').slice(0, 400)}`);
+  }
   for (let kR = 0; kR < quantiReel; kR++) { // tanti reel quanti ne ha chiesti Johnny, ognuno diverso
+    const Cc = concetti[kR];
+    const notaReel = Cc ? `\nQUESTO REEL (${kR + 1} di ${quantiReel}), DIVERSO DAGLI ALTRI: «${Cc.titolo}». Idea: ${Cc.idea}\nGancio: ${Cc.gancio}\nStoria: ${Cc.storia}\nChiusura: ${Cc.chiusura}\nClip da cercare: ${(Cc.ricerche_clip || []).join(', ')}` : '';
     const C2 = await cliente(env, cid);
     const pc = /code=/.test(out.reel.pcloud || '') ? out.reel.pcloud : null;
     // lo stile: quello chiesto, purché non sia uno degli ultimi due usati per questo cliente; altrimenti il primo della rotazione non ancora usato
-    let stileR = rilevaStile(out.reel.prompt + ' ' + String(testo));
+    let stileR = Cc?.stile && GENERI[Cc.stile] && !stiliUsati.includes(Cc.stile) ? { genere: Cc.stile, mood: rilevaStile(out.reel.prompt)?.mood || [] } : rilevaStile(out.reel.prompt + ' ' + String(testo));
+    if (quantiReel > 1 && stileR?.genere && stiliUsati.includes(stileR.genere)) stileR = { ...stileR, genere: ROTAZIONE.find((k) => !stiliUsati.includes(k)) || stileR.genere };
     if (C2 && ROTAZIONE.length) {
       const fatti = (await all(env, "SELECT stile FROM lavori WHERE prompt LIKE ? ORDER BY id DESC LIMIT 11", `Cliente: ${C2.nome}.%`).catch(() => [])).map((x) => J(x.stile, null)?.genere).filter(Boolean);
       const chiestoDaJohnny = !!rilevaStile(String(testo))?.genere;
@@ -445,13 +456,13 @@ export async function eseguiPiano(env, out, testo, clienteId, origine = '', riun
     }
     // niente girato del cliente: clip libere da Pixabay al posto delle sue
     let libere = [];
-    if (!pc && !arch) { libere = await clipSenzaGirato(env, await configurazione(env), out.reel.prompt + (quantiReel > 1 ? `\nQuesto è il reel ${kR + 1} di ${quantiReel}: racconta un momento e un angolo diversi dagli altri.` : ''), clipUsate).catch(() => []);
+    if (!pc && !arch) { libere = await clipSenzaGirato(env, await configurazione(env), (notaReel ? notaReel + '\n\nCAMPAGNA:\n' : '') + out.reel.prompt, clipUsate).catch(() => []);
       if (!libere.length) await log(env, null, 'regia', '⚠️ nessun girato del cliente e niente scene AI o clip libere: il reel riprova da solo alla fase clip', 'warn'); }
-    const promptR = (C2 ? `Cliente: ${C2.nome}. ` : '') + (stileR?.genere && !/Stile:/i.test(out.reel.prompt) ? `Stile: ${GENERI[stileR.genere].nome}. ` : '') + out.reel.prompt + (quantiReel > 1 ? `\nREEL ${kR + 1} DI ${quantiReel} della stessa campagna: gancio, storia, momento raccontato e clip diversi dagli altri ${quantiReel - 1}. Stesso obiettivo, stessa chiamata all'azione.` : '') + (libere.length ? (libere[0]?.heygen ? '\nCLIP: sono scene generate con l\'AI (HeyGen), non girate dal cliente: montale come racconto, non presentarle come lavori o luoghi veri del cliente; i testi e la chiusura con il logo portano il messaggio.' : '\nCLIP: sono clip d\'archivio libere (Pixabay), non girate dal cliente: usale come atmosfera e b-roll, non presentarle come lavori o luoghi del cliente; i testi e la chiusura con il logo portano il messaggio.') : '');
+    const promptR = (C2 ? `Cliente: ${C2.nome}. ` : '') + (stileR?.genere && !/Stile:/i.test(out.reel.prompt) ? `Stile: ${GENERI[stileR.genere].nome}. ` : '') + out.reel.prompt + (notaReel || (quantiReel > 1 ? `\nREEL ${kR + 1} DI ${quantiReel} della stessa campagna: gancio, storia, momento raccontato e clip diversi dagli altri ${quantiReel - 1}. Stesso obiettivo, stessa chiamata all'azione.` : '')) + (libere.length ? (libere[0]?.heygen ? '\nCLIP: sono scene generate con l\'AI (HeyGen), non girate dal cliente: montale come racconto, non presentarle come lavori o luoghi veri del cliente; i testi e la chiusura con il logo portano il messaggio.' : '\nCLIP: sono clip d\'archivio libere (Pixabay), non girate dal cliente: usale come atmosfera e b-roll, non presentarle come lavori o luoghi del cliente; i testi e la chiusura con il logo portano il messaggio.') : '');
     const r = libere.length
       ? await one(env, "INSERT INTO lavori (prompt, pcloud, link_rif, fonte, stile, creato, aggiornato) VALUES (?,?,?,'url',?,?,?) RETURNING id", promptR, JSON.stringify(libere), JSON.stringify(await riferimentiCliente(env, cid)), stileR ? JSON.stringify(stileR) : null, ora(), ora())
       : await one(env, "INSERT INTO lavori (prompt, pcloud, link_rif, fonte, stile, creato, aggiornato) VALUES (?,?,?,?,?,?,?) RETURNING id", promptR, pc || arch, JSON.stringify(await riferimentiCliente(env, cid)), !pc && arch ? 'archivio' : 'pcloud', stileR ? JSON.stringify(stileR) : null, ora(), ora());
-    reel = reel || r.id; reelTutti.push(r.id);
+    reel = reel || r.id; reelTutti.push(r.id); if (stileR?.genere) stiliUsati.push(stileR.genere);
     if (!pc && arch) await log(env, r.id, 'regia', `🗂️ clip dall'archivio: ${arch}`);
     await log(env, r.id, 'regia', quantiReel > 1 ? `🎬 reel ${kR + 1} di ${quantiReel} deciso in riunione: il Direttore creativo parte entro un minuto` : '🎬 nuovo reel deciso in riunione: il Direttore creativo parte entro un minuto');
   }

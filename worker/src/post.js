@@ -344,6 +344,7 @@ ${(SKILL['carousel-writer'] || '').slice(0, 6000)}
 ${(SKILL['caption-writer'] || '').slice(0, 3000)}`,
   `CLIENTE: ${P.cliente}${C?.scheda ? '\nSCHEDA DEL CLIENTE:\n' + String(C.scheda).slice(0, 3000) : ''}${linea ? '\n' + testoLinea(linea) : ''}${(() => { const st = J(C?.stile_post, null); return st?.descrizione ? `\nSTILE DEI POST VOLUTO DA JOHNNY (ricavato da un'immagine di esempio che ha caricato: seguilo in ogni post e carosello):\n${st.descrizione}\n${(st.direttive || []).map((x) => '- ' + x).join('\n')}${st.tema ? `\nTema grafico da usare: "${st.tema}" per tutti i post.` : ''}` : ''; })()}
 NICCHIA: ${P.nicchia}
+VARIETÀ OBBLIGATORIA: i contenuti di questo lavoro devono essere DIVERSI tra loro a colpo d'occhio: ognuno con un'idea, un gancio, una leva e un MODELLO grafico diversi (mai due copertine con lo stesso modello di fila), una FOTO diversa (mai la stessa foto in due contenuti) e storie con modelli diversi da quelle degli altri contenuti. Se due contenuti si somigliano, uno è sbagliato.
 COSA VUOLE JOHNNY: ${P.numero} ${P.tipo === 'post' ? 'post a foto singola' : P.tipo === 'misto' ? 'contenuti tra caroselli e post singoli' : 'caroselli'} da ${P.slide} slide circa.${P.tipo === 'post' ? ' FORMATO DECISO DA JOHNNY, non si cambia: ogni contenuto è UNA sola immagine (tipo "post"), niente caroselli. Se lo stile scelto in riunione parla di caroselli, applica quello stile e quel tono a una sola immagine: titolo, testo breve e chiamata all\'azione stanno tutti nella stessa slide, il resto va nella caption.' : P.tipo === 'carosello' ? ' FORMATO DECISO DA JOHNNY, non si cambia: ogni contenuto è un carosello (tipo "carosello").' : ''}
 BRIEF: ${P.brief}${P.note ? '\nNOTE: ' + P.note : ''}
 COSA HA IMPARATO IRIS DAI VIRALI: ${JSON.stringify(St).slice(0, 5000)}
@@ -366,6 +367,17 @@ Rispondi SOLO JSON:
   if (tolti) await log(env, null, 'caroselli', `🧹 post #${P.id}: tolti i segnaposto da ${tolti} contenuti (dati che non erano né nella richiesta né nella copertina)`, 'warn');
   out.post = await sulBinario(env, cfg, P, out.post || []);
   if (P.tipo === 'post' || P.tipo === 'carosello') for (const p of out.post || []) p.tipo = P.tipo; // il formato lo decide Johnny, non chi scrive
+  { // VARIETÀ: mai la stessa foto in due contenuti, mai lo stesso modello di copertina o di storia di fila (si scambia con uno della stessa famiglia)
+    const fotoTutte = (J(P.foto, {})?.foto || []).map((f) => f.nome), usate = new Set();
+    const FAM = [['copertina_foto', 'foto_testo', 'editoriale'], ['citazione', 'numero', 'nota', 'testo'], ['copertina_titolo', 'testo', 'citazione', 'numero']];
+    const cambia = (m, gia) => { const f = FAM.find((x) => x.includes(m)); return f ? (f.find((x) => !gia.includes(x)) || m) : m; };
+    const copertine = [], storie = [];
+    for (const x of out.post || []) {
+      for (const s of x.slide || []) { if (s.foto && usate.has(s.foto)) s.foto = fotoTutte.find((n) => !usate.has(n)) || s.foto; if (s.foto) usate.add(s.foto); }
+      const s0 = (x.slide || [])[0]; if (s0) { if (copertine.slice(-2).includes(s0.modello)) s0.modello = cambia(s0.modello, copertine.slice(-2)); copertine.push(s0.modello); }
+      for (const z of x.storie || []) { if (z.modello !== 'cta' && z.modello !== 'scheda_info' && storie.slice(-3).includes(z.modello)) z.modello = cambia(z.modello, storie.slice(-3)); storie.push(z.modello); }
+    }
+  }
   for (const p of out.post || []) if (p.tipo === 'post' && (p.slide || []).length > 1) p.slide = [{ ...p.slide[0], testo: p.slide[0].testo || p.slide[p.slide.length - 1].testo }]; // un post singolo è UNA immagine
   if (!/profilo instagram/i.test(P.cliente || '')) for (const p of out.post || []) for (const s of p.storie || []) for (const k of ['titolo', 'testo']) if (s[k]) s[k] = String(s[k]).replace(/\bnel mio feed\b/gi, 'nel nostro feed').replace(/\bmio profilo\b/gi, 'nostro profilo');
   const post = (out.post || []).slice(0, P.numero).map((p, i) => ({ ...p, ...(senzaStorie ? { storie: [] } : nStorie ? { storie: (p.storie || []).slice(0, nStorie) } : {}), n: i + 1, stato: 'da_approvare' }));
