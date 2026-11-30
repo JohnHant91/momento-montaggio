@@ -303,7 +303,7 @@ export async function preparaImpaginazione(env, P) {
     // formato del feed: 4:5 (1080×1350) oppure 3:4 (1080×1440, il nuovo formato alto di Instagram) dall'impostazione FORMATO_FEED
     const altoFeed = cfg.FORMATO_FEED === '3:4' ? 1440 : 1350;
     S.forEach((s, k) => slide.push({ n: x.n, k: k + 1, chiave: `post-${P.id}/${x.n}-${k + 1}.png`, alto: altoFeed, html: slideHTML({ slide: s, i: k, totale: S.length, stile: st, logo, profilo, tema, firma, alto: altoFeed }),
-      foto: [...[s.foto, ...(s.altre_foto || [])].filter(Boolean).map((nome) => { const f = fotoF.find((z) => z.nome === nome); return f ? { nome, ...(f.percorso ? { archivio: f.percorso } : { fileid: f.fileid }) } : null; }).filter(Boolean), ...(st.ricco?.img ? [{ nome: '__copertina__', copertina: st.ricco.id }] : [])] }));
+      foto: [...[s.foto, ...(s.altre_foto || [])].filter(Boolean).map((nome) => { const f = fotoF.find((z) => z.nome === nome); return f ? { nome, ...(f.percorso ? { archivio: f.percorso } : f.web ? { web: f.web } : { fileid: f.fileid }) } : null; }).filter(Boolean), ...(st.ricco?.img ? [{ nome: '__copertina__', copertina: st.ricco.id }] : [])] }));
     // STORIE che accompagnano il contenuto nel giorno d'uscita: verticali 1080×1920, stessa grafica, solo tipografia.
     // La grafica sta nella fascia centrale: sopra e sotto resta libero lo spazio che Instagram copre con nome e barra di risposta.
     const Z = (x.storie || []).slice(0, 5), TIPO = ['copertina_titolo', 'testo', 'lista', 'numero', 'citazione', 'cta', 'scheda_info'];
@@ -338,7 +338,7 @@ export async function motoreImpagina(req, env, p, m, json, identitaGitHub, firma
       AND (?=0 OR id=?) AND (json_extract(canva,'$.fino') IS NULL OR json_extract(canva,'$.fino') < ?) ORDER BY id LIMIT 1) RETURNING *`, pass, new Date(Date.now() + 30 * 60e3).toISOString(), ora(), id, id, ora());
     if (!P) return new Response(null, { status: 204 });
     const pac = await preparaImpaginazione(env, P);
-    for (const s of pac.slide) for (const f of s.foto) { if (f.archivio) f.url = await firmaLink(env, url.origin, f.archivio); else if (f.copertina) f.url = `${url.origin}/api/motore/impagina/${P.id}/copertina?c=${f.copertina}&pass=${pass}`; }
+    for (const s of pac.slide) for (const f of s.foto) { if (f.archivio) f.url = await firmaLink(env, url.origin, f.archivio); else if (f.copertina) f.url = `${url.origin}/api/motore/impagina/${P.id}/copertina?c=${f.copertina}&pass=${pass}`; else if (f.web) f.url = f.web; }
     return json({ id: P.id, pass, pcloud_code: pac.pcloud ? new URL(pac.pcloud).searchParams.get('code') : null, pcloud_eu: /(^|\/\/)e\.|eapi/.test(pac.pcloud || ''),
       logo: pac.logo ? await firmaLink(env, url.origin, pac.logo) : null, slide: pac.slide });
   }
