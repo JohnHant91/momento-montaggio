@@ -214,11 +214,44 @@ async function fotoDalWeb(env, cfg, P) {
   return viste;
 }
 
+// FOTO GENERATE CON L'AI (Gemini immagini) quando il cliente non ha caricato foto sue: scene su misura per il lavoro,
+// senza testi né loghi, persone inventate. Salvate nel nostro archivio come le foto dal web. Se l'AI non risponde si va sul web.
+async function fotoAI(env, cfg, P, quante = 6) {
+  if (!cfg.GEMINI_API_KEY || cfg.FOTO_AI === 'no') return [];
+  const q = await S.claude(cfg, 'Sei il direttore della fotografia di AGENZIA MOMENTO AI. Scrivi le foto da generare con un modello di immagini AI per i post Instagram di un cliente.',
+    `CLIENTE: ${P.cliente}\nBRIEF: ${String(P.brief || '').slice(0, 5000)}\n\nScrivi ${quante} foto diverse che servono a QUESTI post (scene, momenti, dettagli, ambienti del tema). In INGLESE, fotografiche e realistiche, verticali 4:5, con spazio libero per il testo (dillo nel prompt: "negative space at top" o simile), stessa luce e palette tra loro. Regole: niente testi, scritte o loghi nell'immagine; niente persone famose o reali; le persone, se servono, inventate e naturali. Rispondi SOLO JSON: {"foto": [{"descrizione": "cosa si vede, in italiano", "uso": "copertina | slide | sfondo", "spazio_testo": "alto | basso | sinistra | nessuno", "prompt": "prompt in inglese"}]}`, { maxTokens: 2500 }).catch(() => ({ foto: [] }));
+  const modelli = String(cfg.GEMINI_IMMAGINE || 'gemini-3-pro-image-preview,gemini-2.5-flash-image').split(',').map((s) => s.trim()).filter(Boolean);
+  const out = [], errori = [];
+  for (const [k, f] of (q.foto || []).slice(0, quante).entries()) {
+    let fatta = false;
+    for (const m of modelli) {
+      try {
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': cfg.GEMINI_API_KEY },
+          body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: String(f.prompt).slice(0, 3000) }] }], generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: '4:5' } } }) });
+        if (!r.ok) { errori.push(`${m} ${r.status}`); continue; }
+        const d = await r.json();
+        const im = (d.candidates?.[0]?.content?.parts || []).find((x) => x.inlineData?.data || x.inline_data?.data);
+        const dati = im?.inlineData?.data || im?.inline_data?.data; if (!dati) { errori.push(m + ' senza immagine'); continue; }
+        const tipo = im.inlineData?.mimeType || im.inline_data?.mime_type || 'image/png';
+        const nome = `web-ai${k + 1}.jpg`;
+        await env.VIDEO.put(`webfoto-${P.id}-${nome}`, Uint8Array.from(atob(dati), (c) => c.charCodeAt(0)), { expirationTtl: 120 * 86400, metadata: { tipo } });
+        out.push({ nome, descrizione: String(f.descrizione || '').slice(0, 300), qualita: 8, spazio_testo: f.spazio_testo || 'alto', uso: f.uso || 'slide', kv: true, ai: true, licenza: 'generata con AI', fonte: 'AI ' + m });
+        fatta = true; break;
+      } catch (e) { errori.push(String(e.message || e).slice(0, 60)); }
+    }
+    if (!fatta && out.length === 0 && k >= 1) break; // l'AI non risponde: inutile insistere, si va sul web
+  }
+  await log(env, null, 'analista', `🖼 post #${P.id}: foto generate con l'AI: ${out.length} su ${(q.foto || []).length}${errori.length ? ' · errori: ' + [...new Set(errori)].slice(0, 3).join(', ') : ''}`, out.length ? 'info' : 'warn');
+  return out;
+}
+
 async function fasefoto(env, cfg, P) {
   if (!P.pcloud) {
-    const viste = cfg.FOTO_WEB === 'no' ? [] : await fotoDalWeb(env, cfg, P).catch(() => []);
+    // prima le foto generate con l'AI su misura; se sono poche si completano con le foto libere dal web
+    const ai = await fotoAI(env, cfg, P).catch(() => []);
+    const viste = [...ai, ...(ai.length >= 4 || cfg.FOTO_WEB === 'no' ? [] : await fotoDalWeb(env, cfg, P).catch(() => []))];
     await run(env, "UPDATE post_lavori SET foto=?, fase='contenuti', errore=NULL, tentativi=0, blocco_fino=NULL, aggiornato=? WHERE id=?", JSON.stringify(viste.length ? { web: true, totale: viste.length, foto: viste } : { nessuna: true, foto: [] }), ora(), P.id);
-    await log(env, null, 'analista', viste.length ? `📷 post #${P.id}: nessuna cartella del cliente, ho scelto ${viste.length} foto libere dal web (licenza Pixabay, CC0 o pubblico dominio)` : `post #${P.id}: nessuna cartella di foto e nessuna foto libera adatta sul web, i contenuti saranno grafici`);
+    await log(env, null, 'analista', viste.length ? `📷 post #${P.id}: nessuna cartella del cliente: ${viste.filter((x) => x.ai).length} foto generate con l'AI e ${viste.filter((x) => !x.ai).length} foto libere dal web` : `post #${P.id}: nessuna cartella di foto e nessuna foto libera adatta sul web, i contenuti saranno grafici`);
     return;
   }
   const daArchivio = !/code=/.test(P.pcloud);

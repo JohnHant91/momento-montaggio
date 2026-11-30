@@ -404,7 +404,11 @@ async function faseClip(env, cfg, L) {
       return faseClip(env, cfg, { ...L, pcloud: JSON.stringify(libere), fonte: 'url' });
     }
   }
-  if (!(FONTI[L.fonte || 'pcloud'] || FONTI.pcloud).pronta(L)) { await log(env, L.id, 'analista', 'nessun girato collegato: preparo scheda e lista delle riprese'); return true; }
+  if (!(FONTI[L.fonte || 'pcloud'] || FONTI.pcloud).pronta(L)) {
+    // per un cliente il reel non chiede mai riprese a Johnny: si riprova finché non ci sono clip (AI o libere)
+    if (!J(L.stile, null)?.avatar && !/profilo instagram/i.test(String(L.prompt || '').slice(0, 120))) throw new Error('nessuna clip per il reel (né scene AI né clip libere): riprovo');
+    await log(env, L.id, 'analista', 'nessun girato collegato: preparo scheda e lista delle riprese'); return true;
+  }
   let clip = J(L.clip, null);
   if (!clip) {
     const lista = await fonte.elenca(L, env);
