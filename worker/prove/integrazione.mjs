@@ -276,6 +276,7 @@ r = await chiama('/api/capo', { method: 'POST', body: { testo: 'per il mio profi
 ok(r.j.post && !r.j.avatar && !r.j.riunione, 'Alba: "caroselli per il mio profilo" parte nel comparto Post (#' + r.j.post + ')');
 P = (await chiama('/api/post/' + r.j.post)).j; ok(P.numero === 2 && P.tipo === 'carosello' && P.cliente_id === 3, 'due caroselli sul tuo profilo ' + JSON.stringify([P.numero, P.tipo, P.cliente_id]));
 
+{ const dsh = await chiama('/api/dashboard'); ok(dsh.status === 200 && Array.isArray(dsh.j.campagne) && Array.isArray(dsh.j.fermi) && dsh.j.campagne.every((c) => c.reel && c.post), 'dashboard: campagne con reel e post (' + (dsh.j.campagne || []).length + ' campagne, ' + (dsh.j.fermi || []).length + ' fermi)'); }
 console.log('\n11) pagina: lo script si compila');
 const html = await (await chiama('/', { grezzo: true })).text();
 const script = html.match(/<script>([\s\S]*?)<\/script>\s*<\/body>/);

@@ -327,6 +327,7 @@ async function chiama(path, opts = {}) {
 
 const ICO = {
   agenzia: '<path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/>',
+  dashboard: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
   nuovo: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
   riunioni: '<circle cx="12" cy="8" r="3"/><path d="M5 20c.8-3.5 3.6-5.5 7-5.5s6.2 2 7 5.5M4.5 10.5a2.3 2.3 0 1 0 0-.1M19.5 10.5a2.3 2.3 0 1 0 0-.1"/>',
   profilo: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".6"/>',
@@ -342,7 +343,7 @@ const ICO = {
   impostazioni: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'
 };
 // IL PERCORSO DI JOHNNY in 4 schermate: dà l'argomento, guarda a che punto è, approva il finito, pubblica. Tutto il resto è dietro le quinte.
-const VOCI = [['nuovo', 'Nuovo', '#/'], ['lavorazione', 'In lavorazione', '#/lavorazione'], ['approvazioni', 'Da approvare', '#/approvazioni'], ['approvati', 'Pronti', '#/approvati']];
+const VOCI = [['dashboard', 'Dashboard', '#/'], ['nuovo', 'Nuovo', '#/richiesta'], ['lavorazione', 'In lavorazione', '#/lavorazione'], ['approvazioni', 'Da approvare', '#/approvazioni'], ['approvati', 'Pronti', '#/approvati']];
 const STRUMENTI = [['agenzia', 'Agenzia 3D', '#/agenzia'], ['calendario', 'Calendario', '#/calendario'], ['clienti', 'Clienti', '#/clienti'], ['archivio', 'Archivio', '#/archivio'], ['profilo', 'Profilo IG', '#/profilo'], ['gestionale', 'Gestionale', '#/gestionale'], ['costi', 'Costi', '#/costi']];
 const voce = (v) => '<a class="vm" href="' + v[2] + '" data-k="' + v[0] + '"><svg viewBox="0 0 24 24">' + ICO[v[0]] + '</svg><span class="tx">' + v[1] + '</span>' + (['costi', 'riunioni', 'lavorazione', 'approvazioni'].includes(v[0]) ? '<span class="num" id="num_' + v[0] + '"></span>' : '') + '</a>';
 function menu(on) {
@@ -364,7 +365,7 @@ async function aggiornaNumCosti() {
 const soldi = (usd, cambio) => '€ ' + (usd * (cambio || 0.86)).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 function evidenzia() {
   const h = location.hash || '#/';
-  const k = h === '#/' ? 'nuovo' : h === '#/agenzia' || h.startsWith('#/agente') || h.startsWith('#/ufficio') || h.startsWith('#/incarico') || h === '#/chat/capo' ? 'agenzia' : h.startsWith('#/riunion') ? 'riunioni' : h.startsWith('#/profilo') ? 'profilo' : h.startsWith('#/archivio') ? 'archivio' : h.startsWith('#/calendario') ? 'calendario' : h.startsWith('#/approvati') ? 'approvati' : h.startsWith('#/lavorazione') ? 'lavorazione' : h.startsWith('#/approvazion') ? 'approvazioni' : h.startsWith('#/client') ? 'clienti' :
+  const k = h === '#/' ? 'dashboard' : h === '#/richiesta' ? 'nuovo' : h === '#/agenzia' || h.startsWith('#/agente') || h.startsWith('#/ufficio') || h.startsWith('#/incarico') || h === '#/chat/capo' ? 'agenzia' : h.startsWith('#/riunion') ? 'riunioni' : h.startsWith('#/profilo') ? 'profilo' : h.startsWith('#/archivio') ? 'archivio' : h.startsWith('#/calendario') ? 'calendario' : h.startsWith('#/approvati') ? 'approvati' : h.startsWith('#/lavorazione') ? 'lavorazione' : h.startsWith('#/approvazion') ? 'approvazioni' : h.startsWith('#/client') ? 'clienti' :
     h.startsWith('#/reel') || h.startsWith('#/lavoro') || h.startsWith('#/nuovo') || h.startsWith('#/post') || h.startsWith('#/copion') || h.startsWith('#/piano') ? 'approvazioni' : h.startsWith('#/chat/gestionale') || h.startsWith('#/chat/contabile') || h === '#/gestionale' ? 'gestionale' : h.startsWith('#/costi') ? 'costi' : h.startsWith('#/impostazioni') ? 'impostazioni' : '';
   document.querySelectorAll('#nav .vm[data-k]').forEach((a) => a.classList.toggle('att', a.dataset.k === k));
   const tutte = VOCI.concat(STRUMENTI, [['impostazioni', 'Impostazioni']]).find((v) => v[0] === k);
@@ -1441,6 +1442,88 @@ async function riunionePagina(id) {
 // APPROVAZIONI: un'unica casella con tutto quello che aspetta Johnny, e si approva da qui senza andare a cercare:
 // reel finiti, copioni (profilo e clienti), caroselli, post del calendario, proposte delle riunioni, documenti degli agenti
 // IN LAVORAZIONE: tutto ciò che l'agenzia sta facendo adesso, in un posto solo, con quello che si è fermato e come sbloccarlo
+// DASHBOARD: la pagina iniziale. A che punto siamo con ogni campagna, cosa aspetta Johnny, cosa esce nei prossimi giorni.
+// Il pulsante Nuovo porta alla pagina della richiesta (#/richiesta).
+async function dashboard() {
+  const nulla = () => ({});
+  const [D, K, C, Co, Rg] = await Promise.all([chiama('/api/dashboard').catch(nulla), chiama('/api/conteggi').catch(nulla), chiama('/api/calendario').catch(nulla), chiama('/api/consumi?giorni=30').catch(nulla), chiama('/api/regia').catch(nulla)]);
+  const camp = D.campagne || [], fermi = D.fermi || [], prop = D.proposte || [], studio = D.studio || [];
+  const MESI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
+  const GG = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
+  const oggi = C.oggi || new Date().toISOString().slice(0, 10);
+  const fra7 = new Date(new Date(oggi + 'T12:00:00').getTime() + 7 * 864e5).toISOString().slice(0, 10);
+  const uscite = (C.voci || []).filter((v) => v.data && v.data >= oggi && v.data <= fra7).sort((a, b) => (a.data + (a.ora || '')).localeCompare(b.data + (b.ora || '')));
+  const dGiorno = (iso) => { const d = new Date(iso + 'T12:00:00'); return iso === oggi ? 'oggi' : GG[d.getDay()] + ' ' + d.getDate() + ' ' + MESI[d.getMonth()]; };
+  const ora = new Date().getHours();
+  const saluto = ora < 13 ? 'Buongiorno' : ora < 18 ? 'Buon pomeriggio' : 'Buonasera';
+  const tile = (n, t, d, link, cl) => '<a class="db-t' + (cl ? ' ' + cl : '') + '" href="' + link + '"><b>' + n + '</b><span>' + t + '</span><small class="mut">' + d + '</small></a>';
+  const nApp = Number(K.approvare) || 0, nLav = Number(K.lavorazione) || 0;
+  const barra = (ok, fatto, tot) => { tot = Math.max(tot, fatto, 1); return '<div class="db-bar"><i style="width:' + (ok / tot * 100) + '%;background:var(--ok)"></i><i style="width:' + (Math.max(0, fatto - ok) / tot * 100) + '%;background:var(--teal)"></i></div>'; };
+  const FASE = { piano: 'prepara', ricerca: 'cerca riferimenti', riferimenti: 'studia gli Shorts', clip: 'cerca le clip', scheda: 'scheda', regia: 'regia', montaggio: 'montaggio', fatto: 'montato' };
+  const prossimi = (c) => {
+    const p = [];
+    if (c.stato === 'da_avviare' || c.stato === 'produco') p.push('🚀 Sto avviando la produzione: tra un paio di minuti vedi qui reel e post');
+    if (['da_vedere', 'da_approvare'].includes(c.post.campione)) p.push('🧪 <a href="#/approvazioni">I 3 post di prova sono pronti: guardali e approvali</a>, poi parte il resto della serie');
+    else if (c.post.campione === 'in_corso') p.push('🎨 Preparo i 3 post di prova');
+    else if (c.post.da_vedere) p.push('🗂️ <a href="#/approvazioni">' + c.post.da_vedere + ' post da guardare</a>');
+    const daVed = c.reel.montati - c.reel.approvati;
+    if (daVed > 0) p.push('🎬 <a href="#/approvazioni">' + daVed + (daVed === 1 ? ' reel montato da guardare' : ' reel montati da guardare') + '</a>');
+    if (c.reel.fermi || c.post.fermi) p.push('⚠️ <a href="#/lavorazione">' + (c.reel.fermi + c.post.fermi) + ((c.reel.fermi + c.post.fermi) === 1 ? ' lavoro fermo' : ' lavori fermi') + ': serve un tuo intervento</a>');
+    if (!p.length && c.reel.totale && c.reel.approvati === c.reel.totale && c.post.previsti && c.post.approvati >= c.post.previsti) p.push('✅ Tutto approvato: <a href="#/approvati">programma le uscite</a>');
+    if (!p.length) p.push('⏳ L’agenzia sta lavorando: non serve niente da te adesso');
+    return p.map((x) => '<div>' + x + '</div>').join('');
+  };
+  const campagna = (c) => '<div class="card db-c"><div class="riga" style="justify-content:space-between;gap:10px;align-items:flex-start"><div style="min-width:0"><b style="font-size:16px">' + e(String(c.titolo || 'Campagna').slice(0, 90)) + '</b><div class="mut">' + e(c.cliente || '') + (c.aggiornato ? ' · ' + fa(c.aggiornato) : '') + '</div></div><span class="pill">' + (c.stato === 'decisa' ? 'in produzione' : 'in partenza') + '</span></div>' +
+    (c.reel.totale ? '<div class="db-row"><span>🎬 Reel</span>' + barra(c.reel.approvati, c.reel.montati, c.reel.totale) + '<span class="mut">' + c.reel.montati + '/' + c.reel.totale + ' montati' + (c.reel.approvati ? ' · ' + c.reel.approvati + ' ok' : '') + '</span></div>' +
+      '<div class="db-fasi">' + c.reel.fasi.map((r, k) => '<a href="#/lavoro/' + r.id + '" class="pill' + (r.stato === 'errore' || r.stato === 'pausa' ? ' db-perr' : r.approvato ? ' db-pok' : '') + '">' + (k + 1) + ' · ' + e(r.approvato ? 'approvato' : r.stato === 'errore' ? 'fermo' : r.stato === 'pausa' ? 'aspetta te' : r.stato === 'pronto' ? 'da guardare' : FASE[r.fase] || r.fase) + '</a>').join('') + '</div>' : '') +
+    (c.post.previsti ? '<div class="db-row"><span>🗂️ Post</span>' + barra(c.post.approvati, c.post.fatti, c.post.previsti) + '<span class="mut">' + c.post.fatti + '/' + c.post.previsti + ' fatti' + (c.post.approvati ? ' · ' + c.post.approvati + ' ok' : '') + (c.post.programmati ? ' · ' + c.post.programmati + ' in calendario' : '') + '</span></div>' : '') +
+    '<div class="db-next">' + prossimi(c) + '</div></div>';
+  const tocca = [
+    ...prop.map((r) => ({ i: '🗳️', t: 'Scegli una proposta', d: r.titolo || r.richiesta, l: '#/approvazioni' })),
+    ...(nApp ? [{ i: '✅', t: nApp + (nApp === 1 ? ' contenuto da approvare' : ' contenuti da approvare'), d: 'reel, post, storie e copioni finiti', l: '#/approvazioni' }] : []),
+    ...fermi.map((f) => ({ i: '⚠️', t: (f.tipo === 'reel' ? 'Reel #' : f.tipo === 'post' ? 'Post #' : 'Avatar #') + f.id + ' fermo', d: (f.errore || '').slice(0, 110), l: f.link })),
+  ];
+  const riga = (x) => '<a class="db-li" href="' + x.l + '"><span class="db-mini">' + x.i + '</span><span style="min-width:0;flex:1"><b style="display:block;font-size:14px">' + e(x.t) + '</b><small class="mut">' + e(String(x.d || '').slice(0, 120)) + '</small></span></a>';
+  const uscita = (v) => '<a class="db-li" href="' + v.link + '"><span class="db-mini" style="' + (v.img ? 'background-image:url(' + v.img + ')' : '') + '">' + (v.img ? '' : v.tipo === 'reel' ? '🎬' : '🗂️') + '</span><span style="min-width:0;flex:1"><b style="display:block;font-size:14px">' + e(String(v.titolo || '').slice(0, 70)) + '</b><small class="mut">' + dGiorno(v.data) + (v.ora ? ' · ' + e(v.ora) : '') + (v.cliente ? ' · ' + e(v.cliente) : '') + ' · ' + (v.stato === 'programmato' ? 'programmato' : v.stato === 'approvato' ? 'approvato' : 'da approvare') + '</small></span></a>';
+  const feed = (Rg.feed || []).filter((r) => r.livello !== 'warn').slice(0, 8);
+  $('#app').innerHTML = '<style>' +
+    '.db-top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}.db-top h1{margin:0}' +
+    '.db-new{width:auto;font-size:16px;padding:12px 22px}' +
+    '.db-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:16px 0}' +
+    '.db-t{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:2px}' +
+    '.db-t b{font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}.db-t span{font-weight:600}' +
+    '.db-t.hot{border-color:var(--teal);background:var(--tealbg)}.db-t.err{border-color:var(--err)}.db-t.err b{color:var(--err)}' +
+    '.db-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;grid-template-areas:"camp tocca" "camp usc" "camp att";column-gap:16px;align-items:start}.db-camp{grid-area:camp}.db-tocca{grid-area:tocca}.db-usc{grid-area:usc}.db-att{grid-area:att}' +
+    '@media(max-width:900px){.db-grid{grid-template-columns:1fr;grid-template-rows:none;grid-template-areas:"tocca" "camp" "usc" "att"}}' +
+    '.db-grid h2{margin:6px 0 4px}@media(max-width:600px){.db-t:last-child{grid-column:span 2}}' +
+    '.db-row{display:grid;grid-template-columns:64px 1fr auto;gap:10px;align-items:center;margin:10px 0 4px;font-size:14px}' +
+    '.db-bar{height:8px;border-radius:5px;background:var(--line);overflow:hidden;display:flex}.db-bar i{display:block;height:100%}' +
+    '.db-fasi{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 4px 74px}.db-fasi a{text-decoration:none}.db-pok{background:#22A55B22!important;color:#15753F!important}.db-perr{background:#E5484D22!important;color:#B4262B!important}' +
+    '.db-next{background:var(--evid,#FFF6DC);border-radius:10px;padding:8px 12px;margin-top:10px;font-size:14px;display:flex;flex-direction:column;gap:4px}' +
+    '.db-li{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line);text-decoration:none;color:inherit}.db-li:first-child{border-top:0}' +
+    '.db-mini{width:42px;height:42px;border-radius:10px;background:var(--s2,#EDF1EF) center/cover;flex:none;display:flex;align-items:center;justify-content:center;font-size:18px}' +
+    '.db-feed div{font-size:13px;padding:5px 0;border-top:1px solid var(--line)}.db-feed div:first-child{border-top:0}' +
+    '</style>' +
+    '<div class="db-top"><div><h1>' + saluto + ', Johnny</h1><div class="mut">A che punto siamo · ' + new Date().toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }) + '</div></div><button class="db-new" id="db_new">+ Nuovo</button></div>' +
+    '<div class="db-tiles">' +
+      tile(nApp, 'Da approvare', 'finiti, aspettano te', '#/approvazioni', nApp ? 'hot' : '') +
+      tile(nLav, 'In lavorazione', 'l’agenzia ci sta lavorando', '#/lavorazione', '') +
+      tile(fermi.length, 'Fermi', fermi.length ? 'serve un tuo intervento' : 'nessun problema', '#/lavorazione', fermi.length ? 'err' : '') +
+      tile(uscite.length, 'In uscita', 'nei prossimi 7 giorni', '#/calendario', '') +
+      tile(Co.questo_mese != null ? soldi(Co.questo_mese, Co.cambio) : '–', 'Spesa del mese', 'servizi AI e API', '#/costi', '') +
+    '</div>' +
+    '<div class="db-grid"><div class="db-camp"><h2>Campagne</h2>' +
+      studio.map((r) => '<div class="card"><b>' + e(String(r.titolo || r.richiesta || 'Richiesta').slice(0, 90)) + '</b><div class="db-next">' + (r.stato === 'errore' ? '<div>⚠️ La preparazione delle proposte si è fermata: <a href="#/lavorazione">riprova da In lavorazione</a></div>' : '<div>🧭 Alba e il team studiano la richiesta: tra poco trovi 3 proposte in <a href="#/approvazioni">Da approvare</a></div>') + '</div></div>').join('') +
+      (camp.length ? camp.map(campagna).join('') : (studio.length ? '' : '<div class="card"><b>Nessuna campagna in corso.</b><p class="mut">Premi Nuovo, scrivi cosa ti serve e scegli quanti contenuti: la campagna compare qui con il suo avanzamento.</p></div>')) +
+    '</div>' +
+      '<div class="db-tocca"><h2>Tocca a te</h2><div class="card">' + (tocca.length ? tocca.map(riga).join('') : '<div class="mut">Niente da fare: l’agenzia lavora da sola.</div>') + '</div>' +
+      '</div><div class="db-usc"><h2>Prossime uscite</h2><div class="card">' + (uscite.length ? uscite.slice(0, 8).map(uscita).join('') : '<div class="mut">Niente in calendario nei prossimi 7 giorni.</div>') + (uscite.length > 8 ? '<a class="mut" href="#/calendario">altre ' + (uscite.length - 8) + ' nel calendario</a>' : '') + '</div>' +
+      '</div><div class="db-att"><h2>Ultime attività</h2><div class="card db-feed">' + (feed.length ? feed.map((r) => { const A = AGENTI[AGID(r.agente)] || AGENTI.regia; return '<div><span class="mut">' + new Date(r.quando).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + '</span> ' + A.i + ' <b>' + e(A.n) + '</b> ' + e(String(r.messaggio || '').slice(0, 140)) + '</div>'; }).join('') : '<div class="mut">ancora niente</div>') + '</div>' +
+    '</div></div>';
+  $('#db_new').onclick = () => { location.hash = '#/richiesta'; };
+  timer = setTimeout(() => { if ((location.hash || '#/') === '#/') rotta(); }, 30000);
+}
+
 // NUOVO: l'unica cosa che Johnny deve fare per far partire un lavoro. Argomento, per chi, che cosa: il resto lo fa l'agenzia.
 async function nuovoArgomento() {
   const [Cl, K, Ar, EV] = await Promise.all([chiama('/api/clienti').catch(() => []), chiama('/api/conteggi').catch(() => ({})), chiama('/api/archivio/cartelle').catch(() => []), chiama('/api/gestionale/eventi').catch(() => [])]);
@@ -1581,7 +1664,7 @@ async function nuovoArgomento() {
         risposte.push(r.risposta || '');
       }
       $('#na_i').value = ''; $('#na_t').value = ''; $('#na_d1').value = ''; $('#na_d2').value = ''; delete toccati.date; delete toccati.freq; delete toccati.storie; delete toccati.evento; copLetta = null; datiEv = null; if ($('#na_e')) $('#na_e').value = '';
-      $('#na_r').innerHTML = '<div class="card" style="margin:0"><b>Partito' + (stile ? ', con lo stile della copertina' : '') + '.</b>' + risposte.map((x) => '<p style="margin:6px 0">' + e(x) + '</p>').join('') + '<div style="margin-top:8px"><a class="btn" href="#/lavorazione">Guarda a che punto è ▸</a></div></div>';
+      $('#na_r').innerHTML = '<div class="card" style="margin:0"><b>Partito' + (stile ? ', con lo stile della copertina' : '') + '.</b>' + risposte.map((x) => '<p style="margin:6px 0">' + e(x) + '</p>').join('') + '<div style="margin-top:8px"><a class="btn" href="#/">Guarda a che punto è nella Dashboard ▸</a></div></div>';
     } catch (x) { $('#na_r').innerHTML = '<div class="err">' + (/load failed|failed to fetch|network/i.test(x.message) ? 'La connessione è caduta mentre partiva il lavoro. Guarda in <a href="#/lavorazione">In lavorazione</a>: se il lavoro non c’è, premi di nuovo Avvia.' : e(x.message)) + '</div>'; }
     $('#na_go').disabled = false;
   };
@@ -1612,7 +1695,7 @@ async function lavorazionePagina() {
   $('#app').innerHTML = '<h1>In lavorazione <span class="pill">' + voci.length + '</span></h1><p class="mut">Tutto quello che l’agenzia sta facendo adesso. I lavori girano in parallelo.</p>' +
     (fermi.length ? '<h2 class="ap-h">⚠️ Fermi: serve un tuo intervento <span class="pill">' + fermi.length + '</span></h2>' + fermi.map(riga).join('') : '') +
     (vivi.length ? '<h2 class="ap-h">⏳ In corso <span class="pill">' + vivi.length + '</span></h2>' + vivi.map(riga).join('') : '') +
-    (!voci.length ? '<div class="card"><b>Niente in lavorazione.</b><p class="mut">Vai su <a href="#/">Nuovo</a> e dai un argomento: il lavoro compare qui.</p></div>' : '');
+    (!voci.length ? '<div class="card"><b>Niente in lavorazione.</b><p class="mut">Vai su <a href="#/richiesta">Nuovo</a> e dai un argomento: il lavoro compare qui.</p></div>' : '');
   document.querySelectorAll('.lv_rip').forEach((b) => b.onclick = async () => { b.disabled = true; try { await chiama(b.dataset.u, { method: 'POST' }); rotta(); } catch (x) { b.disabled = false; alert(x.message); } });
   if (vivi.length) timer = setTimeout(rotta, 8000);
 }
@@ -2299,7 +2382,8 @@ async function rotta(ev) {
     else if (h === '#/copioni/nuovo') nuovoPiano();
     else if (h.startsWith('#/copioni/')) await piano(h.split('/')[2]);
     else if (h === '#/agenzia') await azienda();
-    else await nuovoArgomento();
+    else if (h === '#/richiesta') await nuovoArgomento();
+    else await dashboard();
   } catch (x) { if (x.message !== 'accesso') $('#app').innerHTML = '<div class="card err">' + e(x.message) + '</div>'; }
   VELOCE = false;
 }

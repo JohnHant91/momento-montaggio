@@ -192,6 +192,37 @@ async function api(req, env, url) {
       (SELECT COUNT(*) FROM lavori WHERE stato='pronto' AND approvato IS NULL AND COALESCE(json_extract(montaggio,'$.stato'),'') != 'senza_girato') + (SELECT COUNT(*) FROM post_lavori p WHERE p.stato IN ('da_approvare','attende_canva') OR (p.stato IN ('fatto','da_vedere') AND EXISTS (SELECT 1 FROM json_each(p.contenuti, '$.post') WHERE json_extract(value, '$.stato')='approvato' AND json_extract(value, '$.finale') IS NULL))) + (SELECT COUNT(*) FROM avatar_piani WHERE stato='da_approvare') + (SELECT COUNT(*) FROM contenuti WHERE stato='da_approvare') AS approvare`).catch(() => ({}));
     return json(r || {});
   }
+  // DASHBOARD: a che punto siamo, in una chiamata. Campagne (richieste approvate) con l'avanzamento di reel e post, lavori fermi
+  if (p === '/api/dashboard' && m === 'GET') {
+    const Jx = (t, d) => { try { return t ? JSON.parse(t) : d; } catch (_) { return d; } };
+    const RR = await all(env, "SELECT r.id, r.titolo, r.richiesta, r.stato, r.esito, r.aggiornato, k.nome AS cliente FROM riunioni r LEFT JOIN clienti k ON k.id=r.cliente_id WHERE r.stato IN ('decisa','produco','da_avviare') AND r.aggiornato > ? ORDER BY r.id DESC LIMIT 8", new Date(Date.now() - 60 * 864e5).toISOString()).catch(() => []);
+    const campagne = [];
+    for (const R of RR) {
+      const es = Jx(R.esito, {}) || {};
+      const ids = (es.reel_tutti || (es.reel ? [es.reel] : [])).map(Number).filter(Boolean);
+      const reel = ids.length ? await all(env, `SELECT id, stato, fase, approvato, errore, json_extract(montaggio, '$.stato') AS mstato FROM lavori WHERE id IN (${ids.map(() => '?').join(',')})`, ...ids) : [];
+      const PL = await all(env, 'SELECT id, numero, stato, fase, errore, contenuti, campione_di FROM post_lavori WHERE riunione_id=? ORDER BY id', R.id).catch(() => []);
+      let previsti = 0, fatti = 0, approvati = 0, programmati = 0, daVedere = 0;
+      for (const q of PL) {
+        previsti += Number(q.numero) || 0;
+        const pp = (Jx(q.contenuti, {})?.post || []).filter((x) => x.stato !== 'scartato');
+        fatti += pp.length; approvati += pp.filter((x) => x.stato === 'approvato').length; programmati += pp.filter((x) => x.ig_id || x.ig_quando).length;
+        if (['da_vedere', 'da_approvare'].includes(q.stato)) daVedere += pp.filter((x) => x.stato !== 'approvato').length;
+      }
+      const campione = PL.find((q) => !q.campione_di);
+      campagne.push({ id: R.id, titolo: R.titolo || String(R.richiesta || '').slice(0, 80), cliente: R.cliente, stato: R.stato, aggiornato: R.aggiornato,
+        reel: { totale: reel.length, montati: reel.filter((x) => x.stato === 'pronto').length, approvati: reel.filter((x) => x.approvato).length, fermi: reel.filter((x) => ['errore', 'pausa'].includes(x.stato)).length, fasi: reel.map((x) => ({ id: x.id, stato: x.stato, fase: x.fase, approvato: !!x.approvato })) },
+        post: { previsti, fatti, approvati, programmati, da_vedere: daVedere, campione: campione ? campione.stato : null, in_attesa: PL.filter((q) => q.stato === 'attesa').length, fermi: PL.filter((q) => q.stato === 'errore').length } });
+    }
+    const fermi = [
+      ...(await all(env, "SELECT id, stato, fase, errore, json_extract(scheda, '$.titolo_lavoro') AS titolo, substr(prompt,1,90) AS prompt FROM lavori WHERE stato IN ('errore','pausa') ORDER BY id DESC LIMIT 10").catch(() => [])).map((x) => ({ tipo: 'reel', id: x.id, titolo: x.titolo || x.prompt, errore: x.stato === 'pausa' ? 'Aspetta un tuo taglio' : x.errore, link: '#/lavoro/' + x.id })),
+      ...(await all(env, "SELECT id, cliente, errore FROM post_lavori WHERE stato='errore' ORDER BY id DESC LIMIT 10").catch(() => [])).map((x) => ({ tipo: 'post', id: x.id, titolo: 'Post · ' + (x.cliente || ''), errore: x.errore, link: '#/post/' + x.id })),
+      ...(await all(env, "SELECT id, argomento, errore FROM avatar_piani WHERE stato='errore' ORDER BY id DESC LIMIT 5").catch(() => [])).map((x) => ({ tipo: 'avatar', id: x.id, titolo: x.argomento, errore: x.errore, link: '#/profilo/' + x.id })),
+    ];
+    const proposte = await all(env, "SELECT r.id, r.titolo, r.richiesta, k.nome AS cliente FROM riunioni r LEFT JOIN clienti k ON k.id=r.cliente_id WHERE r.tipo='richiesta' AND r.stato='proposte' ORDER BY r.id DESC").catch(() => []);
+    const studio = await all(env, "SELECT r.id, r.titolo, r.richiesta, r.stato FROM riunioni r WHERE r.tipo='richiesta' AND r.stato IN ('in_corso','errore') ORDER BY r.id DESC").catch(() => []);
+    return json({ adesso: ora(), campagne, fermi, proposte, studio });
+  }
   if (p === '/api/regia' && m === 'GET') {
     const [attivi, ultimi, feed, conti] = await Promise.all([
       all(env, "SELECT id, prompt, fase, stato, blocco_fino, json_extract(piano, '$.settore') AS settore FROM lavori WHERE stato='in_corso' ORDER BY id"),
