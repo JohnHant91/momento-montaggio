@@ -1388,6 +1388,7 @@ class MontatoreCompleto(TalkingHead):
                 self.qc.append(f"pezzo {s.get('nome') or ''} trema in ogni tratto: servono altre riprese")
             tolti = []
         self.avvisa("editor", f"controllo il girato: {spostati} pezzi spostati sul tratto fermo, {cambiati} clip mosse sostituite con altre riprese" + (f", {len(tolti)} pezzi mossi tolti" if tolti else ""))
+        self._ctx_allunga = (riserve, usati, migliore)
         self.allunga_al_minimo(segmenti, riserve, usati, migliore)
 
     def allunga_al_minimo(self, segmenti, riserve, usati, migliore):
@@ -1439,7 +1440,7 @@ class MontatoreCompleto(TalkingHead):
         # 3) pezzi nuovi da momenti diversi (prima le riserve, poi altri tratti delle clip già montate)
         aggiunti = 0
         fonti = [(r["file"], r["_info"], r.get("nome"), r.get("clip")) for r in riserve] + \
-                [(x["file"], x["_info"], x.get("nome"), x.get("clip")) for x in segmenti]
+                [(x["file"], x["_info"], x.get("nome"), x.get("clip")) for x in segmenti if float(x["_info"]["dur"]) >= 15]  # una clip corta (scena AI da 8 s) è un'inquadratura sola: un altro tratto sarebbe un doppione
         visti = set()
         modello = {k: v for k, v in segmenti[max(0, len(segmenti) - 2)].items() if not k.startswith("_") and k not in (
             "testo", "effetto", "rallenty", "velocita", "zoom_fisso", "fuoco", "correzione", "ruota_extra", "specchia", "in_bloccato",
@@ -1496,6 +1497,16 @@ class MontatoreCompleto(TalkingHead):
         with ThreadPoolExecutor(PARALLELO) as ex:
             pezzi = list(ex.map(lambda a: self.pezzo(a[0], a[1], lut, globali), enumerate(segmenti)))
         segmenti, pezzi = self.togli_difetti(segmenti, pezzi)  # niente pezzi che tremano, niente doppioni di fila
+        # il controllo finale può aver tolto pezzi (doppioni, mossi): se il reel è sceso sotto la durata minima si riallunga
+        # e si preparano SOLO i pezzi nuovi o allungati (gli altri restano quelli già pronti)
+        richiesto = float(P.get("durata_minima") or 0)
+        if richiesto and getattr(self, "_ctx_allunga", None) and sum(float(x["durata"]) for x in segmenti) < richiesto - 0.3:
+            prima = {id(x): (float(x["durata"]), pz) for x, pz in zip(segmenti, pezzi)}
+            self.allunga_al_minimo(segmenti, *self._ctx_allunga)
+            da_fare = [(k, x) for k, x in enumerate(segmenti) if id(x) not in prima or prima[id(x)][0] != float(x["durata"])]
+            with ThreadPoolExecutor(PARALLELO) as ex:
+                fatti = dict(zip([k for k, _ in da_fare], ex.map(lambda a: self.pezzo(200 + a[0], a[1], lut, globali), da_fare)))
+            pezzi = [fatti[k] if k in fatti else prima[id(x)][1] for k, x in enumerate(segmenti)]
         pezzi = self.pareggia(pezzi)
         # CORREZIONI CHIESTE DA JOHNNY su un pezzo (più chiaro, più contrasto, specchiato...): dopo il pareggio, così non vengono annullate
         for k, (sg, pz) in enumerate(zip(segmenti, pezzi)):

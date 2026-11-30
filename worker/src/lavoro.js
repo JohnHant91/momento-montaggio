@@ -422,7 +422,9 @@ async function faseClip(env, cfg, L) {
       await env.VIDEO.put('integra-' + L.id, '1', { expirationTtl: 30 * 86400 });
       const altre = await clipLibere(env, cfg, L.prompt + '\n\nCERCA ALTRE INQUADRATURE, diverse da quelle già trovate: dettagli, ambienti, luci, mani, oggetti del racconto.', 10 - pronte.length, new Set(), L.id).catch(() => []);
       if (altre.length) {
-        await run(env, 'UPDATE lavori SET pcloud=?, aggiornato=? WHERE id=?', JSON.stringify([...J(L.pcloud, []), ...altre]), ora(), L.id);
+        const insieme = [...J(L.pcloud, [])]; for (const v of altre) if (!insieme.some((x) => x?.nome === v.nome)) insieme.push(v);
+        // le clip cambiano: l'analisi (se già fatta su meno clip) si rifà da capo
+        await run(env, 'UPDATE lavori SET pcloud=?, clip=NULL, motore_visto=NULL, aggiornato=? WHERE id=?', JSON.stringify(insieme), ora(), L.id);
         await log(env, L.id, 'regia', `🎞 aggiunte ${altre.length} clip gratuite: ora sono ${pronte.length + altre.length}`);
         L = await one(env, 'SELECT * FROM lavori WHERE id=?', L.id);
       }
