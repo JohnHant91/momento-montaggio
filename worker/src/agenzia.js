@@ -883,8 +883,15 @@ export async function clipLibere(env, cfg, prompt, quante = 14, usate = new Set(
 // CLIP GENERATE CON L'AI DI HEYGEN (HeyGen Video 1, text-to-video): la strada scelta da Johnny quando un cliente non ha girato suo.
 // Mai il suo avatar: sono scene generate (ambienti, oggetti, persone inventate), verticali, senza testi né marchi.
 // Il video non è pronto subito: qui si avvia la generazione, la fase clip del reel aspetta e ritira i video finiti.
-export async function clipHeygen(env, cfg, prompt, quante = 6) { // 6 scene da 8 s: bastano per un reel di almeno 40 s
+// TETTO DI SPESA HEYGEN (dopo il 30/11: 47 scene in un giorno, credito finito). Le scene si pagano: al massimo 4 per reel,
+// al massimo HEYGEN_SCENE_MESE al mese (impostazione, di base 12), e dopo un "credito finito" niente tentativi per 24 ore.
+export async function clipHeygen(env, cfg, prompt, quante = 4) {
   if (!cfg.HEYGEN_API_KEY) return [];
+  if (await env.VIDEO.get('heygen-senza-credito')) return [];
+  const mese = 'heygen-mese-' + new Date().toISOString().slice(0, 7);
+  const fatte = Number(await env.VIDEO.get(mese)) || 0, tetto = Number(cfg.HEYGEN_SCENE_MESE ?? 12);
+  quante = Math.min(4, quante, tetto - fatte);
+  if (quante <= 0) { await log(env, null, 'regia', `💶 HeyGen: tetto del mese raggiunto (${fatte}/${tetto} scene). Il reel si fa con le clip gratuite`, 'warn'); return []; }
   const q = await S.claude(cfg, 'Sei il direttore della fotografia di AGENZIA MOMENTO AI. Scrivi le scene da generare con un modello video AI per un reel verticale di un cliente.',
     `REEL DA FARE:\n${String(prompt).slice(0, 5000)}\n\nScrivi ${quante} scene diverse, nell'ordine del racconto del reel, che insieme lo raccontano. La PRIMA scena è esattamente il gancio della proposta approvata (la prima inquadratura descritta lì: stesso soggetto, stessa azione), l'ULTIMA è la chiusura; le altre seguono la storia della proposta, senza inventare altro. Ogni scena: una sola inquadratura di 6-8 secondi, in INGLESE, concreta e cinematografica (soggetto, azione, ambiente, luce, movimento di macchina, atmosfera), stile realistico e coerente tra le scene (stessa luce e palette). Regole: niente testi, scritte o loghi nell'immagine; niente persone famose o reali riconoscibili; niente marchi; le persone, se servono, sono inventate e naturali. Le scritte del reel le mette dopo il montatore. Rispondi SOLO JSON: {"scene": [{"titolo": "breve, in italiano", "prompt": "prompt in inglese"}]}`, { maxTokens: 2000 }).catch(() => ({ scene: [] }));
   const out = [];
@@ -894,8 +901,13 @@ export async function clipHeygen(env, cfg, prompt, quante = 6) { // 6 scene da 8
         body: JSON.stringify({ model: 'heygen-video-1', mode: 'text_to_video', prompt: String(sc.prompt).slice(0, 4000), duration: 8, aspect_ratio: '9:16', resolution: '1080p', prompt_enhancement: 'quality' }) });
       const d = await r.json().catch(() => ({}));
       const id = d?.data?.video_id;
-      if (!id) { await log(env, null, 'regia', `⚠️ HeyGen non ha accettato la scena ${i + 1}: ${r.status} ${JSON.stringify(d.error || d).slice(0, 200)}`, 'warn'); if (r.status === 402) break; continue; }
+      if (!id) {
+        await log(env, null, 'regia', `⚠️ HeyGen non ha accettato la scena ${i + 1}: ${r.status} ${JSON.stringify(d.error || d).slice(0, 200)}`, 'warn');
+        if (r.status === 402) { await env.VIDEO.put('heygen-senza-credito', '1', { expirationTtl: 86400 }); break; } // credito finito: stop per 24 ore
+        continue;
+      }
       out.push({ nome: `heygen_${id}.mp4`, heygen: id, scena: String(sc.titolo || '').slice(0, 80), dal: Date.now() });
+      await env.VIDEO.put(mese, String(fatte + out.length), { expirationTtl: 40 * 86400 });
     } catch (e) { await log(env, null, 'regia', `⚠️ HeyGen: ${String(e.message || e).slice(0, 200)}`, 'warn'); }
   }
   if (out.length) await log(env, null, 'regia', `🤖 HeyGen genera ${out.length} scene AI per il reel (${out.map((x) => x.scena).join(' · ').slice(0, 300)}): pronte in qualche minuto`);
@@ -906,8 +918,9 @@ export async function clipHeygen(env, cfg, prompt, quante = 6) { // 6 scene da 8
 export async function clipSenzaGirato(env, cfg, prompt, usate, niente_AI = false, lavoroId = null) {
   // un reel vero di almeno 40 s ha bisogno di almeno 8 clip DIVERSE (pezzi da 3-5 s, mai la stessa inquadratura due volte)
   const libere = await clipLibere(env, cfg, prompt, 14, usate || new Set(), lavoroId).catch(() => []);
-  if (libere.length >= 8 || niente_AI || cfg.CLIP_AI === 'no') return libere;
-  const h = await clipHeygen(env, cfg, prompt, Math.max(3, 10 - libere.length)).catch(() => []);
+  // l'AI si paga: solo se le clip gratuite sono meno di 6, e solo le scene che mancano (massimo 4)
+  if (libere.length >= 6 || niente_AI || cfg.CLIP_AI === 'no') return libere;
+  const h = await clipHeygen(env, cfg, prompt, 6 - libere.length + 1).catch(() => []);
   return [...libere, ...h];
 }
 // la fase clip ritira i video HeyGen finiti: true = tutti pronti (o scartati), false = ancora in generazione
