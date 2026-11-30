@@ -1402,6 +1402,8 @@ class MontatoreCompleto(TalkingHead):
         prima = tot()
         if prima >= minimo:
             return
+        richiesto = minimo
+        minimo += 3.0  # margine: il controllo finale può ancora togliere un pezzo doppio o che trema
 
         def vel(x):
             return 0.5 if x.get("rallenty") else float(x.get("velocita", 1) or 1)
@@ -1461,10 +1463,10 @@ class MontatoreCompleto(TalkingHead):
             usati.setdefault(f, []).append((t - 2.0, t + serve + 2.0))
             aggiunti += 1
         dopo = tot()
-        self.report.append(f"durata minima {minimo:.0f}s: da {prima:.1f}s a {dopo:.1f}s" + (f" ({aggiunti} pezzi aggiunti da momenti diversi)" if aggiunti else ""))
-        self.avvisa("editor", f"reel troppo corto dopo la scelta dei tratti ({prima:.0f} s): riallungato a {dopo:.0f} s" + (f" con {aggiunti} pezzi nuovi" if aggiunti else ""), "info" if dopo >= minimo - 0.5 else "warn")
-        if dopo < minimo - 0.5:
-            self.qc.append(f"il girato non basta per {minimo:.0f} s: il reel dura {dopo:.0f} s")
+        self.report.append(f"durata minima {richiesto:.0f}s: da {prima:.1f}s a {dopo:.1f}s" + (f" ({aggiunti} pezzi aggiunti da momenti diversi)" if aggiunti else ""))
+        self.avvisa("editor", f"reel troppo corto dopo la scelta dei tratti ({prima:.0f} s): riallungato a {dopo:.0f} s" + (f" con {aggiunti} pezzi nuovi" if aggiunti else ""), "info" if dopo >= richiesto - 0.5 else "warn")
+        if dopo < richiesto - 0.5:
+            self.qc.append(f"il girato non basta per {richiesto:.0f} s: il reel dura {dopo:.0f} s")
 
     def monta(self, out_finale):
         t0 = time.time()
