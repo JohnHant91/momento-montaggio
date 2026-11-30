@@ -194,13 +194,17 @@ async function fotoDalWeb(env, cfg, P) {
   const lotto = [], code = Object.values(perR); for (let k = 0; lotto.length < 14 && code.some((x) => x.length); k = (k + 1) % code.length) { const c = code[k].shift(); if (c) lotto.push(c); }
   const immagini = [];
   for (const f of lotto) { const b = await immagineBase64(f.miniatura); if (b) immagini.push({ cosa: f.nome, jpeg: b.jpeg, f }); }
-  let viste = [];
-  if (immagini.length) {
-    const out = await S.claudeVisione(cfg, cfg.CLAUDE_MODEL, 'Sei Ada, photo editor di AGENZIA MOMENTO AI. Scegli foto d\'archivio libere da usare nei post Instagram di un cliente. Sii severa: scarta foto brutte, sgranate, fuori tema, con scritte o marchi. Scarta SEMPRE le foto con volti riconoscibili (non abbiamo la liberatoria delle persone e sembrerebbero clienti veri) e quelle con contesti estranei o delicati (divise, armi, politica, religione, ospedali, notizie). Vanno bene dettagli, oggetti, luci, mani, persone di spalle o non riconoscibili, ambienti.',
-      `CLIENTE: ${P.cliente}\nBRIEF: ${String(P.brief || '').slice(0, 2500)}\nPer ogni foto rispondi SOLO JSON: {"foto": [{"nome": "nome esatto", "descrizione": "cosa si vede", "qualita": 1-10, "spazio_testo": "alto/basso/sinistra/nessuno", "uso": "copertina | slide | sfondo | scarta"}]}`, immagini.map(({ cosa, jpeg }) => ({ cosa, jpeg })), 3000).catch(() => ({ foto: [] }));
-    for (const x of out.foto || []) { const f = lotto.find((l) => l.nome === x.nome); if (f && x.uso !== 'scarta' && (x.qualita || 0) >= 6) viste.push({ ...x, web: f.web, fonte: f.fonte, licenza: f.licenza, autore: f.autore }); }
+  // Ada guarda le foto a gruppi di 5 (un gruppo che non risponde non blocca gli altri)
+  let viste = [], scartiVisti = 0, erroriVis = 0;
+  for (let k = 0; k < immagini.length; k += 5) {
+    const gr = immagini.slice(k, k + 5);
+    const out = await S.claudeVisione(cfg, cfg.CLAUDE_MODEL, 'Sei Ada, photo editor di AGENZIA MOMENTO AI. Scegli foto d\'archivio libere da usare nei post Instagram di un cliente. Scarta foto brutte, sgranate, fuori tema, con scritte o marchi. Scarta le foto con un volto riconoscibile in primo piano (non abbiamo la liberatoria) e quelle con contesti estranei o delicati (divise, armi, politica, religione, ospedali, notizie). Vanno bene dettagli, oggetti, luci, mani, persone di spalle, sfocate o lontane, ambienti.',
+      `CLIENTE: ${P.cliente}\nBRIEF: ${String(P.brief || '').slice(0, 2500)}\nPer ogni foto rispondi SOLO JSON: {"foto": [{"nome": "nome esatto", "descrizione": "cosa si vede", "qualita": 1-10, "spazio_testo": "alto/basso/sinistra/nessuno", "uso": "copertina | slide | sfondo | scarta", "motivo_scarto": "se scarta"}]}`, gr.map(({ cosa, jpeg }) => ({ cosa, jpeg })), 2500).catch(() => null);
+    if (!out) { erroriVis++; continue; }
+    for (const x of out.foto || []) { const f = lotto.find((l) => l.nome === x.nome); if (!f) continue; if (x.uso !== 'scarta' && (x.qualita || 0) >= 5) viste.push({ ...x, web: f.web, fonte: f.fonte, licenza: f.licenza, autore: f.autore }); else scartiVisti++; }
   }
-  await log(env, null, 'analista', `📷 post #${P.id}: foto dal web: ${(q.ricerche || []).length} ricerche, ${cand.length} trovate, ${immagini.length} guardate, ${viste.length} scelte${errori.length ? ' · errori: ' + [...new Set(errori)].slice(0, 3).join(', ') : ''}`, viste.length ? 'info' : 'warn');
+  if (erroriVis) errori.push(`${erroriVis} gruppi di foto non guardati`);
+  await log(env, null, 'analista', `📷 post #${P.id}: foto dal web: ${(q.ricerche || []).length} ricerche, ${cand.length} trovate, ${immagini.length} guardate, ${viste.length} scelte, ${scartiVisti} scartate${errori.length ? ' · errori: ' + [...new Set(errori)].slice(0, 3).join(', ') : ''}`, viste.length ? 'info' : 'warn');
   return viste;
 }
 
