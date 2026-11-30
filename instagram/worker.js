@@ -181,18 +181,21 @@ export default {
       return json({ servizio: "momento-instagram", endpoint: ["GET /stato", "GET /conti", "GET /coda", "POST /coda (type: reel | image | story | carousel)", "DELETE /coda/:id", "POST /esegui"] });
     }
     if (url.pathname === "/salute") {
-      const out = { token_configurato: !!env.IG_TOKEN, admin_key_configurata: !!env.ADMIN_KEY };
+      // ?ig_user_id=<numero> controlla un altro account collegato (es. Momento Produzione) con il suo token
+      const io = conto(env, url.searchParams.get("ig_user_id"));
+      const out = { ig_user_id: io, token_configurato: !!(env["IG_TOKEN_" + io] || env.IG_TOKEN), admin_key_configurata: !!env.ADMIN_KEY };
       try {
-        const p = await graph(env, "GET", env.IG_USER_ID, { fields: "username" });
+        const p = await graph(env, "GET", io, { fields: "username" }, io);
         out.instagram = `ok (@${p.username})`;
       } catch (e) {
         out.instagram = `errore: ${e.message}`;
       }
       // controllo dei permessi del token (solo su richiesta: /salute?permessi=1). Non mostra dati, solo sì/no.
       if (url.searchParams.has("permessi")) {
-        try { const pr = await graph(env, "GET", "me/permissions"); out.permessi = (pr.data || []).filter((x) => x.status === "granted").map((x) => x.permission); } catch (e) { out.permessi = `errore: ${e.message}`; }
-        try { await graph(env, "GET", `${env.IG_USER_ID}/insights`, { metric: "online_followers", period: "lifetime" }); out.insight_orari = "ok"; } catch (e) { out.insight_orari = `errore: ${e.message}`; }
-        try { await graph(env, "GET", `${env.IG_USER_ID}/insights`, { metric: "reach", period: "day" }); out.insight = "ok"; } catch (e) { out.insight = `errore: ${e.message}`; }
+        try { const pr = await graph(env, "GET", "me/permissions", {}, io); out.permessi = (pr.data || []).filter((x) => x.status === "granted").map((x) => x.permission); } catch (e) { out.permessi = `errore: ${e.message}`; }
+        try { await graph(env, "GET", `${io}/insights`, { metric: "online_followers", period: "lifetime" }, io); out.insight_orari = "ok"; } catch (e) { out.insight_orari = `errore: ${e.message}`; }
+        try { await graph(env, "GET", `${io}/insights`, { metric: "reach", period: "day" }, io); out.insight = "ok"; } catch (e) { out.insight = `errore: ${e.message}`; }
+        try { const m = await graph(env, "GET", `${io}/media`, { fields: "id", limit: 1 }, io); const id = m.data?.[0]?.id; if (id) { await graph(env, "GET", `${id}/insights`, { metric: "reach" }, io); out.insight_post = "ok"; } } catch (e) { out.insight_post = `errore: ${e.message}`; }
       }
       return json(out);
     }
