@@ -25,7 +25,9 @@ jobs:
           CHIAVE: ${{ github.event.inputs.chiave }}
           URLS: ${{ github.event.inputs.urls }}
         run: |
-          sudo apt-get install -y -qq ffmpeg >/dev/null 2>&1 || true
+          # senza ffmpeg i fogli non nascono e il cervello vota alla cieca: l'installazione DEVE riuscire (prima falliva in silenzio)
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg fonts-dejavu-core > /dev/null)
+          ffmpeg -version | head -1
           mkdir -p /tmp/in /tmp/out && cd /tmp/in
           n=0
           echo "$URLS" | tr '|' '\n' | while read -r u; do
