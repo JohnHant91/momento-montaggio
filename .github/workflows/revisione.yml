@@ -1,0 +1,35 @@
+# Foglio del reel finito per il revisore (Claude in abbonamento). Il foglio arriva GIÀ CIFRATO dall'applicazione (AES-256, chiave nel KV
+# privato di Cloudflare): qui si scarica e si mette su un ramo, niente altro. Nel log solo numeri. Mai materiale in chiaro.
+name: revisione
+
+on:
+  workflow_dispatch:
+    inputs:
+      lavoro:
+        description: "numero del lavoro"
+        required: true
+
+permissions:
+  id-token: write
+  contents: write
+
+env:
+  REGIA: https://momento-reel.gestionalelcl.workers.dev
+
+jobs:
+  revisione:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Scarica il foglio cifrato
+        env:
+          LAVORO: ${{ github.event.inputs.lavoro }}
+        run: |
+          case "$LAVORO" in ''|*[!0-9]*) echo "numero non valido"; exit 1;; esac
+          T=$(curl -fsS -H "authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=momento-reel" | python3 -c "import sys,json;print(json.load(sys.stdin)['value'])")
+          mkdir -p /tmp/out
+          curl -fsS -X POST -A "momento-revisione/1.0" -H "authorization: Bearer $T" -o /tmp/out/foglio.bin "$REGIA/api/motore/verso-prova/qa?id=$LAVORO"
+          ls -l /tmp/out/foglio.bin | awk '{print "byte:", $5}'
+          cd /tmp/out && git init -q && git checkout -q -b "revisione-$LAVORO" && git add . \
+          && git -c user.name=motore -c user.email=motore@momento commit -qm "foglio cifrato" \
+          && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "revisione-$LAVORO"

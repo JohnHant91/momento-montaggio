@@ -1309,7 +1309,11 @@ CONTROLLI AUTOMATICI DEL MOTORE: ${JSON.stringify((m.revisore?.problemi || []).s
 
 Controlla, da montatore che confronta il lavoro con i migliori reel di Instagram: 0) GANCIO: nel fotogramma del secondo 0 e del secondo 1 c'è già l'immagine più forte o una scritta che fa capire di cosa parla (chi scorre decide in meno di 2 secondi); niente logo, niente apertura lenta; RITMO: c'è un cambio visivo almeno ogni 2-4 secondi (taglio, cambio di piano, testo che entra): segna come difetto ogni tratto in cui 4 o più fotogrammi di fila sono quasi uguali; SENZA AUDIO: guardando solo le immagini e le scritte si capisce il messaggio; ZONE SICURE: nessuna scritta nel 15% in alto o nel 15% in basso, dove Instagram mette nome e pulsanti; FINALE: chiude sul risultato o su un invito chiaro, non a metà di un gesto. Poi: 1) il prodotto è protagonista e si vede bene; 2) il racconto è lineare e comprensibile (preparazione → trasformazione → prodotto finito → confezione/chiusura); 3) niente pezzi mossi, sfocati, bui, inquadrature di pavimento/soffitto/schiene; 4) niente due pezzi quasi uguali; 5) colore omogeneo fra i pezzi; 6) testi leggibili e non sopra la faccia o il prodotto; 7) il primo secondo aggancia.
 JSON: {"voto": 1-10, "passa": true se voto >= 7 e nessun difetto grave, "difetti": [{"secondo": n, "problema": "...", "gravita": "grave|medio|lieve"}], "correzioni": "istruzioni precise per il Regista per rimontarlo (quali pezzi cambiare e con cosa), vuoto se passa"}`;
-  const q = await S.claudeVisione(cfg, cfg.CLAUDE_MODEL, SISTEMA_QA, testo, [{ cosa: 'foglio del reel finito, un fotogramma al secondo', jpeg: btoa(b) }], 6000);
+  // IL REVISORE È CLAUDE IN ABBONAMENTO (regola di Johnny, 1 dic 2026): la richiesta va in coda al cervello, che si fa mandare il foglio
+  // cifrato (workflow "revisione") e lo guarda davvero. Niente più occhio gratuito, che finiva la quota e lasciava passare il reel senza controllo.
+  const q = S.zeroSpesa(cfg)
+    ? await S.cervello(cfg, 'revisione', SISTEMA_QA, `LAVORO: ${L.id}\nGIRO DI REVISIONE: ${(m.qa_giri || 0) + 1}\n` + testo, [{ cosa: `foglio del reel finito del lavoro ${L.id}, un fotogramma al secondo` }], true)
+    : await S.claudeVisione(cfg, cfg.CLAUDE_MODEL, SISTEMA_QA, testo, [{ cosa: 'foglio del reel finito, un fotogramma al secondo', jpeg: btoa(b) }], 6000);
   return { passa: !!q?.passa && (Number(q.voto) || 0) >= 7, voto: Number(q?.voto) || null, difetti: (q?.difetti || []).slice(0, 8), correzioni: String(q?.correzioni || '').slice(0, 700) };
 }
 

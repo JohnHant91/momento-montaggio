@@ -68,6 +68,20 @@ export async function motoreApi(req, env, url) {
       const o = new URL(req.url).origin;
       return json({ cartella: c, file: await Promise.all(F.map(async (f) => ({ nome: f.nome, url: await linkFirmato(env, o, f.percorso) }))) });
     }
+    // IL FOGLIO DEL REEL FINITO PER IL REVISORE (Claude in abbonamento, 1 dic 2026). Esce da qui SOLO cifrato (AES-256): finisce su un ramo
+    // pubblico di GitHub, quindi senza chiave è illeggibile. La chiave resta nel KV privato di Cloudflare, dove la legge solo il cervello.
+    if (p.endsWith('/qa')) {
+      const id = Number(new URL(req.url).searchParams.get('id')) || 0;
+      const img = await env.VIDEO.get(`lavoro-${id}/qa.jpg`, 'arrayBuffer');
+      if (!img) return json({ errore: 'non trovato' }, 404);
+      const hex = (u) => [...u].map((b) => b.toString(16).padStart(2, '0')).join(''), bin = (h) => Uint8Array.from(h.match(/../g).map((x) => parseInt(x, 16)));
+      let c = J(await env.VIDEO.get(`qa-chiave-${id}`), null);
+      if (!/^[0-9a-f]{64}$/.test(c?.k || '') || !/^[0-9a-f]{32}$/.test(c?.iv || '')) c = { k: hex(crypto.getRandomValues(new Uint8Array(32))), iv: hex(crypto.getRandomValues(new Uint8Array(16))) };
+      await env.VIDEO.put(`qa-chiave-${id}`, JSON.stringify(c), { expirationTtl: 3 * 86400 });
+      const chiave = await crypto.subtle.importKey('raw', bin(c.k), 'AES-CBC', false, ['encrypt']);
+      const cifrato = await crypto.subtle.encrypt({ name: 'AES-CBC', iv: bin(c.iv) }, chiave, img);
+      return new Response(cifrato, { headers: { 'content-type': 'application/octet-stream' } });
+    }
     // il reel finito (a pezzi da 20 MB nel KV), per controllarlo cifrato dallo studio
     if (p.endsWith('/reel')) {
       const id = Number(new URL(req.url).searchParams.get('id')) || 0;
