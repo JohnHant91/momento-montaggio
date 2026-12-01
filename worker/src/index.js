@@ -215,7 +215,7 @@ async function api(req, env, url) {
         post: { previsti, fatti, approvati, programmati, da_vedere: daVedere, campione: campione ? campione.stato : null, in_attesa: PL.filter((q) => q.stato === 'attesa').length, fermi: PL.filter((q) => q.stato === 'errore').length } });
     }
     const fermi = [
-      ...(await all(env, "SELECT id, stato, fase, errore, json_extract(scheda, '$.titolo_lavoro') AS titolo, substr(prompt,1,90) AS prompt FROM lavori WHERE stato IN ('errore','pausa') ORDER BY id DESC LIMIT 10").catch(() => [])).map((x) => ({ tipo: 'reel', id: x.id, titolo: x.titolo || x.prompt, errore: x.stato === 'pausa' ? 'Aspetta un tuo taglio' : x.errore, link: '#/lavoro/' + x.id })),
+      ...(await all(env, "SELECT id, stato, fase, errore, json_extract(scheda, '$.titolo_lavoro') AS titolo, substr(prompt,1,90) AS prompt FROM lavori WHERE stato IN ('errore','pausa') ORDER BY id DESC LIMIT 10").catch(() => [])).map((x) => ({ tipo: 'reel', id: x.id, titolo: x.titolo || x.prompt, errore: x.stato === 'pausa' ? (x.errore || 'Aspetta un tuo taglio') : x.errore, link: '#/lavoro/' + x.id })),
       ...(await all(env, "SELECT id, cliente, errore FROM post_lavori WHERE stato='errore' ORDER BY id DESC LIMIT 10").catch(() => [])).map((x) => ({ tipo: 'post', id: x.id, titolo: 'Post · ' + (x.cliente || ''), errore: x.errore, link: '#/post/' + x.id })),
       ...(await all(env, "SELECT id, argomento, errore FROM avatar_piani WHERE stato='errore' ORDER BY id DESC LIMIT 5").catch(() => [])).map((x) => ({ tipo: 'avatar', id: x.id, titolo: x.argomento, errore: x.errore, link: '#/profilo/' + x.id })),
     ];

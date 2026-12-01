@@ -9,7 +9,7 @@ export const REGOLAMENTO = `REGOLAMENTO DI JOHNNY (vale sempre, prima di ogni al
 3. CONTENUTI DIVERSI TRA LORO: ogni contenuto ha idea, gancio, leva, grafica, foto o clip e stile di montaggio suoi. Due contenuti che si somigliano sono un errore.
 4. I REEL DURANO ALMENO ${DURATA_MIN_REEL} SECONDI.
 5. RICERCA di riferimenti, stili e tendenze video: YouTube Shorts (API ufficiale, gratis). Niente Instagram o TikTok.
-6. MATERIALE: prima quello di Johnny o del cliente; se manca, foto e clip LIBERE e GRATUITE sul tema (Pixabay, Pexels, Wikimedia); solo se non bastano, l'AI a pagamento (HeyGen per i video, AI per le immagini). Mai chiedere riprese a Johnny.
+6. MATERIALE. POST, CAROSELLI E STORIE: prima le foto di Johnny o del cliente; se mancano, foto LIBERE e GRATUITE sul tema (Pixabay, Pexels, Wikimedia). REEL: si montano SOLO con girato vero di Johnny o del cliente; niente reel inventati con clip d'archivio o scene AI. Se il girato manca, il reel aspetta le clip. Niente servizi a pagamento.
 7. L'AVATAR di Johnny solo sul suo profilo personale, mai per i clienti.
 8. DATI VERI: solo quelli della richiesta, del gestionale e della copertina; niente segnaposto, niente numeri o fatti inventati; mai nomi, telefoni o budget dei clienti del gestionale.
 9. QUALITÀ: contenuti finiti, pronti da pubblicare, al livello dei migliori di Instagram 2026: emozione, cura, gancio forte nei primi 2 secondi, chiamata all'azione della richiesta.

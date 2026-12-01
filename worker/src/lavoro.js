@@ -429,14 +429,17 @@ async function faseClip(env, cfg, L) {
         L = await one(env, 'SELECT * FROM lavori WHERE id=?', L.id);
       }
     }
-    if (!J(L.pcloud, []).some((v) => v?.url)) {
+    if (!J(L.pcloud, []).some((v) => v?.url) && (cfg._salvate?.REEL_DA_ARCHIVIO || cfg.REEL_DA_ARCHIVIO) === 'si') {
       const libere = await clipLibere(env, cfg, L.prompt, 14, new Set(), L.id).catch(() => []);
       await run(env, 'UPDATE lavori SET pcloud=?, aggiornato=? WHERE id=?', libere.length ? JSON.stringify(libere) : null, ora(), L.id);
       L = await one(env, 'SELECT * FROM lavori WHERE id=?', L.id);
     }
   }
   const fonte = FONTI[L.fonte || 'pcloud'] || FONTI.pcloud;
-  if (!fonte.pronta(L) && !J(L.stile, null)?.avatar && !/profilo instagram/i.test(String(L.prompt || '').slice(0, 120)) && cfg.CLIP_LIBERE !== 'no') {
+  // REEL DA CLIP D'ARCHIVIO: SPENTI (decisione di Johnny, 1 dic 2026). Un reel inventato con clip gratuite e scene AI non arriva alla
+  // qualità che serve. Un reel si monta solo con girato vero (di Johnny o del cliente). Si riaccende con REEL_DA_ARCHIVIO = si.
+  const daArchivio = (cfg._salvate?.REEL_DA_ARCHIVIO || cfg.REEL_DA_ARCHIVIO) === 'si';
+  if (daArchivio && !fonte.pronta(L) && !J(L.stile, null)?.avatar && !/profilo instagram/i.test(String(L.prompt || '').slice(0, 120)) && cfg.CLIP_LIBERE !== 'no') {
     // un reel di un cliente senza girato: si riprova con le clip libere di Pixabay prima di chiedere riprese
     const { clipSenzaGirato } = await import('./agenzia.js');
     const giaAI = await env.VIDEO.get('clipai-' + L.id); // le scene AI si pagano: una sola generazione per reel
@@ -449,7 +452,13 @@ async function faseClip(env, cfg, L) {
   }
   if (!(FONTI[L.fonte || 'pcloud'] || FONTI.pcloud).pronta(L)) {
     // per un cliente il reel non chiede mai riprese a Johnny: si riprova finché non ci sono clip (AI o libere)
-    if (!J(L.stile, null)?.avatar && !/profilo instagram/i.test(String(L.prompt || '').slice(0, 120))) throw new Error('nessuna clip per il reel (né scene AI né clip libere): riprovo');
+    if (!J(L.stile, null)?.avatar && !/profilo instagram/i.test(String(L.prompt || '').slice(0, 120))) {
+      if (daArchivio) throw new Error('nessuna clip per il reel (né scene AI né clip libere): riprovo');
+      // niente girato: il reel si ferma e aspetta le clip vere, senza riprovare e senza inventarsi il materiale
+      await run(env, "UPDATE lavori SET stato='pausa', errore=?, blocco_fino=NULL, aggiornato=? WHERE id=?", 'Manca il girato: per montare questo reel servono le clip vere (cartella pCloud o cartella dell\'Archivio). Aggiungile dalla pagina del reel.', ora(), L.id);
+      await log(env, L.id, 'regia', '⏸️ reel fermo: manca il girato. I reel si montano solo con clip vere, non più con clip d\'archivio gratuite', 'warn');
+      return false;
+    }
     await log(env, L.id, 'analista', 'nessun girato collegato: preparo scheda e lista delle riprese'); return true;
   }
   let clip = J(L.clip, null);
