@@ -267,9 +267,12 @@ async function faseMontaggio(env, cfg, A) {
     const fatti = (await one(env, `SELECT count(*) AS n FROM lavori WHERE stile LIKE '%"avatar":true%'`))?.n || 0;
     // parole_dietro sospeso per l'avatar: l'inquadratura ha la testa attaccata al bordo e le parole non si leggono.
     // Stile di riferimento scelto da Johnny: split con la persona in un riquadro piccolo (variante box), sfondo chiaro.
-    const formato = 'split_grafico';
+    // dal 1 dic 2026 Johnny vuole i suoi reel "titoli cinetici" (riferimento caricato in chat): lui a tutto schermo, titolo a due righe
+    // sopra la testa (riga piccola bianca + parola chiave enorme arancione, dietro di lui), parole dette a riquadro, etichetta del capitolo,
+    // elementi in orbita. La testa attaccata al bordo non è più un problema: la persona scende da sola e la fascia sopra resta libera.
+    const formato = 'parole_dietro';
     const prompt = `Cliente: Johnny · profilo Instagram. Reel con l'avatar di Johnny. ${formato === 'parole_dietro'
-      ? 'Formato parole_dietro (come i reel di riferimento di Johnny: lui a tutto schermo, le frasi diventano parole GIGANTI e colorate dietro di lui, adesivi che esplodono, schede di vetro ai lati, capitoli col numero enorme)'
+      ? 'Formato parole_dietro in stile TITOLI CINETICI (riferimento scelto da Johnny): lui a tutto schermo; sopra la testa, dietro di lui, un titolo a due righe che cambia a OGNI frase (riga piccola + UNA parola chiave enorme: segna come chiave la parola che conta di ogni frase, corta, massimo 10 lettere); le parole dette compaiono tre alla volta in basso con quella corrente nel riquadro colorato; i capitoli (scene "pieno") NON coprono lo schermo: diventano un\'etichetta numerata a sinistra (01, 02…) con un nome di UNA o due parole in "etichetta", usali per i 3-5 passaggi del discorso; una scena "lista" con 3-6 voci di UNA parola diventa parole che GIRANO in orbita intorno a lui (usala una o due volte, sul concetto più forte); adesivi e coriandoli nei momenti di svolta. Palette FISSA del profilo di Johnny: accento arancione #FF6B1A, scuro blu notte #0F1B3D, chiaro bianco caldo #FBF6EE, mai nero'
       : 'Formato split_grafico variante BOX (stile reel "Casa smart?" scelto da Johnny): sfondo chiaro a macchie morbide del colore accento, in alto titolo GRANDE di 1-3 parole + sottotitolo piccolo che cambiano a ogni passaggio del discorso, al centro icone e schede semplici e pulite (lista, card, numero, riepilogo), tracker dei passaggi se il discorso ha 3-5 punti, sottotitolo karaoke a pillola sopra il riquadro di Johnny, che si apre grande sul gancio e poi si stringe in basso al centro col bordo colorato'}, palette e font scelti in base all'argomento, effetti da super montatore, nessuna pausa.
 Argomento del piano (per la palette): ${A.argomento}
 Titolo: ${c.titolo}. Gancio: ${c.gancio}. Soluzione finale: ${c.soluzione}.

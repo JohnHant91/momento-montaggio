@@ -8,6 +8,7 @@ import { interpolate } from "./sicuro";
 import { loadFont as sansMontserrat } from "@remotion/google-fonts/Montserrat";
 import { loadFont as serifInstrument } from "@remotion/google-fonts/InstrumentSerif";
 import { loadFont as serifPlayfair } from "@remotion/google-fonts/PlayfairDisplay";
+import { loadFont as condAnton } from "@remotion/google-fonts/Anton";
 import { ease, molle } from "./theme";
 import { Grana, Lampo, Coriandoli } from "./Effetti";
 import type { Parola, Riga, Scena, Palette } from "./Split";
@@ -16,12 +17,96 @@ const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const SANS = sansMontserrat("normal", { weights: ["800", "900"] }).fontFamily;
 const SERIF: Record<string, string> = { "Instrument Serif": serifInstrument().fontFamily, "Playfair Display": serifPlayfair("italic").fontFamily };
 
+const COND = condAnton().fontFamily;
 export type Adesivo = { da: number; tipo: string; lato?: "sx" | "dx" };
 export type DietroProps = {
   durata: number; fps: number; video: string; volto: { cx: number; cy: number };
   palette: Palette; font?: { titoli?: string };
   parole: Parola[]; righe: Riga[]; scene: Scena[]; adesivi?: Adesivo[];
   ritaglio?: string | null; finale?: string;
+  stile?: "cinetico" | "classico"; // cinetico (di serie dal 1 dic 2026): titolo a due righe sopra la testa, parole a riquadro, etichetta del capitolo, elementi in orbita
+};
+
+// ================================================================== STILE "CINETICO" (riferimento scelto da Johnny il 1 dic 2026)
+// Titolo sopra la testa, DIETRO la persona: una riga piccola bianca + la parola chiave enorme, stretta, nel colore d'accento.
+const pulita = (w: string) => w.replace(/[.,!?;:«»"]/g, "");
+const TitoloCinetico: React.FC<{ parole: Parola[]; idx: number[]; t1: number; t0: number; pal: Palette; y: number; maxH: number }> = ({ parole, idx, t0, t1, pal, y, maxH }) => {
+  const f = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const dur = Math.round((t1 - t0) * fps);
+  const s = spring({ frame: f, fps, config: { damping: 11, stiffness: 190, mass: 0.7 } });
+  const s2 = spring({ frame: f - 3, fps, config: { damping: 9, stiffness: 210, mass: 0.6 } });
+  const usc = interpolate(f, [dur - 5, dur], [0, 1], { ...clamp, easing: ease.in });
+  // la parola grande: la parola chiave della frase (o la più lunga); la riga piccola: fino a 3 parole che la precedono (o la seguono)
+  let kPos = idx.findIndex((i) => parole[i].k);
+  if (kPos < 0) kPos = idx.reduce((m, i, n) => (pulita(parole[i].t).length > pulita(parole[idx[m]].t).length ? n : m), 0);
+  const grande = pulita(parole[idx[kPos]].t).toUpperCase();
+  const prima = idx.slice(Math.max(0, kPos - 3), kPos), dopo = idx.slice(kPos + 1, kPos + 3);
+  const piccola = (prima.length ? prima : dopo).map((i) => pulita(parole[i].t)).join(" ").toLowerCase();
+  const base = Math.min(300, 930 / (0.5 * Math.max(4, grande.length)));
+  const fit = Math.max(0.55, Math.min(1, maxH / (base * 0.98 + 84)));
+  const size = base * fit;
+  const ombra = `color-mix(in srgb, ${pal.accento} 55%, #000)`;
+  return (
+    <div style={{ position: "absolute", left: 0, right: 0, top: y, display: "flex", flexDirection: "column", alignItems: "center", opacity: 1 - usc, filter: `blur(${usc * 8}px)`, transform: `scale(${1 + usc * 0.12})` }}>
+      {piccola ? <div style={{ fontFamily: SANS, fontWeight: 900, fontSize: 62 * fit, color: "#fff", lineHeight: 1.05, opacity: s, transform: `translateY(${(1 - s) * 30}px)`,
+        textShadow: "0 4px 0 rgba(0,0,0,.35), 0 10px 30px rgba(0,0,0,.5)", whiteSpace: "nowrap" }}>{piccola}</div> : null}
+      <div style={{ fontFamily: COND, fontSize: size, lineHeight: 0.98, color: pal.accento, letterSpacing: 1, whiteSpace: "nowrap", opacity: interpolate(f, [2, 6], [0, 1], clamp),
+        transform: `scale(${1.6 - 0.6 * s2}) rotate(${(1 - s2) * -4}deg)`, textShadow: `0 7px 0 ${ombra}, 0 20px 44px rgba(0,0,0,.5)` }}>{grande}</div>
+    </div>
+  );
+};
+
+// Le parole dette, tre alla volta, MAIUSCOLE: quella che si sta dicendo è dentro un riquadro del colore d'accento.
+const ParoleBox: React.FC<{ parole: Parola[]; righe: Riga[]; t: number; pal: Palette; top: number }> = ({ parole, righe, t, pal, top }) => {
+  const { fps } = useVideoConfig();
+  const r = righe.find((q) => t >= q.da && t < q.a + 0.12);
+  if (!r) return null;
+  let pos = r.p.findIndex((i) => t < parole[i].a + 0.04);
+  if (pos < 0) pos = r.p.length - 1;
+  const g0 = Math.floor(pos / 3) * 3, gruppo = r.p.slice(g0, g0 + 3);
+  const entrato = spring({ frame: Math.round((t - parole[gruppo[0]].da) * fps), fps, config: { damping: 14, stiffness: 220, mass: 0.5 } });
+  return (
+    <div style={{ position: "absolute", left: 40, right: 40, top, display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "10px 16px", transform: `scale(${0.9 + 0.1 * entrato})`, opacity: Math.min(1, entrato * 1.4) }}>
+      {gruppo.map((i) => { const ora = r.p[pos] === i; return (
+        <span key={i} style={{ fontFamily: SANS, fontWeight: 900, fontSize: 60, lineHeight: 1.15, color: "#fff", padding: "2px 16px 4px", borderRadius: 14, background: ora ? pal.accento : "transparent",
+          textShadow: ora ? "none" : "0 0 10px rgba(0,0,0,.9), 0 3px 0 rgba(0,0,0,.7)", transform: `scale(${ora ? 1.06 : 1})` }}>{pulita(parole[i].t).toUpperCase()}</span>); })}
+    </div>
+  );
+};
+
+// Etichetta del capitolo: numero nel riquadro d'accento + nome, a sinistra, resta fino al capitolo dopo.
+const EtichettaCapitolo: React.FC<{ n: number; testo: string; pal: Palette; top: number }> = ({ n, testo, pal, top }) => {
+  const f = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const s = spring({ frame: f, fps, config: molle.snappy });
+  return (
+    <div style={{ position: "absolute", left: 44, top, display: "flex", alignItems: "center", gap: 0, transform: `translateX(${(1 - s) * -220}px)`, opacity: s, filter: "drop-shadow(0 8px 16px rgba(0,0,0,.45))" }}>
+      <div style={{ fontFamily: COND, fontSize: 46, color: "#fff", background: pal.accento, padding: "4px 16px 6px", borderRadius: "12px 0 0 12px" }}>{String(n).padStart(2, "0")}</div>
+      <div style={{ fontFamily: COND, fontSize: 46, color: "#fff", background: "rgba(8,12,28,.88)", padding: "4px 22px 6px 18px", borderRadius: "0 12px 12px 0", letterSpacing: 1.5, textTransform: "uppercase", maxWidth: 560, whiteSpace: "nowrap", overflow: "hidden" }}>{testo}</div>
+    </div>
+  );
+};
+
+// Elementi che girano intorno alla persona: metà del giro passano DIETRO (prima del ritaglio), metà DAVANTI.
+const Orbita: React.FC<{ voci: string[]; pal: Palette; cx: number; cy: number; davanti: boolean }> = ({ voci, pal, cx, cy, davanti }) => {
+  const f = useCurrentFrame();
+  const { fps, durationInFrames: dur } = useVideoConfig();
+  const t = f / fps, N = Math.max(1, voci.length);
+  const vita = Math.min(spring({ frame: f, fps, config: molle.snappy }), interpolate(f, [dur - 8, dur], [1, 0], clamp));
+  return (
+    <>
+      {voci.map((v, k) => {
+        const a = (k / N) * Math.PI * 2 + t * 1.5, z = Math.sin(a);
+        if ((z >= 0) !== davanti) return null;
+        const x = cx + 430 * Math.cos(a), y = cy + 90 * Math.sin(a) + (k % 2 ? 60 : -40), sc = (0.82 + 0.26 * (z + 1) / 2) * vita;
+        const pieno = k % 2 === 0;
+        return <div key={k} style={{ position: "absolute", left: x, top: y, transform: `translate(-50%,-50%) scale(${sc})`, fontFamily: COND, fontSize: 44, letterSpacing: 1.5, textTransform: "uppercase", whiteSpace: "nowrap",
+          color: "#fff", background: pieno ? pal.accento : "rgba(8,12,28,.9)", border: `3px solid ${pieno ? "#fff" : pal.accento}`, borderRadius: 14, padding: "6px 22px 8px", opacity: davanti ? 1 : 0.85,
+          boxShadow: "0 14px 30px -8px rgba(0,0,0,.55)" }}>{String(v).slice(0, 16)}</div>;
+      })}
+    </>
+  );
 };
 
 // colori "da social" per le righe dietro: bianco, accento, un blu/arancio acceso, alternati
@@ -147,8 +232,11 @@ export const Dietro: React.FC<DietroProps> = (P) => {
   const rk = P.righe.find((q) => t >= q.da && t < q.a && q.p.some((i) => P.parole[i]?.k));
   const punch = rk ? 1 + 0.04 * spring({ frame: Math.round((t - rk.da) * fps), fps, config: molle.snappy }) : 1;
   const stileV: React.CSSProperties = { position: "absolute", inset: 0, width: 1080, height: 1920, objectFit: "cover" };
+  const cin = P.stile !== "classico";
   const capitoli = P.scene.filter((s) => s.pieno);
-  const inCapitolo = capitoli.some((s) => t >= s.da && t < s.a);
+  const inCapitolo = !cin && capitoli.some((s) => t >= s.da && t < s.a);
+  const orbite = cin ? P.scene.filter((s) => !s.pieno && s.tipo === "lista" && (s.dati?.voci || []).length >= 2) : [];
+  const capOra = cin ? capitoli.map((s, i) => ({ s, i })).filter(({ s }) => t >= s.da).pop() : null;
   // Le parole giganti devono LEGGERSI: se la testa arriva in alto, la persona (video + ritaglio) scende e la fascia
   // sopra la testa resta libera per le frasi; la testa ne copre solo il bordo basso ("dietro", non "coperte").
   const testa = Math.max(0, (cy - 0.17) * 1920); // dove inizia la testa (capelli) nel fotogramma
@@ -170,22 +258,41 @@ export const Dietro: React.FC<DietroProps> = (P) => {
       {/* frasi giganti: dietro la persona */}
       {P.righe.map((r, i) => (
         <Sequence key={"r" + i} from={Math.round(r.da * fps) - 2} durationInFrames={Math.max(6, Math.round((r.a - r.da) * fps) + 6)} layout="none">
-          <FraseDietro parole={P.parole} idx={r.p} t0={r.da} t1={r.a + 0.15} pal={P.palette} serif={serif} y={yFrase} n={i} maxH={hFrase} />
+          {cin ? <TitoloCinetico parole={P.parole} idx={r.p} t0={r.da} t1={r.a + 0.15} pal={P.palette} y={yFrase} maxH={hFrase} />
+            : <FraseDietro parole={P.parole} idx={r.p} t0={r.da} t1={r.a + 0.15} pal={P.palette} serif={serif} y={yFrase} n={i} maxH={hFrase} />}
+        </Sequence>
+      ))}
+      {/* cinetico: elementi in orbita, la metà dietro la persona */}
+      {orbite.map((o, i) => (
+        <Sequence key={"ob" + i} from={Math.round(o.da * fps)} durationInFrames={Math.max(10, Math.round((o.a - o.da) * fps))} layout="none">
+          <Orbita voci={o.dati.voci} pal={P.palette} cx={540} cy={cy * 1920 + giu + 300} davanti={false} />
         </Sequence>
       ))}
       {/* la persona ritagliata davanti alle scritte */}
       {P.ritaglio ? strato(<OffthreadVideo src={staticFile(P.ritaglio)} transparent style={stileV} />) : null}
       {/* la parola detta, piccola, sul petto */}
-      {parolaOra && !inCapitolo ? <div style={{ position: "absolute", left: 0, right: 0, top: Math.min(1500, cy * 1920 + 520 + giu), textAlign: "center", fontFamily: SANS, fontWeight: 800,
+      {cin ? <>
+        {orbite.map((o, i) => (
+          <Sequence key={"of" + i} from={Math.round(o.da * fps)} durationInFrames={Math.max(10, Math.round((o.a - o.da) * fps))} layout="none">
+            <Orbita voci={o.dati.voci} pal={P.palette} cx={540} cy={cy * 1920 + giu + 300} davanti />
+          </Sequence>
+        ))}
+        <ParoleBox parole={P.parole} righe={P.righe} t={t} pal={P.palette} top={Math.min(1400, cy * 1920 + giu + 640)} />
+        {capOra ? <Sequence key={"et" + capOra.i} from={Math.round(capOra.s.da * fps)} layout="none">
+          <EtichettaCapitolo n={capOra.i + 1} testo={String(capOra.s.dati?.etichetta || capOra.s.dati?.titolo || capOra.s.dati?.testo || "").slice(0, 22)} pal={P.palette} top={Math.min(1290, cy * 1920 + giu + 530)} />
+        </Sequence> : null}
+        {capitoli.map((c, i) => <Sequence key={"lp" + i} from={Math.round(c.da * fps)} durationInFrames={Math.round(fps * 0.5)} layout="none"><Lampo pal={P.palette} /></Sequence>)}
+      </> : null}
+      {!cin && parolaOra && !inCapitolo ? <div style={{ position: "absolute", left: 0, right: 0, top: Math.min(1500, cy * 1920 + 520 + giu), textAlign: "center", fontFamily: SANS, fontWeight: 800,
         fontSize: 54, color: "#fff", textShadow: "0 4px 18px rgba(0,0,0,.6)" }}>{parolaOra.t.replace(/[.,!?;:]/g, "").toLowerCase()}</div> : null}
       {/* schede di vetro (davanti) */}
-      {P.scene.filter((s) => !s.pieno && (s.tipo === "card" || s.tipo === "titolo" || s.tipo === "lista")).map((s, i) => (
+      {P.scene.filter((s) => !s.pieno && (s.tipo === "card" || s.tipo === "titolo" || (s.tipo === "lista" && !orbite.includes(s)))).map((s, i) => (
         <Sequence key={"v" + i} from={Math.round(s.da * fps)} durationInFrames={Math.max(8, Math.min(Math.round((s.a - s.da) * fps), Math.round(fps * 3.2)))} layout="none">
           <Vetro d={s.tipo === "lista" ? { titolo: s.dati?.titolo, testo: (s.dati?.voci || []).join(" · ") } : s.tipo === "titolo" ? { titolo: s.dati?.testo, testo: s.dati?.sotto } : s.dati || {}} lato={i % 2 ? "dx" : "sx"} serif={serif} top={Math.min(1420, cy * 1920 + giu + 380)} />
         </Sequence>
       ))}
       {/* capitoli a tutto schermo */}
-      {capitoli.map((s, i) => (
+      {(cin ? [] : capitoli).map((s, i) => (
         <Sequence key={"c" + i} from={Math.round(s.da * fps)} durationInFrames={Math.max(8, Math.round((s.a - s.da) * fps))} layout="none">
           <Capitolo d={s.dati || {}} pal={P.palette} serif={serif} />
           <Lampo pal={P.palette} />
