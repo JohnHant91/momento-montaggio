@@ -694,7 +694,10 @@ def monta(lavoro):
         nuove = [k for k in clip_k if prime[k] is None]
         try:
             # le clip con il verso già deciso dall'analisi non si ricontrollano
-            versi = verso_clip(lavoro, {k: file_per_id[k] for k in nuove if "ruota" not in voci[k]}) if nuove else {}
+            # le clip d'archivio (Pixabay, Coverr, Pexels) sono già dritte: controllarle costava 2-4 minuti a reel e il 1 dic 2026
+            # ha girato di 90° una clip verticale che era a posto. Il verso si controlla solo sul girato vero.
+            da_controllare = {k: file_per_id[k] for k in nuove if "ruota" not in voci[k] and not re.match(r"^(pixabay|coverr|pexels)_", str(voci[k].get("nome") or ""))}
+            versi = verso_clip(lavoro, da_controllare) if da_controllare else {}
         except Exception as e:
             versi = {}
             avvisa("motore", f"controllo del verso non riuscito: {str(e)[:100]}", "warn")
