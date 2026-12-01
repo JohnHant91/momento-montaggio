@@ -323,7 +323,9 @@ class Montatore:
                 k = float(np.clip(sat / max(x["sat"], 1), 1.0, 1.45))
                 fl.append(f"eq=saturation={k:.3f}")
                 note.append(f"colore +{(k - 1) * 100:.0f}%")
-            if x["sat"] <= sat * 1.15:  # tinta: solo sui pezzi non già pieni di colore proprio (la scatola gialla resta gialla)
+            # clip d'archivio = scene diverse girate da persone diverse: allineare la tinta alla media (rossa, a Natale) tingeva di rosa
+            # neve, cielo e pelle (visto nel reel 30). La tinta si allinea solo sul girato vero, che viene dalla stessa giornata.
+            if x["sat"] <= sat * 1.15 and not self.p.get("clip_una_volta"):  # tinta: solo sui pezzi non già pieni di colore proprio (la scatola gialla resta gialla)
                 g = np.clip(rgb / np.maximum(x["rgb"], 0.01), 0.9, 1.1)
                 if np.abs(g - 1).max() > 0.025:
                     fl.append(f"colorchannelmixer=rr={g[0]:.3f}:gg={g[1]:.3f}:bb={g[2]:.3f}")
@@ -594,7 +596,7 @@ class Montatore:
                 filtri.append(nl)
         # rifinitura da consegna: nitidezza leggera solo sulla luminanza (sui pezzi schiariti di meno: riaccenderebbe la grana)
         filtri.append("unsharp=5:5:0.35:5:5:0" if g <= 1.15 else "unsharp=5:5:0.2:5:5:0")
-        if "glow" in globali:  # alone luminoso morbido (romantico, natalizio)
+        if "glow" in globali and not self.p.get("clip_una_volta"):  # alone luminoso morbido (romantico, natalizio); sulle clip d'archivio chiare faceva un velo rosa
             filtri.append("split[ga][gb];[gb]gblur=sigma=22[gg];[ga][gg]blend=all_mode=screen:all_opacity=0.18")
         if "vhs" in globali:  # videocassetta: colori sbavati, morbidezza, rumore e leggero tremolio di righe
             filtri.append("rgbashift=rh=4:bh=-4,gblur=sigma=0.8,noise=alls=10:allf=t+u,eq=saturation=1.15:contrast=0.95")

@@ -52,7 +52,7 @@ export const Titolo: React.FC<TitoloProps> = (T) => {
   // maxWidth: senza, il testo in colonna centrata si allargava oltre lo schermo e la frase usciva dai bordi
   const base: React.CSSProperties = {
     fontFamily: T.font, fontWeight: 900, fontSize: fs, lineHeight: 0.98, color: "#fff", letterSpacing: -1, maxWidth: "100%", boxSizing: "border-box",
-    textShadow: "0 0 18px rgba(0,0,0,.75), 0 4px 28px rgba(0,0,0,.7), 0 2px 4px rgba(0,0,0,.6)", textTransform: T.stile === "macchina" || T.stile === "etichetta" ? "none" : "uppercase",
+    textShadow: "0 0 14px rgba(0,0,0,.85), 0 0 34px rgba(0,0,0,.6), 0 4px 22px rgba(0,0,0,.75), 0 2px 3px rgba(0,0,0,.8)", textTransform: T.stile === "macchina" || T.stile === "etichetta" ? "none" : "uppercase",
   };
   const col = (w: string) => (chiavi.has(norm(w)) ? T.accento : undefined);
   let corpo: React.ReactNode = null;
@@ -154,7 +154,7 @@ export const Titolo: React.FC<TitoloProps> = (T) => {
       <div style={{ position: "absolute", display: "flex", flexDirection: "column", justifyContent: "center", ...box(T.posizione),
         opacity: 1 - uscita }}>
         {/* Bibbia, punto 11: sfumatura scura leggera dietro il testo, così non si perde sul soggetto */}
-        <div style={{ position: "absolute", inset: "-60px -80px", background: "radial-gradient(ellipse at center, rgba(0,0,0,.42) 0%, rgba(0,0,0,.26) 45%, rgba(0,0,0,0) 72%)", zIndex: 0 }} />
+        {/* la sfumatura scura dietro il testo è stata tolta: sugli sfondi chiari si vedeva come una macchia grigia (reel 30). La leggibilità la dà l'ombra del testo */}
         <div style={{ position: "relative", zIndex: 1, maxWidth: "100%" }}>{corpo}</div></div>
     </AbsoluteFill>
   );

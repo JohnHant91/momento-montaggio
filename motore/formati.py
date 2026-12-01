@@ -1593,6 +1593,26 @@ class MontatoreCompleto(TalkingHead):
         if chiusura.get("testo"):
             titoli.append({"da": round(max(0, totale - 2.4), 3), "a": round(totale - 0.05, 3), "testo": chiusura["testo"][:60], "stile": "impatto", "posizione": "centro" if not volti[-1] else "alto",
                            "sotto": chiusura.get("sottotesto") or None})
+        # UNA SCRITTA ALLA VOLTA (revisione di Claude sui reel 29 e 30, 1 dic 2026): i titoli arrivano da tre posti (titoli del regista,
+        # testo legato alla clip, chiusura) e finivano uno sopra l'altro: lo stesso gancio scritto due volte, la chiusura sopra l'ultima frase.
+        # Stessa frase due volte = se ne tiene una; due frasi insieme = la prima esce prima che entri la seconda.
+        _frase = lambda t: re.sub(r"\W+", "", str(t.get("testo", "")).lower())
+        titoli.sort(key=lambda t: t["da"])
+        _puliti = []
+        for t in titoli:
+            if _puliti:
+                pr = _puliti[-1]
+                if t["da"] < pr["a"] + 0.4 and (_frase(pr) == _frase(t) or _frase(t) in _frase(pr) or _frase(pr) in _frase(t)):
+                    if len(_frase(t)) > len(_frase(pr)):
+                        pr["testo"] = t["testo"]
+                    pr["a"] = max(pr["a"], t["a"])
+                    continue
+                if t["da"] < pr["a"] + 0.12:
+                    pr["a"] = round(t["da"] - 0.15, 3)
+                    if pr["a"] - pr["da"] < 0.9:
+                        _puliti.pop()
+            _puliti.append(t)
+        titoli = _puliti
         stile_look = P.get("look_reel") or {}
         props = {
             "fps": FPS, "durata": totale, "clip": clip, "titoli": titoli,
