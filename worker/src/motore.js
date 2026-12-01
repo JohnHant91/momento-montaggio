@@ -299,7 +299,20 @@ Le misure sono frazioni dell'immagine (0,0 = in alto a sinistra). "trovato": fal
       if (rif && cfg.GEMINI_API_KEY) {
         try { analisi = await S.geminiVisione(cfg, sistema, testo, d.immagini.slice(0, 3)); } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; await log(env, id, agente, 'Gemini gratuito non disponibile (' + String(e.message).slice(0, 80) + '): uso Claude', 'warn'); }
       }
-      if (!analisi) analisi = await S.claudeVisione(cfg, rif ? cfg.CLAUDE_MODEL : cfg.CLAUDE_MODEL_LIGHT, sistema, testo, d.immagini.slice(0, 3), rif ? 7000 : 7000);
+      if (!analisi) {
+        try { analisi = await S.claudeVisione(cfg, rif ? cfg.CLAUDE_MODEL : cfg.CLAUDE_MODEL_LIGHT, sistema, testo, d.immagini.slice(0, 3), rif ? 7000 : 7000); }
+        catch (e) {
+          // CLIP D'ARCHIVIO E OCCHIO GRATUITO FERMO (quota del giorno finita): la clip è già stata scelta dall'occhio sull'anteprima e ha la
+          // sua scena scritta nello storyboard. Invece di saltarla (e lasciare il reel senza immagini) si usa quella descrizione con le misure vere.
+          const voce = (J(L.pcloud, []) || []).find((v) => v?.nome === el.nome);
+          if (/ATTESA_CERVELLO/.test(String(e?.message || e)) || rif || !S.zeroSpesa(cfg) || !voce?.scena || !/^(pixabay|coverr|pexels)_/.test(el.nome || '')) throw e;
+          const dur = Number(mis.tecnico?.durata_sec) || Number(voce.durata) || 8, cosa = String(voce.scena).replace(/^\d+\.\s*/, '');
+          const [lw, lh] = String(mis.tecnico?.risoluzione || '').split('x').map(Number);
+          analisi = { descrizione: cosa, luogo_luce: '', momenti: [{ da: 0.3, a: Math.max(1.5, Math.round((dur - 0.3) * 10) / 10), cosa_succede: cosa, inquadratura: 'piano_medio', piano: 'medium', movimento_camera: 'statico', direzione_movimento: 'statico', estetica: 7, soggetti: [], qualita: 4, uso_consigliato: 'sviluppo', perche: 'clip scelta dall\'occhio sull\'anteprima per questa scena' }],
+            problemi: [], parlato: { presente: false, sintesi: null }, adatta_al_verticale: lh > lw ? 'si' : 'serve_reframe', rotazione: 0, note_montaggio: 'descrizione presa dallo storyboard: l\'occhio gratuito non era disponibile per guardare i fotogrammi', testo_nell_immagine: null, da_storyboard: true };
+          await log(env, id, agente, `${el.nome}: occhio gratuito non disponibile, uso la descrizione della scena scelta sull'anteprima`, 'warn');
+        }
+      }
       if (rif) { // i numeri misurati vincono sempre sulle stime
         Object.assign(analisi, { numero_tagli: mis.numero_tagli, durata_media_inquadratura_sec: mis.durata_media_inquadratura_sec, durata_sec: mis.tecnico?.durata_sec });
         analisi.audio = { ...(analisi.audio || {}), bpm_stimato: mis.bpm_stimato ?? analisi.audio?.bpm_stimato ?? null, volume_lufs: mis.volume_lufs };
