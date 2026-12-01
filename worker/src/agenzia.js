@@ -851,7 +851,7 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
   // SOLO 4K O VERTICALE NATIVO (regola di Johnny, dic 2026): il verticale si ritaglia dal centro, un orizzontale Full HD perde due terzi
   // dell'immagine e diventa sgranato. Verticale: almeno 1080x1920. Orizzontale: almeno 2160 di altezza (4K).
   const nitida = (w, h) => h > w ? w >= 1080 : h >= 2160;
-  let coverrFermo = false, coverrVisto = false, coverrForma = 0; const sceneCv = new Set();
+  let coverrFermo = !!(cvKey && await env.VIDEO.get('coverr-pausa')), coverrVisto = false, coverrForma = 0, coverrCorte = 0; const sceneCv = new Set();
   const cerca = async (r, k) => {
     let n = 0;
     if (key) try {
@@ -870,16 +870,19 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
       // Coverr ha un catalogo più piccolo e una ricerca più stretta di Pixabay: una frase di 4 parole spesso non trova niente.
       // Si prova dalla più precisa alla più larga e ci si ferma alla prima che dà risultati; la forma che funziona vale per le scene dopo.
       const gen = String(scene[k]?.ricerche?.[1] || r).trim().split(/\s+/);
-      const forme = [[String(r), '-is_ai_generated:true'], [String(r), ''], [gen.slice(-2).join(' '), ''], [gen.slice(-1)[0], '']];
+      // SOLO VERTICALI: con la chiave gratuita Coverr consegna il file a 1080p (il 4K originale è riservato agli abbonati). Un verticale
+      // a 1080x1920 è nitido; un orizzontale a 1920x1080 ritagliato in verticale resta largo 608 px e si vede sgranato.
+      const V = 'is_vertical:true,-is_ai_generated:true';
+      const forme = [[String(r), V], [gen.slice(-2).join(' '), V], [gen.slice(-1)[0], V], [gen.slice(-1)[0], 'is_vertical:true']];
       const prove = []; let hitsCv = [], x2 = null;
       for (let f = Math.min(coverrForma, forme.length - 1); f < forme.length; f++) {
         if (f > coverrForma && forme[f][0] === forme[f - 1][0] && forme[f][1] === forme[f - 1][1]) continue;
         x2 = await prendi('https://api.coverr.co/videos?' + new URLSearchParams({ query: forme[f][0].slice(0, 80), page_size: '20', urls: 'true', ...(forme[f][1] ? { filter: forme[f][1] } : {}) }), { 'x-api-key': cvKey });
+        if (x2.status === 429) await env.VIDEO.put('coverr-pausa', '1', { expirationTtl: 900 }); // limite orario: 15 minuti senza richieste
         if ([401, 403, 429].includes(x2.status)) { errori.push('Coverr ' + x2.status); coverrFermo = true; prove.push(`${f}:stato ${x2.status}`); break; } // chiave non valida o limite orario
         const dati = x2.ok ? await x2.json().catch(() => ({})) : {}; hitsCv = dati.hits || [];
         prove.push(`${f} "${forme[f][0].slice(0, 30)}"${forme[f][1] ? '+filtro' : ''}: stato ${x2.status}, ${hitsCv.length} di ${dati.total ?? '?'}`);
-        if (hitsCv.length) { if (f < 2) coverrForma = f; break; }
-        if (f === 1) coverrForma = 1; // il filtro non cambia niente: non lo riprovo
+        if (hitsCv.length) { if (f === 1 && ++coverrCorte >= 2) coverrForma = 1; break; } // due scene di fila trovate solo con la forma corta: si parte da lì
       }
       // la prima risposta di Coverr di ogni reel finisce nel registro (solo numeri e nomi dei campi): serve a capire cosa consegna la chiave
       if (!coverrVisto) { coverrVisto = true; const v = hitsCv[0] || {};
@@ -888,9 +891,10 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
         const dur = Number(v.duration) > 1000 ? Number(v.duration) / 1000 : Number(v.duration) || 0;
         const u = v.urls?.mp4_download || v.urls?.mp4, w = Number(v.max_width) || 0, h = Number(v.max_height) || 0;
         if (!v.id || !u || visti.has('coverr:' + v.id) || usate.has(v.id) || dur < 5 || dur > 60) continue;
-        const ok = nitida(w, h), riserva = !ok && w > h && h >= 1440; if (!ok && !riserva) continue;
+        const p1080 = /1080p/.test(String(u).split('?')[0]), vert = v.is_vertical === true || h > w;
+        if (p1080 ? !vert : !nitida(w, h)) continue; // file a 1080p: solo se verticale; file originale: la regola di sempre
         visti.add('coverr:' + v.id); n++;
-        cand.push({ fonte: 'coverr', id: v.id, url: u, durata: dur, morbida: !ok, anteprima: v.thumbnail || v.poster, scena: k, lato: Math.max(w, h) });
+        cand.push({ fonte: 'coverr', id: v.id, url: u, durata: dur, anteprima: v.thumbnail || v.poster, scena: k, lato: p1080 ? 1920 : Math.max(w, h) });
       }
     } catch (_) { if (/ATTESA_CERVELLO/.test(String(_?.message || _))) throw _; errori.push('Coverr non raggiungibile'); if (!coverrVisto) { coverrVisto = true; await log(env, lavoroId, 'regia', '🔎 Coverr non raggiungibile: ' + String(_?.message || _).slice(0, 200), 'warn'); } }
     if (pxKey) try { // PEXELS, seconda fonte gratuita (se c'è la chiave): video verticali, licenza libera
@@ -915,7 +919,7 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
       if (k) await pausa(600);
       if ((await cerca(sc.ricerche[0], k)) < 3 && sc.ricerche[1]) { await pausa(600); await cerca(sc.ricerche[1], k); }
     }
-    if (memCand && cand.length) await env.VIDEO.put(memCand, JSON.stringify(cand), { expirationTtl: 6 * 3600 });
+    if (memCand && cand.length && !(cvKey && coverrFermo)) await env.VIDEO.put(memCand, JSON.stringify(cand), { expirationTtl: 6 * 3600 });
   }
   // l'occhio guarda fino a 5 anteprime per scena e le vota sulla scena a cui servono
   const daGuardare = scene.flatMap((_, k) => cand.filter((c) => c.scena === k).sort((a, b) => (a.morbida ? 1 : 0) - (b.morbida ? 1 : 0)).slice(0, 6));
@@ -956,7 +960,7 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
   // Coverr chiede di segnalare ogni clip scaricata (conta nel limite orario): solo quelle scelte, senza fermare il lavoro
   for (const c of scelte.filter((x) => x.fonte === 'coverr')) await fetch(`https://api.coverr.co/videos/${encodeURIComponent(c.id)}/stats/downloads`, { method: 'PATCH', headers: { 'x-api-key': cvKey } }).catch(() => null);
   let fatte = scelte.map((c) => ({ nome: `${c.fonte}_${c.id}.mp4`, url: c.url, durata: c.durata, scena: `${c.scena + 1}. ${scene[c.scena].titolo}: ${scene[c.scena].vedo}`.slice(0, 160) }));
-  await log(env, lavoroId, 'regia', `🎞 clip d'archivio (Pixabay${pxKey ? ' + Pexels' : ''}${cvKey ? ' + Coverr' : ''}): ${cvKey ? `da Coverr ${cand.filter((c) => c.fonte === 'coverr').length} trovate e ${scelte.filter((c) => c.fonte === 'coverr').length} tenute (lato lungo fino a ${Math.max(0, ...cand.filter((c) => c.fonte === 'coverr').map((c) => c.lato || 0))} px) · ` : ''}${scene.length} scene, ${cand.length} clip trovate, ${guardate} guardate, ${[...voti.values()].filter((x) => x.non_vista).length} non giudicate, ${[...voti.values()].filter((x) => x.tieni).length} promosse (${[...voti.values()].filter((x) => x.tieni && x.voto >= 5).length} con voto da 5 in su), ${scelte.length} tenute (${scelte.map((c) => scene[c.scena].titolo).join(' · ').slice(0, 260)})${errori.length ? ' · errori: ' + [...new Set(errori)].join(', ') : ''}`, scelte.length >= 6 ? 'info' : 'warn');
+  await log(env, lavoroId, 'regia', `🎞 clip d'archivio (Pixabay${pxKey ? ' + Pexels' : ''}${cvKey ? ' + Coverr' : ''}): ${cvKey ? `da Coverr ${cand.filter((c) => c.fonte === 'coverr').length} trovate e ${scelte.filter((c) => c.fonte === 'coverr').length} tenute (verticali, file a ${Math.max(0, ...cand.filter((c) => c.fonte === 'coverr').map((c) => c.lato || 0))} px di altezza) · ` : ''}${scene.length} scene, ${cand.length} clip trovate, ${guardate} guardate, ${[...voti.values()].filter((x) => x.non_vista).length} non giudicate, ${[...voti.values()].filter((x) => x.tieni).length} promosse (${[...voti.values()].filter((x) => x.tieni && x.voto >= 5).length} con voto da 5 in su), ${scelte.length} tenute (${scelte.map((c) => scene[c.scena].titolo).join(' · ').slice(0, 260)})${errori.length ? ' · errori: ' + [...new Set(errori)].join(', ') : ''}`, scelte.length >= 6 ? 'info' : 'warn');
   // meno di 9 clip non fanno un reel di 40 s senza ripetizioni: secondo giro con scene nuove (una volta sola)
   if (!giaPrese.length && fatte.length && fatte.length < Math.min(9, quante)) {
     const altre = await clipLibere(env, cfg, prompt, quante - fatte.length, usate, lavoroId, fatte).catch(__att(() => []));
