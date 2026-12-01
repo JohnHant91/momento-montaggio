@@ -19,7 +19,8 @@ import { MANUALE_AUDIO, MANUALE_COPY, MANUALE_DIRETTORE, MANUALE_FORMATI, MANUAL
 import { chi } from './consumi.js';
 
 const FASI = ['piano', 'ricerca', 'riferimenti', 'clip', 'scheda', 'regia', 'montaggio', 'fatto'];
-const BLOCCO_MIN = 15;       // un lavoro "preso" resta riservato per 15 minuti (le risposte lunghe di Claude ci stanno)
+const BLOCCO_MIN = 5;        // un lavoro "preso" resta riservato 5 minuti. Erano 15 (per le risposte lunghe di Claude a pagamento): ora le risposte
+                            // arrivano dalla coda, e se un giro si interrompe a metà il reel restava fermo un quarto d'ora per niente
 const BUDGET_MS = 9 * 60e3;  // quanto lavora ogni giro del cron
 const PER_GIRO = 3;          // video guardati in parallelo per giro
 

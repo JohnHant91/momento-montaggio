@@ -848,7 +848,9 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
   const pxKey = env.PEXELS_API_KEY || cfg.PEXELS_API_KEY;
   // COVERR (dic 2026): Pexels non rilascia più chiavi nuove. Coverr ha un accesso ufficiale gratuito (50 richieste l'ora) a video
   // HD e 4K con licenza per uso commerciale. Per stare nel limite: UNA ricerca per scena, e solo le clip scelte vengono segnalate.
-  const cvKey = env.COVERR_API_KEY || cfg.COVERR_API_KEY;
+  // CLIP DA COVERR SPENTE (1 dic 2026, misurato): con la chiave gratuita consegna file a 1080p o 720p, quasi nessun verticale, e ogni
+  // scena costava fino a 4 richieste. Coverr resta per la MUSICA, che invece consegna. Si riaccende con COVERR_CLIP = si.
+  const cvKey = (cfg._salvate?.COVERR_CLIP || cfg.COVERR_CLIP) === 'si' ? (env.COVERR_API_KEY || cfg.COVERR_API_KEY) : null;
   // SOLO 4K O VERTICALE NATIVO (regola di Johnny, dic 2026): il verticale si ritaglia dal centro, un orizzontale Full HD perde due terzi
   // dell'immagine e diventa sgranato. Verticale: almeno 1080x1920. Orizzontale: almeno 2160 di altezza (4K).
   const nitida = (w, h) => h > w ? w >= 1080 : h >= 2160;
@@ -914,14 +916,15 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
   // consumerebbe il limite orario di Coverr (50 richieste) e cambierebbe le anteprime già mandate all'occhio
   const memCand = lavoroId && scene.length ? `cand-${lavoroId}-${String(prompt).length}-${scene.length}` : null;
   const salvati = memCand ? J(await env.VIDEO.get(memCand), null) : null;
+  let chiamate = 0;
   if (salvati?.length) cand.push(...salvati.filter((c) => !usate.has(c.id)));
   else {
     for (const [k, sc] of scene.entries()) {
       if (k) await pausa(600);
       // sempre due ricerche per scena (più scelta per l'occhio); la terza, di una parola, solo se la scena ha ancora poche clip
-      let trovate = await cerca(sc.ricerche[0], k);
-      if (sc.ricerche[1]) { await pausa(600); trovate += await cerca(sc.ricerche[1], k); }
-      if (trovate < 6 && sc.ricerche[2]) { await pausa(600); await cerca(sc.ricerche[2], k); }
+      let trovate = await cerca(sc.ricerche[0], k); chiamate++;
+      if (sc.ricerche[1] && chiamate < 38) { await pausa(500); trovate += await cerca(sc.ricerche[1], k); chiamate++; }
+      if (trovate < 4 && sc.ricerche[2] && chiamate < 38) { await pausa(500); await cerca(sc.ricerche[2], k); chiamate++; } // tetto di richieste per giro
     }
     if (memCand && cand.length) await env.VIDEO.put(memCand, JSON.stringify(cand), { expirationTtl: 6 * 3600 });
   }
@@ -931,7 +934,10 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
   const voti = new Map(); let guardate = 0, attesaOcchio = null;
   for (let g = 0; g < daGuardare.length; g += 25) {
     const gruppo = daGuardare.slice(g, g + 25), imm = [];
-    for (const c of gruppo) { try { const b = await fetch(c.anteprima); if (!b.ok) continue; const u8 = new Uint8Array(await b.arrayBuffer()); if (u8.byteLength > 2e6) continue; let t = ''; for (let i = 0; i < u8.length; i += 32768) t += String.fromCharCode(...u8.subarray(i, i + 32768)); imm.push({ cosa: nome(c), jpeg: btoa(t), url: c.anteprima }); } catch (_) { if (/ATTESA_CERVELLO/.test(String(_?.message || _))) throw _;} }
+    // con il cervello in abbonamento le anteprime si guardano dal loro indirizzo: scaricarle qui (fino a 112 immagini) era lavoro
+    // inutile e faceva superare il limite di richieste del giro, che si interrompeva a metà ricerca
+    if (S.zeroSpesa(cfg)) { for (const c of gruppo) if (/^https:\/\//.test(c.anteprima || '')) imm.push({ cosa: nome(c), url: c.anteprima }); }
+    else for (const c of gruppo) { try { const b = await fetch(c.anteprima); if (!b.ok) continue; const u8 = new Uint8Array(await b.arrayBuffer()); if (u8.byteLength > 2e6) continue; let t = ''; for (let i = 0; i < u8.length; i += 32768) t += String.fromCharCode(...u8.subarray(i, i + 32768)); imm.push({ cosa: nome(c), jpeg: btoa(t), url: c.anteprima }); } catch (_) { if (/ATTESA_CERVELLO/.test(String(_?.message || _))) throw _;} }
     if (!imm.length) continue; guardate += imm.length;
     // l'occhio dà un VOTO (per scegliere la migliore di ogni scena) e segna "vietata" solo per motivi precisi. Prima poteva bocciare
     // tutto con un "tieni=false" generico e il reel restava senza clip
