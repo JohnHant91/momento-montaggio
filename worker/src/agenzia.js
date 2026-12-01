@@ -881,8 +881,11 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
     const gruppo = daGuardare.slice(g, g + 25), imm = [];
     for (const c of gruppo) { try { const b = await fetch(c.anteprima); if (!b.ok) continue; const u8 = new Uint8Array(await b.arrayBuffer()); if (u8.byteLength > 2e6) continue; let t = ''; for (let i = 0; i < u8.length; i += 32768) t += String.fromCharCode(...u8.subarray(i, i + 32768)); imm.push({ cosa: nome(c), jpeg: btoa(t) }); } catch (_) {} }
     if (!imm.length) continue; guardate += imm.length;
-    const v = await S.visioneEconomica(cfg, 'Sei l\'occhio di AGENZIA MOMENTO AI: scegli clip d\'archivio per un reel di un cliente. Ogni anteprima serve a UNA scena precisa: giudica se mostra davvero quella scena. Le persone vanno bene, anche in volto. Scarta (tieni=false) scritte o marchi, primi piani stretti di bambini, contesti estranei o delicati (divise, armi, politica, religione, ospedali), immagini sfocate, finte, da computer grafica o brutte.',
-      `REEL: ${String(prompt).slice(0, 1200)}\n\nSCENA DI OGNI ANTEPRIMA:\n${gruppo.map((c) => `${nome(c)} → ${scene[c.scena].titolo}: ${scene[c.scena].vedo}`).join('\n')}\n\nRispondi SOLO JSON: {"clip": [{"nome": "nome esatto", "tieni": true, "voto": 1-10 (quanto mostra la sua scena ed è bella), "soggetto": "una parola: cosa si vede di principale"}]}`, imm, 3000).catch(() => null);
+    // l'occhio dà un VOTO (per scegliere la migliore di ogni scena) e segna "vietata" solo per motivi precisi. Prima poteva bocciare
+    // tutto con un "tieni=false" generico e il reel restava senza clip
+    const v = await S.visioneEconomica(cfg, 'Sei l\'occhio di AGENZIA MOMENTO AI: guardi le anteprime di clip video d\'archivio per il reel di un cliente e dai un voto a ognuna. Le persone vanno bene, anche in volto.',
+      `REEL: ${String(prompt).slice(0, 1200)}\n\nSCENA A CUI SERVE OGNI ANTEPRIMA:\n${gruppo.map((c) => `${nome(c)} → ${scene[c.scena].titolo}: ${scene[c.scena].vedo}`).join('\n')}\n\nPer OGNI anteprima rispondi. SOLO JSON: {"clip": [{"nome": "nome esatto", "voto": 1-10 (bellezza dell'immagine e quanto si avvicina alla sua scena: 5 = va bene, 8 = perfetta), "soggetto": "una parola: cosa si vede di principale", "vietata": true SOLO se ci sono marchi o scritte in evidenza, un primo piano stretto di un bambino, un contesto delicato (divise, armi, politica, religione, ospedali) o è un cartone/computer grafica; altrimenti false}]}`, imm, 3000).catch(() => null);
+    for (const x of v?.clip || []) x.tieni = x.vietata !== true && x.vietata !== 'true';
     for (const x of v?.clip || []) { const c = gruppo.find((y) => nome(y) === x.nome); voti.set(x.nome, { ...x, voto: Number(x.voto || 0), ordine: Number(x.voto || 0) - (c?.morbida ? 1.5 : 0) }); }
     // l'occhio gratuito a volte non risponde o salta delle anteprime: una clip NON giudicata resta in gara con voto 5 (la ricerca
     // era già mirata sulla scena); esce solo se l'occhio l'ha scartata davvero
@@ -896,7 +899,7 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
   for (const giro of [0, 1]) { // primo giro: la migliore di ogni scena; secondo: un'altra inquadratura (soggetto diverso) dalle scene più ricche
     for (const [k] of scene.entries()) {
       if (scelte.length >= quante) break;
-      const buone = daGuardare.filter((c) => c.scena === k && !c.presa && voti.get(nome(c))?.tieni && Number(voti.get(nome(c)).voto) >= (giro ? 6 : 5))
+      const buone = daGuardare.filter((c) => c.scena === k && !c.presa && voti.get(nome(c))?.tieni && Number(voti.get(nome(c)).voto) >= (giro ? 6 : 4))
         .sort((a, b) => Number(voti.get(nome(b)).ordine) - Number(voti.get(nome(a)).ordine));
       for (const c of buone) {
         if (soggetti.has(sog(c)) && sog(c)) continue;
