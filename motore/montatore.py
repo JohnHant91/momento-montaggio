@@ -916,7 +916,7 @@ class Montatore:
                  "-map", "[vout]", "-map", "[aout]", "-t", f"{totale:.3f}",
                         # Bibbia, punto 14: H.264 High 4.2, CRF 18, 30 fps costanti, bt709, yuv420p, AAC 320 kbps 48 kHz (oltre i 20 Mbit/s Instagram ricomprime)
                         "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-tune", "film", "-x264-params", "aq-mode=3", "-profile:v", "high", "-level:v", "4.2", "-maxrate", f"{rate:.1f}M", "-bufsize", f"{rate * 2:.1f}M",
-                        "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-r", str(FPS), "-vsync", "cfr",
+                        "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-r", str(FPS), "-fps_mode", "cfr",
                         "-c:a", "aac", "-b:a", "320k", "-ar", "48000", "-ac", "2", "-movflags", "+faststart", out], "mix finale")
 
     # -------------------------------------------------------------- revisore
