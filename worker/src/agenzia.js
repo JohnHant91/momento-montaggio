@@ -1052,26 +1052,39 @@ export async function ritiraHeygen(env, cfg, L) {
 // l'elenco resta in memoria un giorno (così la domanda al cervello non cambia tra un tentativo e l'altro).
 export async function braniCoverr(env, cfg, lavoroId, testo) {
   const k = env.COVERR_API_KEY || cfg.COVERR_API_KEY;
-  const mem = 'musica-coverr-' + lavoroId, gia = await env.VIDEO.get(mem); if (gia) return J(gia, []);
+  const mem = 'musica2-' + lavoroId, gia = await env.VIDEO.get(mem); if (gia) return J(gia, []);
   const t = String(testo || '').toLowerCase();
-  const q = /natal|christmas|xmas/.test(t) ? 'christmas' : /ristorant|pizz|cibo|food|cucina|chef|aperitiv|bar /.test(t) ? 'upbeat' : /b&b|bnb|hotel|relax|spa|vacanz|casa vacanz/.test(t) ? 'calm' : /matrimon|wedding|famigl|ricord|emozion|shooting|ritratt/.test(t) ? 'emotional' : /palestra|sport|fitness|energia/.test(t) ? 'energetic' : 'cinematic';
-  const out = [];
+  // PIÙ RICERCHE PER UMORE (1 dic 2026: "christmas" non trovava niente, si prendevano i brani più ascoltati e ne è uscito uno lento e
+  // nostalgico; Johnny: "la musica da morto, a Natale?"). Si cercano le parole dell'umore una dopo l'altra finché ci sono almeno 10 brani.
+  const natale = /natal|christmas|xmas/.test(t);
+  const ricerche = natale ? ['christmas', 'holiday', 'festive', 'jingle', 'happy', 'joyful', 'uplifting']
+    : /ristorant|pizz|cibo|food|cucina|chef|aperitiv|bar /.test(t) ? ['upbeat', 'happy', 'funky', 'groovy']
+    : /b&b|bnb|hotel|relax|spa|vacanz|casa vacanz/.test(t) ? ['calm', 'chill', 'acoustic', 'warm']
+    : /matrimon|wedding/.test(t) ? ['romantic', 'emotional', 'warm']
+    : /palestra|sport|fitness|energia/.test(t) ? ['energetic', 'sport', 'upbeat']
+    : ['uplifting', 'happy', 'inspiring', 'cinematic'];
+  // mai un brano triste o cupo sotto un contenuto che deve far venire voglia; a Natale nemmeno lento e malinconico
+  const vietati = natale ? /sad|melanchol|dark|tense|ominous|scary|dramatic|nostalg|sentimental|somber|sombre|lonely|mysterious|suspense|ambient|meditat|sleep/i : /sad|melanchol|dark|tense|ominous|scary|somber|sombre|lonely|suspense/i;
+  const out = [], visti = new Set();
   if (k && !(await env.VIDEO.get('coverr-pausa'))) try {
-    const r = await fetch('https://api.coverr.co/audios?' + new URLSearchParams({ query: q, page_size: '30' }), { headers: { 'x-api-key': k } });
-    if (!r.ok) await log(env, lavoroId, 'regista', `⚠️ musica da Coverr non disponibile (${r.status})`, 'warn');
-    let hits = r.ok ? (await r.json()).hits || [] : [];
-    if (r.ok && !hits.length) { // la ricerca per parola non trova niente: i più ascoltati del catalogo
-      const r2 = await fetch('https://api.coverr.co/audios?' + new URLSearchParams({ page_size: '30' }), { headers: { 'x-api-key': k } });
-      if (r2.ok) hits = (await r2.json()).hits || [];
+    let trovati = 0, link = '';
+    for (const q of ricerche) {
+      if (out.length >= 10) break;
+      const r = await fetch('https://api.coverr.co/audios?' + new URLSearchParams({ query: q, page_size: '30' }), { headers: { 'x-api-key': k } });
+      if (!r.ok) { await log(env, lavoroId, 'regista', `⚠️ musica da Coverr non disponibile (${r.status})`, 'warn'); break; }
+      const hits = (await r.json()).hits || []; trovati += hits.length;
+      for (const a of hits) {
+        const tipo = ['masterDownload', 'previewDownload', 'preview'].find((z) => /^https:\/\//.test(a.urls?.[z] || '')), dur = Number(a.duration) || 0;
+        const umore = [...(a.moods || []), ...(a.genres || [])].map((x) => x?.name || x?.title || x).filter((x) => typeof x === 'string').slice(0, 6).join(', ');
+        if (!link && a.urls) link = Object.entries(a.urls).filter(([, u]) => u).map(([n]) => n).join(',');
+        if (!a.id || visti.has(String(a.id)) || !tipo || dur < 30 || dur > 400 || vietati.test(umore + ' ' + (a.title || '') + ' ' + (a.tempo === 'Low' && natale ? 'sleep' : ''))) continue;
+        visti.add(String(a.id));
+        out.push({ id: String(a.id), titolo: String(a.title || a.name || '').slice(0, 60), umore, tempo: String(a.tempo || ''), durata: Math.round(dur), url: a.urls[tipo], file: tipo, cercato: q });
+      }
     }
-    const primo = hits[0] || {};
-    for (const a of hits) {
-      const tipo = ['masterDownload', 'previewDownload', 'preview'].find((z) => /^https:\/\//.test(a.urls?.[z] || '')), dur = Number(a.duration) || 0;
-      if (!a.id || !tipo || dur < 30 || dur > 400) continue;
-      out.push({ id: String(a.id), titolo: String(a.title || a.name || '').slice(0, 60), umore: [...(a.moods || []), ...(a.genres || [])].map((x) => x?.name || x?.title || x).filter((x) => typeof x === 'string').slice(0, 5).join(', '), tempo: String(a.tempo || ''), durata: Math.round(dur), url: a.urls[tipo], file: tipo });
-    }
-    await log(env, lavoroId, 'regista', `🎵 Coverr, ricerca "${q}": ${hits.length} brani, ${out.length} scaricabili${hits.length && !out.length ? ` (questa chiave non riceve i link dei brani; link presenti: ${Object.entries(primo.urls || {}).filter(([, u]) => u).map(([n]) => n).join(',') || 'nessuno'}, durata ${primo.duration ?? '?'})` : ''}`, out.length ? 'info' : 'warn');
+    await log(env, lavoroId, 'regista', `🎵 Coverr (${ricerche.slice(0, 4).join(', ')}…): ${trovati} brani trovati, ${out.length} adatti per umore e durata${trovati && !out.length ? ` (link presenti: ${link || 'nessuno'})` : ''}`, out.length ? 'info' : 'warn');
   } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; }
+  const q = ricerche[0];
   // MUSICA LIBERA DA OPENVERSE (1 dic 2026): la cartella Musica dell'archivio è vuota e Coverr non consegna brani con la chiave gratuita.
   // Openverse cerca tra i brani di pubblico dominio (licenza CC0: uso commerciale libero, senza obbligo di citare l'autore). Nessuna chiave.
   if (!out.length) try {
@@ -1088,6 +1101,6 @@ export async function braniCoverr(env, cfg, lavoroId, testo) {
     }
   } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; }
   out.sort((a, b) => a.id.localeCompare(b.id));
-  if (out.length) await env.VIDEO.put(mem, JSON.stringify(out.slice(0, 20)), { expirationTtl: 86400 });
-  return out.slice(0, 20);
+  if (out.length) await env.VIDEO.put(mem, JSON.stringify(out.slice(0, 24)), { expirationTtl: 86400 });
+  return out.slice(0, 24);
 }

@@ -1599,14 +1599,16 @@ class MontatoreCompleto(TalkingHead):
             y_sott = min(1430, max(1250, int((cy + 0.2) * 1920)))
         chiusura = P.get("chiusura") or {}
         if chiusura.get("testo"):
-            titoli.append({"da": round(max(0, totale - 2.4), 3), "a": round(totale - 0.05, 3), "testo": chiusura["testo"][:60], "stile": "impatto", "posizione": "centro" if not volti[-1] else "alto",
-                           "sotto": chiusura.get("sottotesto") or None})
+            # il cartello finale è l'unico punto in cui si dice cosa si promuove e come prenotare: dura almeno 3 s e ha la precedenza su tutto
+            _dc = min(max(3.0, float(chiusura.get("durata") or 3)), max(2.4, totale * 0.2))
+            titoli.append({"da": round(max(0, totale - _dc), 3), "a": round(totale - 0.05, 3), "testo": chiusura["testo"][:60], "stile": "impatto", "posizione": "centro" if not volti[-1] else "alto",
+                           "sotto": chiusura.get("sottotesto") or None, "chiusura": True})
         # OGNI SCRITTA SULLA SUA IMMAGINE (reel 30, seconda versione: "Le risate." partiva sulla pallina e finiva sul papà, "Le mani." era
         # sulla nonna). Nei reel d'archivio un titolo vive dentro la clip in cui comincia: esce prima del taglio. Il gancio (da 0) resta libero.
         if P.get("clip_una_volta"):
             _fine = [inizi[k] + clip[k]["durata"] for k in range(len(clip))]
             for t in titoli:
-                if t["da"] < 0.3:
+                if t["da"] < 0.3 or t.get("chiusura"):
                     continue
                 k = max([j for j in range(len(inizi)) if inizi[j] <= t["da"] + 0.25] or [0])
                 if _fine[k] - t["da"] < 1.3 and k + 1 < len(inizi):  # comincia a fine clip: passa alla clip dopo
@@ -1618,6 +1620,14 @@ class MontatoreCompleto(TalkingHead):
         # Stessa frase due volte = se ne tiene una; due frasi insieme = la prima esce prima che entri la seconda.
         _frase = lambda t: re.sub(r"\W+", "", str(t.get("testo", "")).lower())
         titoli.sort(key=lambda t: t["da"])
+        # il cartello finale non si tocca: gli altri titoli finiscono prima che cominci (1 dic 2026: la pulizia qui sotto lo aveva
+        # cancellato, e il reel di Natale è uscito senza "Shooting di Natale" né invito a scrivere)
+        _ch = next((t for t in titoli if t.get("chiusura")), None)
+        if _ch:
+            for t in titoli:
+                if t is not _ch and t["a"] > _ch["da"] - 0.15:
+                    t["a"] = round(_ch["da"] - 0.15, 3)
+            titoli = [t for t in titoli if t is _ch or t["a"] - t["da"] >= 0.9]
         _puliti = []
         for t in titoli:
             if _puliti:
