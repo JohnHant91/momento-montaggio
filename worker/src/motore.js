@@ -219,17 +219,24 @@ export async function motoreApi(req, env, url) {
     const d = await req.json().catch(__att(() => ({})));
     if (!d.jpeg || !d.oggetto) return json({ errore: 'dati mancanti' }, 400);
     const cfg = chi(await configurazione(env), { area: 'reel', lavoro_id: Number(id) || null, agente: 'editor' });
+    // VELOCITÀ (1 dic 2026): questa ricerca passa dall'occhio gratuito, che quando è carico risponde dopo 2 minuti o non risponde: con
+    // 10 clip il montaggio durava 20 minuti invece di 6. Ora ha 12 secondi; se non ce la fa, per 20 minuti non si chiede più e
+    // l'inquadratura resta piena (centrata), che per una clip d'archivio va bene.
+    if (S.zeroSpesa(cfg) && await env.VIDEO.get('occhio-lento').catch(() => null)) return json({ trovato: false, errore: 'occhio gratuito sospeso' });
     try {
       const foto = (Array.isArray(d.fotogrammi) && d.fotogrammi.length ? d.fotogrammi : [d.jpeg]).slice(0, 3);
-      const out = await S.claudeVisione(cfg, cfg.CLAUDE_MODEL_LIGHT, `Sei l'operatore che decide dove stringere l'inquadratura di un pezzo di video. Ricevi ${foto.length > 1 ? foto.length + ' fotogrammi dello STESSO pezzo (inizio, metà, fine)' : 'un fotogramma'} e il nome di un oggetto.
+      const conTempo = (pr) => S.zeroSpesa(cfg) ? Promise.race([pr, new Promise((_, no) => setTimeout(() => no(new Error('TEMPO_SCADUTO: occhio gratuito troppo lento')), 12000))]) : pr;
+      const out = await conTempo(S.claudeVisione(cfg, cfg.CLAUDE_MODEL_LIGHT, `Sei l'operatore che decide dove stringere l'inquadratura di un pezzo di video. Ricevi ${foto.length > 1 ? foto.length + ' fotogrammi dello STESSO pezzo (inizio, metà, fine)' : 'un fotogramma'} e il nome di un oggetto.
 Trova l'oggetto. Se l'oggetto esatto non si vede o si chiama in un altro modo, NON arrenderti: scegli il SOGGETTO PRINCIPALE dell'azione, cioè quello che l'occhio guarda (le mani che lavorano, il prodotto, il piatto, il viso).
 Dai UN riquadro che contenga il soggetto in TUTTI i fotogrammi (se si sposta, il riquadro copre tutto il percorso). Rispondi SOLO JSON:
 {"trovato": bool, "esatto": bool, "x": centro orizzontale 0-1, "y": centro verticale 0-1, "w": larghezza 0-1, "h": altezza 0-1}
 Le misure sono frazioni dell'immagine (0,0 = in alto a sinistra). "trovato": false SOLO se l'immagine è vuota, nera o senza un soggetto riconoscibile.`,
-        `Oggetto da trovare: ${String(d.oggetto).slice(0, 60)}`, foto.map((j, k) => ({ cosa: 'fotogramma ' + (k + 1), jpeg: j })), 900);
+        `Oggetto da trovare: ${String(d.oggetto).slice(0, 60)}`, foto.map((j, k) => ({ cosa: 'fotogramma ' + (k + 1), jpeg: j })), 900));
       const n = (v) => Math.min(1, Math.max(0, Number(v)));
       return json(out?.trovato ? { trovato: true, x: n(out.x), y: n(out.y), w: n(out.w), h: n(out.h) } : { trovato: false });
-    } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; return json({ trovato: false, errore: String(e?.message || e).slice(0, 200) }); }
+    } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e;
+      if (S.zeroSpesa(cfg)) await env.VIDEO.put('occhio-lento', '1', { expirationTtl: 1200 }).catch(() => null);
+      return json({ trovato: false, errore: String(e?.message || e).slice(0, 200) }); }
   }
   if (mm[2] === 'log' && m === 'POST') {
     const d = await req.json().catch(__att(() => ({})));
