@@ -880,8 +880,8 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
     if (!imm.length) continue; guardate += imm.length;
     const v = await S.visioneEconomica(cfg, 'Sei l\'occhio di AGENZIA MOMENTO AI: scegli clip d\'archivio per un reel di un cliente. Ogni anteprima serve a UNA scena precisa: giudica se mostra davvero quella scena. Scarta (tieni=false) volti riconoscibili in primo piano, scritte o marchi, contesti estranei o delicati (divise, armi, politica, religione, ospedali), immagini sfocate, finte, da computer grafica o brutte.',
       `REEL: ${String(prompt).slice(0, 1200)}\n\nSCENA DI OGNI ANTEPRIMA:\n${gruppo.map((c) => `${nome(c)} → ${scene[c.scena].titolo}: ${scene[c.scena].vedo}`).join('\n')}\n\nRispondi SOLO JSON: {"clip": [{"nome": "nome esatto", "tieni": true, "voto": 1-10 (quanto mostra la sua scena ed è bella), "soggetto": "una parola: cosa si vede di principale"}]}`, imm, 3000).catch(() => null);
-    for (const x of v?.clip || []) { const c = gruppo.find((y) => nome(y) === x.nome); voti.set(x.nome, { ...x, voto: Number(x.voto || 0) - (c?.morbida ? 2 : 0) }); }
-    if (!v?.clip) for (const c of gruppo) voti.set(nome(c), { tieni: true, voto: 5, soggetto: scene[c.scena].soggetto }); // occhio non disponibile: si va con la ricerca
+    for (const x of v?.clip || []) { const c = gruppo.find((y) => nome(y) === x.nome); voti.set(x.nome, { ...x, voto: Number(x.voto || 0), ordine: Number(x.voto || 0) - (c?.morbida ? 1.5 : 0) }); }
+    if (!v?.clip) for (const c of gruppo) voti.set(nome(c), { tieni: true, voto: 5, ordine: 5, soggetto: scene[c.scena].soggetto }); // occhio non disponibile: si va con la ricerca
   }
   // OGNI CLIP UNA VOLTA SOLA tra tutti i reel (prenotazione atomica, 45 giorni) e UN SOGGETTO UNA VOLTA SOLA dentro il reel
   const scelte = [], soggetti = new Set();
@@ -892,7 +892,7 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
     for (const [k] of scene.entries()) {
       if (scelte.length >= quante) break;
       const buone = daGuardare.filter((c) => c.scena === k && !c.presa && voti.get(nome(c))?.tieni && Number(voti.get(nome(c)).voto) >= (giro ? 6 : 5))
-        .sort((a, b) => Number(voti.get(nome(b)).voto) - Number(voti.get(nome(a)).voto));
+        .sort((a, b) => Number(voti.get(nome(b)).ordine) - Number(voti.get(nome(a)).ordine));
       for (const c of buone) {
         if (soggetti.has(sog(c)) && sog(c)) continue;
         if (!(await prenota(c))) continue;
@@ -902,7 +902,7 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
   }
   scelte.sort((a, b) => a.scena - b.scena);
   let fatte = scelte.map((c) => ({ nome: `${c.fonte}_${c.id}.mp4`, url: c.url, durata: c.durata, scena: `${c.scena + 1}. ${scene[c.scena].titolo}: ${scene[c.scena].vedo}`.slice(0, 160) }));
-  await log(env, lavoroId, 'regia', `🎞 clip d'archivio (Pixabay${pxKey ? ' + Pexels' : ''}): ${scene.length} scene, ${cand.length} clip trovate, ${guardate} guardate, ${scelte.length} tenute (${scelte.map((c) => scene[c.scena].titolo).join(' · ').slice(0, 260)})${errori.length ? ' · errori: ' + [...new Set(errori)].join(', ') : ''}`, scelte.length >= 6 ? 'info' : 'warn');
+  await log(env, lavoroId, 'regia', `🎞 clip d'archivio (Pixabay${pxKey ? ' + Pexels' : ''}): ${scene.length} scene, ${cand.length} clip trovate, ${guardate} guardate, ${[...voti.values()].filter((x) => x.tieni).length} promosse dall'occhio (${[...voti.values()].filter((x) => x.tieni && x.voto >= 5).length} con voto da 5 in su), ${scelte.length} tenute (${scelte.map((c) => scene[c.scena].titolo).join(' · ').slice(0, 260)})${errori.length ? ' · errori: ' + [...new Set(errori)].join(', ') : ''}`, scelte.length >= 6 ? 'info' : 'warn');
   // meno di 9 clip non fanno un reel di 40 s senza ripetizioni: secondo giro con scene nuove (una volta sola)
   if (!giaPrese.length && fatte.length && fatte.length < Math.min(9, quante)) {
     const altre = await clipLibere(env, cfg, prompt, quante - fatte.length, usate, lavoroId, fatte).catch(() => []);
