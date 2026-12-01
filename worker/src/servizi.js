@@ -381,11 +381,22 @@ export async function youtubeDettagli(cfg, ids, durataMax = 9999) {
       out.push({
         piattaforma: 'youtube', id: v.id, url: `https://www.youtube.com/watch?v=${v.id}`, video_url: null,
         titolo: sn.title || '', autore: sn.channelTitle || '', views: +st.viewCount || 0, likes: +st.likeCount || 0,
-        commenti: +st.commentCount || 0, condivisioni: 0, durata, data: sn.publishedAt || '',
+        commenti: +st.commentCount || 0, condivisioni: 0, durata, data: sn.publishedAt || '', canale: sn.channelId || '',
       });
     }
   }
-  return out;
+  // REGOLA DI JOHNNY (1 dic 2026): si studiano SOLO Shorts di profili grandi, sopra i 60.000 iscritti (ISCRITTI_MIN). Un video con tante
+  // visualizzazioni su un canale piccolo è spesso un caso o un contenuto fuori settore: non è un modello di montaggio.
+  const minimo = Number(cfg.ISCRITTI_MIN ?? 60000) || 0;
+  if (!minimo || !out.length) return out;
+  const iscritti = new Map(), canali = [...new Set(out.map((v) => v.canale).filter(Boolean))];
+  for (let i = 0; i < canali.length; i += 50) {
+    const r = await richiesta(`https://www.googleapis.com/youtube/v3/channels?part=statistics&id=${canali.slice(i, i + 50).join(',')}&key=${cfg.YOUTUBE_API_KEY}`);
+    if (r.status !== 200) return out; // il controllo non è riuscito: meglio i video non filtrati che nessun riferimento
+    for (const c of (await r.json()).items || []) iscritti.set(c.id, c.statistics?.hiddenSubscriberCount ? 0 : +c.statistics?.subscriberCount || 0);
+  }
+  for (const v of out) v.iscritti = iscritti.get(v.canale) || 0;
+  return out.filter((v) => v.iscritti >= minimo);
 }
 
 // ------------------------------------------------------------------ Apify (TikTok / Instagram)

@@ -48,7 +48,7 @@ export async function log(env, lavoroId, agente, messaggio, livello = 'info') {
 }
 
 export const CHIAVI_SEGRETE = ['ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'YOUTUBE_API_KEY', 'APIFY_TOKEN', 'GITHUB_TOKEN', 'HEYGEN_API_KEY', 'PEXELS_API_KEY', 'PIXABAY_API_KEY', 'COVERR_API_KEY'];
-export const CHIAVI_OPZIONI = ['CLAUDE_MODEL', 'CLAUDE_MODEL_LIGHT', 'APIFY_TIKTOK_ACTOR', 'APIFY_INSTAGRAM_ACTOR', 'NUM_RIFERIMENTI', 'DURATA_MAX', 'MESI_RICERCA', 'HEYGEN_AVATAR', 'HEYGEN_VOCE', 'HEYGEN_DOLLARI_MINUTO', 'HEYGEN_SCENE_MESE', 'ZERO_SPESA', 'COSTI_FISSI', 'CAMBIO_USD_EUR', 'IG_CLIENTE_ID'];
+export const CHIAVI_OPZIONI = ['CLAUDE_MODEL', 'CLAUDE_MODEL_LIGHT', 'APIFY_TIKTOK_ACTOR', 'APIFY_INSTAGRAM_ACTOR', 'NUM_RIFERIMENTI', 'DURATA_MAX', 'MESI_RICERCA', 'HEYGEN_AVATAR', 'HEYGEN_VOCE', 'HEYGEN_DOLLARI_MINUTO', 'HEYGEN_SCENE_MESE', 'ZERO_SPESA', 'ISCRITTI_MIN', 'COSTI_FISSI', 'CAMBIO_USD_EUR', 'IG_CLIENTE_ID'];
 
 // configurazione: i segreti di Cloudflare hanno la precedenza su quelli salvati dalla pagina Impostazioni
 export async function configurazione(env) {
@@ -62,7 +62,7 @@ export async function configurazione(env) {
     GEMINI_MODELS: String(v('GEMINI_MODELS', 'gemini-3.6-flash,gemini-3-flash-preview')).split(',').map((s) => s.trim()).filter(Boolean),
     APIFY_TIKTOK_ACTOR: v('APIFY_TIKTOK_ACTOR', 'clockworks/tiktok-scraper'),
     APIFY_INSTAGRAM_ACTOR: v('APIFY_INSTAGRAM_ACTOR', 'apify/instagram-scraper'),
-    NUM_RIFERIMENTI: Number(v('NUM_RIFERIMENTI', 9)), DURATA_MAX: Number(v('DURATA_MAX', 90)),
+    NUM_RIFERIMENTI: Number(v('NUM_RIFERIMENTI', 9)), DURATA_MAX: Number(v('DURATA_MAX', 90)), ISCRITTI_MIN: Number(v('ISCRITTI_MIN', 60000)),
     MESI_RICERCA: Number(v('MESI_RICERCA', 18)), FPS_ANALISI: Number(v('FPS_ANALISI', 4)),
     HEYGEN_DOLLARI_MINUTO: v('HEYGEN_DOLLARI_MINUTO', '1'), HEYGEN_SCENE_MESE: v('HEYGEN_SCENE_MESE', '12'), ZERO_SPESA: v('ZERO_SPESA', 'si'), COSTI_FISSI: v('COSTI_FISSI', 'Cloudflare Workers Paid:5,Apify (piano gratuito):0'), CAMBIO_USD_EUR: v('CAMBIO_USD_EUR', '0.86'), IG_CLIENTE_ID: v('IG_CLIENTE_ID', '3'), FORMATO_FEED: v('FORMATO_FEED', '4:5'), AUTO_PROGRAMMA: v('AUTO_PROGRAMMA', 'si'), PROFILO_DIRETTO: v('PROFILO_DIRETTO', 'no'),
     _rec: env, _salvate: salvate, _env: Object.fromEntries(CHIAVI_SEGRETE.map((k) => [k, !!env[k]])),
