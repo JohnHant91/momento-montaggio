@@ -1051,16 +1051,16 @@ export async function ritiraHeygen(env, cfg, L) {
 // MUSICA DA COVERR (dic 2026): brani con licenza per uso commerciale presi dall'accesso ufficiale. Una richiesta sola per reel,
 // l'elenco resta in memoria un giorno (così la domanda al cervello non cambia tra un tentativo e l'altro).
 export async function braniCoverr(env, cfg, lavoroId, testo) {
-  const k = env.COVERR_API_KEY || cfg.COVERR_API_KEY; if (!k) return [];
+  const k = env.COVERR_API_KEY || cfg.COVERR_API_KEY;
   const mem = 'musica-coverr-' + lavoroId, gia = await env.VIDEO.get(mem); if (gia) return J(gia, []);
   const t = String(testo || '').toLowerCase();
   const q = /natal|christmas|xmas/.test(t) ? 'christmas' : /ristorant|pizz|cibo|food|cucina|chef|aperitiv|bar /.test(t) ? 'upbeat' : /b&b|bnb|hotel|relax|spa|vacanz|casa vacanz/.test(t) ? 'calm' : /matrimon|wedding|famigl|ricord|emozion|shooting|ritratt/.test(t) ? 'emotional' : /palestra|sport|fitness|energia/.test(t) ? 'energetic' : 'cinematic';
   const out = [];
-  try {
+  if (k && !(await env.VIDEO.get('coverr-pausa'))) try {
     const r = await fetch('https://api.coverr.co/audios?' + new URLSearchParams({ query: q, page_size: '30' }), { headers: { 'x-api-key': k } });
-    if (!r.ok) { await log(env, lavoroId, 'regista', `⚠️ musica da Coverr non disponibile (${r.status})`, 'warn'); return []; }
-    let hits = (await r.json()).hits || [];
-    if (!hits.length) { // la ricerca per parola non trova niente: i più ascoltati del catalogo
+    if (!r.ok) await log(env, lavoroId, 'regista', `⚠️ musica da Coverr non disponibile (${r.status})`, 'warn');
+    let hits = r.ok ? (await r.json()).hits || [] : [];
+    if (r.ok && !hits.length) { // la ricerca per parola non trova niente: i più ascoltati del catalogo
       const r2 = await fetch('https://api.coverr.co/audios?' + new URLSearchParams({ page_size: '30' }), { headers: { 'x-api-key': k } });
       if (r2.ok) hits = (await r2.json()).hits || [];
     }
@@ -1071,7 +1071,7 @@ export async function braniCoverr(env, cfg, lavoroId, testo) {
       out.push({ id: String(a.id), titolo: String(a.title || a.name || '').slice(0, 60), umore: [...(a.moods || []), ...(a.genres || [])].map((x) => x?.name || x?.title || x).filter((x) => typeof x === 'string').slice(0, 5).join(', '), tempo: String(a.tempo || ''), durata: Math.round(dur), url: a.urls[tipo], file: tipo });
     }
     await log(env, lavoroId, 'regista', `🎵 Coverr, ricerca "${q}": ${hits.length} brani, ${out.length} scaricabili${hits.length && !out.length ? ` (questa chiave non riceve i link dei brani; link presenti: ${Object.entries(primo.urls || {}).filter(([, u]) => u).map(([n]) => n).join(',') || 'nessuno'}, durata ${primo.duration ?? '?'})` : ''}`, out.length ? 'info' : 'warn');
-  } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; return []; }
+  } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; }
   // MUSICA LIBERA DA OPENVERSE (1 dic 2026): la cartella Musica dell'archivio è vuota e Coverr non consegna brani con la chiave gratuita.
   // Openverse cerca tra i brani di pubblico dominio (licenza CC0: uso commerciale libero, senza obbligo di citare l'autore). Nessuna chiave.
   if (!out.length) try {
