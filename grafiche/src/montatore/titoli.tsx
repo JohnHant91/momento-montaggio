@@ -155,7 +155,13 @@ export const Titolo: React.FC<TitoloProps> = (T) => {
         opacity: 1 - uscita }}>
         {/* Bibbia, punto 11: sfumatura scura leggera dietro il testo, così non si perde sul soggetto */}
         {/* la sfumatura scura dietro il testo è stata tolta: sugli sfondi chiari si vedeva come una macchia grigia (reel 30). La leggibilità la dà l'ombra del testo */}
-        <div style={{ position: "relative", zIndex: 1, maxWidth: "100%" }}>{corpo}</div></div>
+        <div style={{ position: "relative", zIndex: 1, maxWidth: "100%" }}>{corpo}
+          {/* SECONDA RIGA ("sotto"): la disegnavano solo 4 stili su 15; con gli altri spariva. Nel reel di Natale la seconda frase del
+              gancio ("Ricorderai chi c'era.") era lì e non è mai comparsa: il revisore l'ha bocciato due volte per questo */}
+          {T.sotto && !["rotazione", "numero", "etichetta", "blur", undefined, ""].includes(T.stile as any) && ["anima", "sale", "evidenziatore", "macchina", "hyper", "scintille", "aurora", "impatto", "comic", "flip3d", "ombra"].includes(String(T.stile)) ? (
+            <div style={{ ...base, fontSize: Math.round(fs * 0.78), marginTop: 14, textAlign: "center", opacity: interpolate(f, [10, 20], [0, 1], clamp) }}>{T.sotto}</div>
+          ) : null}
+        </div></div>
     </AbsoluteFill>
   );
 };

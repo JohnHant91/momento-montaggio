@@ -1264,6 +1264,26 @@ almeno metà dei pezzi da clip diverse o da momenti diversi delle stesse clip (l
       // e a 0,5 s si leggeva «QUANTI…»), tutta insieme, con un'entrata breve; resta almeno 2,5 s
       const g = piano.titoli.find((t) => Number(t.da) < 1.5);
       if (g) { g.da = 0; g.unita = 'riga'; if (!g.animazione || /lung|rimbalzo/.test(g.animazione)) g.animazione = 'dissolvi_su'; if (g.stile === 'macchina') g.stile = 'impatto'; g.a = Math.max(Number(g.a) || 0, 2.5); g.gancio = true; if (!g.posizione || g.posizione === 'centro') g.posizione = 'alto'; } // in alto: non copre mani e soggetto
+      // IL GANCIO APPROVATO VA SCRITTO INTERO (reel di Natale, bocciato due volte dal revisore: si leggeva "Tra vent'anni non ricorderai il
+      // regalo." e la seconda frase "Ricorderai chi c'era." non compariva mai). Se nella richiesta il gancio tra virgolette ha una frase
+      // dopo quella a schermo e nessun titolo la porta, entra subito dopo il gancio, sulla seconda immagine.
+      if (g) {
+        const nn = (x) => String(x || '').toLowerCase().replace(/[^a-zàèéìòù0-9]+/g, ' ').trim();
+        const gt = nn(g.testo); let seconda = null;
+        if (gt.length >= 8) for (const mm of String(L.prompt || '').matchAll(/["«“]([^"»”\n]{12,220})["»”]/g)) {
+          const frasi = mm[1].split(/(?<=[.!?])\s+/).map((x) => x.trim()).filter(Boolean);
+          const i = frasi.findIndex((f) => nn(f) === gt || (nn(f).length >= 8 && (nn(f).startsWith(gt) || gt.startsWith(nn(f)))));
+          if (i >= 0 && frasi[i + 1] && nn(frasi[i + 1]).length >= 6 && !gt.includes(nn(frasi[i + 1]))) { seconda = frasi[i + 1]; break; }
+        }
+        // se il regista l'ha già messa come seconda riga del gancio ("sotto") va bene così: ora il montatore la disegna in ogni stile
+        if (seconda && !piano.titoli.some((t) => nn(t.testo).includes(nn(seconda)) || nn(t.sotto).includes(nn(seconda)))) {
+          const da = Math.round((Number(g.a) + 0.25) * 100) / 100;
+          for (const t of piano.titoli) if (t !== g && Number(t.da) < da + 2.4) { const sposta = da + 2.6 - Number(t.da); t.da = Math.round((Number(t.da) + sposta) * 100) / 100; t.a = Math.round((Number(t.a) + sposta) * 100) / 100; }
+          piano.titoli.push({ ...g, testo: seconda.slice(0, 80), da, a: da + 2.4, gancio: false });
+          piano.titoli.sort((x, y) => Number(x.da) - Number(y.da));
+          note.push('gancio completato con la seconda frase approvata');
+        }
+      }
     }
     const st0 = S2.find((x) => x.testo)?.testo; let scr = 0;
     S2.forEach((x, k) => {
