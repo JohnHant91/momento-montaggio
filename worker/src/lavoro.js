@@ -1116,6 +1116,12 @@ almeno metà dei pezzi da clip diverse o da momenti diversi delle stesse clip (l
   const riserve = motore !== 'montatore' ? [] : tutte.map((c, i) => ({ c, i })).filter(({ c, i }) => c?.stato === 'fatto' && !eImm(c) && !usate.has(i) && (Number(c.tecnico?.durata_sec) || 0) >= 1.5)
     .slice(0, 6).map(({ c, i }) => ({ clip: i, ...sorg(c), nome: c.nome, durata_clip: Number(c.tecnico?.durata_sec) || null }));
   let logoArch = L.fonte === 'archivio' ? await A.logoCliente(env, L.pcloud).catch(__att(() => null)) : null;
+  // il logo per la chiusura si cerca SEMPRE dal nome del cliente scritto nella richiesta, anche senza copertina (reel 30: niente logo
+  // perché la ricerca stava solo dentro il blocco della copertina)
+  if (!logoArch && !avatar) {
+    const nomeLg = L.fonte === 'archivio' && /^Clienti\//.test(L.pcloud || '') ? L.pcloud.split('/')[1] : (await A.clienteDalTesto(env, L.prompt).catch(__att(() => null)));
+    if (nomeLg) logoArch = await A.logoCliente(env, 'Clienti/' + nomeLg).catch(__att(() => null));
+  }
   // copertina: stile YouTube per il profilo di Johnny, stile del cliente (ricavato dai suoi esempi) per i clienti
   if (cop) {
     const profilo = avatar || /profilo instagram|mio profilo|per il mio profilo/i.test(L.prompt || '');
