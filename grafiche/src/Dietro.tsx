@@ -246,14 +246,14 @@ const Codice: React.FC<{ d: any; pal: Palette }> = ({ d, pal }) => {
   const { fps, durationInFrames: dur } = useVideoConfig();
   const s = spring({ frame: f, fps, config: molle.snappy });
   const usc = interpolate(f, [dur - 8, dur], [0, 1], clamp);
-  const righe: string[] = [d.comando, ...(d.righe || [])].filter(Boolean).map((x: any) => String(x).slice(0, 46)).slice(0, 6);
+  const righe: string[] = [d.comando, ...(d.righe || [])].filter(Boolean).map((x: any) => String(x).slice(0, 40)).slice(0, 6);
   const tot = righe.join("").length, scritti = Math.floor(interpolate(f, [6, Math.max(20, Math.min(dur - 14, tot * 1.1))], [0, tot], clamp));
   let resto = scritti;
   return (
     <div style={{ position: "absolute", left: 0, right: 0, top: 150, background: "rgba(10,12,22,.96)", padding: "26px 40px 34px", transform: `translateY(${(1 - s) * -420}px)`, opacity: 1 - usc, borderBottom: `4px solid ${pal.accento}` }}>
       <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>{["#FF5F57", "#FEBC2E", "#28C840"].map((c) => <i key={c} style={{ width: 18, height: 18, borderRadius: 9, background: c }} />)}</div>
       {righe.map((r, i) => { const n = Math.max(0, Math.min(r.length, resto)); resto -= n; return (
-        <div key={i} style={{ fontFamily: "ui-monospace, Menlo, monospace", fontSize: 32, lineHeight: 1.5, color: i === 0 ? pal.accento : "#E8ECF4", whiteSpace: "pre", minHeight: 48 }}>{r.slice(0, n)}{n > 0 && n < r.length ? "▍" : ""}</div>); })}
+        <div key={i} style={{ fontFamily: "ui-monospace, Menlo, monospace", fontSize: 38, lineHeight: 1.5, color: i === 0 ? pal.accento : "#E8ECF4", whiteSpace: "pre", minHeight: 48 }}>{r.slice(0, n)}{n > 0 && n < r.length ? "▍" : ""}</div>); })}
     </div>
   );
 };
