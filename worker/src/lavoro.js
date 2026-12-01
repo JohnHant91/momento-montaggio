@@ -1098,7 +1098,13 @@ almeno metà dei pezzi da clip diverse o da momenti diversi delle stesse clip (l
     tinta: /^#[0-9a-f]{6}$/i.test(p.look_reel?.tinta || '') ? p.look_reel.tinta : null, tinta_forza: Math.min(0.4, Math.max(0, Number(p.look_reel?.tinta_forza ?? 0.18))) };
   // qualsiasi Google Font per nome (il motore grafico lo scarica al render); i 5 di casa restano il ripiego
   const fontOk = (x) => typeof x === 'string' && /^[A-Za-z0-9 ]{2,40}$/.test(x.trim()) ? x.trim() : null;
-  const fontReel = motore !== 'montatore' ? null : { titoli: fontOk(p.font_reel?.titoli) || 'montserrat', testo: fontOk(p.font_reel?.testo) || 'montserrat' };
+  // FONT DEI TITOLI LEGGIBILI SUL TELEFONO (1 dic 2026: nel reel di Natale il regista aveva scelto Cormorant Garamond, sottile ed elegante
+  // sulla carta ma quasi illeggibile su un video; Johnny: "font bruttissimi"). I titoli usano solo caratteri pieni: se il regista ne
+  // chiede uno sottile, un serif diventa Playfair Display (nero, elegante) e il resto Montserrat.
+  const FONT_FORTI = /^(montserrat|playfair display|dm serif display|bebas neue|anton|oswald|poppins|archivo black|abril fatface|league spartan|inter|fraunces|bodoni moda|rubik|sora|outfit)$/i;
+  const fontForte = (x) => { const f = fontOk(x); if (!f) return 'montserrat'; if (FONT_FORTI.test(f)) return f; return /serif|garamond|cormorant|bodoni|didot|caslon|baskerville|lora|merriweather|libre|italiana|cinzel|prata|marcellus/i.test(f) ? 'Playfair Display' : 'montserrat'; };
+  const fontReel = motore !== 'montatore' ? null : { titoli: fontForte(p.font_reel?.titoli), testo: fontForte(p.font_reel?.testo) };
+  if (motore === 'montatore') for (const t of p.titoli || []) if (t?.font) t.font = fontForte(t.font);
   if (motore === 'montatore' && p.sottotitoli) p.sottotitoli = { ...p.sottotitoli, stile: STILI_SOTT.includes(p.sottotitoli.stile) ? p.sottotitoli.stile : 'box' };
   // clip di riserva: le altre clip video del girato, così il montatore sostituisce un pezzo che trema con un'altra
   // ripresa dello stesso momento (la più vicina nell'ordine di ripresa) invece di montarlo mosso
