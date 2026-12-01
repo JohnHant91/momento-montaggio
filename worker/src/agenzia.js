@@ -837,9 +837,10 @@ export async function clipLibere(env, cfg, prompt, quante = 14, usate = new Set(
   const key = env.PIXABAY_API_KEY || cfg.PIXABAY_API_KEY; if (!key && !(env.COVERR_API_KEY || cfg.COVERR_API_KEY)) return [];
   if (giaPrese.length) prompt = String(prompt).slice(0, 3000) + '\n\nSCENE GIÀ TROVATE (NON ripeterle, scrivi scene e soggetti NUOVI che completano il racconto): ' + giaPrese.map((x) => x.scena).join(' | ');
   const q = await S.claude(cfg, 'Sei il regista e direttore della fotografia di AGENZIA MOMENTO AI. Scrivi lo storyboard di un reel da montare con clip video d\'archivio libere.',
-    `REEL DA FARE:\n${String(prompt).slice(0, 3500)}\n\nScrivi 10 SCENE nell'ordine del racconto: la 1 è il gancio della proposta approvata, l'ultima la chiusura. Ogni scena mostra un SOGGETTO DIVERSO dalle altre (mai due scene con lo stesso oggetto: al massimo UNA con candele o luci). Devono raccontare PERSONE e VITA, non solo oggetti: mani che fanno qualcosa, persone di spalle o da lontano, tavola apparecchiata, cucina, abbracci, bambini di spalle, animali, casa, strada; le persone si possono vedere anche in volto (famiglie, nonni, coppie, amici), meglio in momenti naturali e non in posa. Solo cose che esistono davvero negli archivi video gratuiti.
-Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve vedere, una riga", "soggetto": "una parola", "ricerche": ["2 ricerche in INGLESE di 2-3 parole, la seconda più generica"]}]}`, { maxTokens: 1200 }).catch(__att(async (e) => { await log(env, lavoroId, 'regia', '⚠️ storyboard delle clip non riuscito: ' + String(e.message || e).slice(0, 260), 'warn'); return { scene: [] }; }));
-  const scene = (q.scene || []).filter((x) => x?.ricerche?.length).slice(0, 10);
+    `REEL DA FARE:\n${String(prompt).slice(0, 3500)}\n\nScrivi 14 SCENE nell'ordine del racconto: la 1 è il gancio della proposta approvata, l'ultima la chiusura. Ogni scena mostra un SOGGETTO DIVERSO dalle altre (mai due scene con lo stesso oggetto: al massimo UNA con candele o luci). Devono raccontare PERSONE e VITA, non solo oggetti: mani che fanno qualcosa, persone di spalle o da lontano, tavola apparecchiata, cucina, abbracci, bambini di spalle, animali, casa, strada; le persone si possono vedere anche in volto (famiglie, nonni, coppie, amici), meglio in momenti naturali e non in posa. Solo cose che esistono davvero negli archivi video gratuiti.
+COSA ESISTE DAVVERO NEGLI ARCHIVI GRATUITI (visto guardando le anteprime, 1 dic 2026): si trovano bene dettagli e oggetti (regali, palline, biscotti, candele, tavola apparecchiata), mani, animali di casa, coppie, un genitore con un figlio, nonna e nipote in cucina, brindisi, neve e strade illuminate. NON si trovano quasi mai scene precise con tante persone e un'azione particolare ("il nonno legge ai nipoti sul divano", "la famiglia ride a tavola a Natale"): cercarle riporta scimmie, cigni e panorami. Scrivi quindi scene SEMPLICI, un soggetto e un gesto, che si possano cercare con due parole.
+Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve vedere, una riga", "soggetto": "una parola", "ricerche": ["3 ricerche in INGLESE: la prima di 2-3 parole, la seconda di 2 parole diverse dalla prima, la terza UNA sola parola (il soggetto)"]}]}`, { maxTokens: 1200 }).catch(__att(async (e) => { await log(env, lavoroId, 'regia', '⚠️ storyboard delle clip non riuscito: ' + String(e.message || e).slice(0, 260), 'warn'); return { scene: [] }; }));
+  const scene = (q.scene || []).filter((x) => x?.ricerche?.length).slice(0, 14);
   const cand = [], visti = new Set(), errori = [];
   const pausa = (ms) => new Promise((z) => setTimeout(z, ms));
   // Pixabay limita le richieste ravvicinate (429): una ricerca alla volta, distanziate, fino a 3 tentativi
@@ -917,12 +918,15 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
   else {
     for (const [k, sc] of scene.entries()) {
       if (k) await pausa(600);
-      if ((await cerca(sc.ricerche[0], k)) < 3 && sc.ricerche[1]) { await pausa(600); await cerca(sc.ricerche[1], k); }
+      // sempre due ricerche per scena (più scelta per l'occhio); la terza, di una parola, solo se la scena ha ancora poche clip
+      let trovate = await cerca(sc.ricerche[0], k);
+      if (sc.ricerche[1]) { await pausa(600); trovate += await cerca(sc.ricerche[1], k); }
+      if (trovate < 6 && sc.ricerche[2]) { await pausa(600); await cerca(sc.ricerche[2], k); }
     }
     if (memCand && cand.length) await env.VIDEO.put(memCand, JSON.stringify(cand), { expirationTtl: 6 * 3600 });
   }
   // l'occhio guarda fino a 5 anteprime per scena e le vota sulla scena a cui servono
-  const daGuardare = scene.flatMap((_, k) => cand.filter((c) => c.scena === k).sort((a, b) => (a.morbida ? 1 : 0) - (b.morbida ? 1 : 0)).slice(0, 6));
+  const daGuardare = scene.flatMap((_, k) => cand.filter((c) => c.scena === k).sort((a, b) => (a.morbida ? 1 : 0) - (b.morbida ? 1 : 0)).slice(0, 8));
   const nome = (c) => 'clip-' + c.fonte + '-' + c.id;
   const voti = new Map(); let guardate = 0, attesaOcchio = null;
   for (let g = 0; g < daGuardare.length; g += 25) {
@@ -937,7 +941,12 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
     // VOTI TUTTI UGUALI = l'occhio non ha guardato (è successo il 1 dic: fogli non arrivati, 33 clip tutte a 5, e nel reel di Natale
     // sono finite una sigaretta, un vulcano e un disegno). Una risposta così non vale: nessuna clip passa e lo si scrive nel registro.
     const cieco = (v?.clip || []).length >= 6 && new Set((v.clip || []).map((x) => Number(x.voto))).size === 1;
-    if (cieco) { await log(env, lavoroId, 'regia', `⚠️ l'occhio ha dato lo stesso voto a ${v.clip.length} anteprime: non le ha guardate davvero, non ne tengo nessuna`, 'warn'); for (const x of v.clip) x.vietata = true; }
+    if (cieco) { // la risposta finta non resta in memoria: la domanda torna in coda con la nota, e il reel aspetta voti veri
+      await log(env, lavoroId, 'regia', `⚠️ l'occhio ha dato lo stesso voto a ${v.clip.length} anteprime: non le ha guardate davvero, gliele rimando`, 'warn');
+      const rifatta = await S.cervelloRifai(cfg, v._chiave, 'Hai dato lo stesso voto a tutte le anteprime: vuol dire che non le hai guardate. Apri i fogli e vota ogni anteprima per quello che mostra davvero. Se i fogli non arrivano NON rispondere: lascia la richiesta in attesa.').catch(() => false);
+      if (rifatta) { attesaOcchio = new Error('ATTESA_CERVELLO: voti da rifare'); continue; }
+      for (const x of v.clip) x.vietata = true;
+    }
     for (const x of v?.clip || []) x.tieni = x.vietata !== true && x.vietata !== 'true';
     for (const x of v?.clip || []) { const c = gruppo.find((y) => nome(y) === x.nome); voti.set(x.nome, { ...x, voto: Number(x.voto || 0), ordine: Number(x.voto || 0) - (c?.morbida ? 1.5 : 0) }); }
     // l'occhio gratuito a volte non risponde o salta delle anteprime: una clip NON giudicata resta in gara con voto 5 (la ricerca
@@ -1050,13 +1059,18 @@ export async function braniCoverr(env, cfg, lavoroId, testo) {
   try {
     const r = await fetch('https://api.coverr.co/audios?' + new URLSearchParams({ query: q, page_size: '30' }), { headers: { 'x-api-key': k } });
     if (!r.ok) { await log(env, lavoroId, 'regista', `⚠️ musica da Coverr non disponibile (${r.status})`, 'warn'); return []; }
-    const hits = (await r.json()).hits || [];
+    let hits = (await r.json()).hits || [];
+    if (!hits.length) { // la ricerca per parola non trova niente: i più ascoltati del catalogo
+      const r2 = await fetch('https://api.coverr.co/audios?' + new URLSearchParams({ page_size: '30' }), { headers: { 'x-api-key': k } });
+      if (r2.ok) hits = (await r2.json()).hits || [];
+    }
+    const primo = hits[0] || {};
     for (const a of hits) {
       const tipo = ['masterDownload', 'previewDownload', 'preview'].find((z) => /^https:\/\//.test(a.urls?.[z] || '')), dur = Number(a.duration) || 0;
       if (!a.id || !tipo || dur < 30 || dur > 400) continue;
       out.push({ id: String(a.id), titolo: String(a.title || a.name || '').slice(0, 60), umore: [...(a.moods || []), ...(a.genres || [])].map((x) => x?.name || x?.title || x).filter((x) => typeof x === 'string').slice(0, 5).join(', '), tempo: String(a.tempo || ''), durata: Math.round(dur), url: a.urls[tipo], file: tipo });
     }
-    await log(env, lavoroId, 'regista', `🎵 Coverr, ricerca "${q}": ${hits.length} brani, ${out.length} scaricabili${hits.length && !out.length ? ' (questa chiave non riceve i link dei brani)' : ''}`, out.length ? 'info' : 'warn');
+    await log(env, lavoroId, 'regista', `🎵 Coverr, ricerca "${q}": ${hits.length} brani, ${out.length} scaricabili${hits.length && !out.length ? ` (questa chiave non riceve i link dei brani; link presenti: ${Object.entries(primo.urls || {}).filter(([, u]) => u).map(([n]) => n).join(',') || 'nessuno'}, durata ${primo.duration ?? '?'})` : ''}`, out.length ? 'info' : 'warn');
   } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; return []; }
   out.sort((a, b) => a.id.localeCompare(b.id));
   if (out.length) await env.VIDEO.put(mem, JSON.stringify(out), { expirationTtl: 86400 });

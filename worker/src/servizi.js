@@ -78,7 +78,7 @@ export async function cervello(cfg, tipo, sistema, messaggio, immagini = [], jso
   if (r?.stato === 'fatto') {
     await registra(cfg, 'cervello', 'claude-abbonamento', {}, 0);
     if (!json) return r.risposta;
-    try { return estraiJson(r.risposta); } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; // risposta non leggibile: torna in coda con la nota, Claude la riscrive
+    try { const o = estraiJson(r.risposta); if (o && typeof o === 'object' && !Array.isArray(o)) Object.defineProperty(o, '_chiave', { value: chiave, enumerable: false }); return o; } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; // risposta non leggibile: torna in coda con la nota, Claude la riscrive
       await env.DB.prepare("UPDATE cervello SET stato='attesa', nota=? WHERE chiave=?").bind('La risposta precedente non era JSON valido: ' + String(e.message).slice(0, 200), chiave).run();
     }
   } else if (!r) {
@@ -86,6 +86,13 @@ export async function cervello(cfg, tipo, sistema, messaggio, immagini = [], jso
       .bind(chiave, tipo, String(cfg._chi?.agente || cfg._chi?.area || ''), sistema, messaggio, JSON.stringify(immagini.map((x) => ({ cosa: x.cosa, url: x.url || null }))), json ? 1 : 0, new Date().toISOString()).run();
   }
   throw new Error('ATTESA_CERVELLO: decisione in coda per Claude (abbonamento), riparto da solo appena risponde');
+}
+
+// una risposta del cervello che non vale (es. voti dati senza guardare) torna in coda con il motivo
+export async function cervelloRifai(cfg, chiave, nota) {
+  if (!chiave || !cfg?._rec?.DB) return false;
+  const r = await cfg._rec.DB.prepare("UPDATE cervello SET stato='attesa', nota=? WHERE chiave=? AND (nota IS NULL OR nota NOT LIKE 'Hai dato lo stesso voto%')").bind(String(nota).slice(0, 400), chiave).run();
+  return !!r?.meta?.changes; // una sola volta per domanda: se anche la seconda risposta è finta non si resta in un giro infinito
 }
 
 export async function claude(cfg, sistema, messaggio, { maxTokens = 8000, json = true } = {}) {
