@@ -1399,10 +1399,11 @@ class MontatoreCompleto(TalkingHead):
         minimo = float(self.p.get("durata_minima") or 0)
         if self.p.get("clip_una_volta") and segmenti:
             # clip d'archivio, ognuna una volta sola: la durata la decide il numero di clip (circa 3,4 s l'una), non il minimo di 40 s
-            minimo = min(minimo, max(12.0, round(len(segmenti) * 3.4, 1))) if minimo else 0
-            for x in segmenti:  # e nessun pezzo resta più lungo di 4,2 s anche se il regista lo aveva chiesto
-                if float(x["durata"]) > 4.2 and not x.get("in_bloccato"):
-                    x["durata"] = 4.2
+            minimo = min(minimo, max(12.0, round(len(segmenti) * 2.4, 1))) if minimo else 0
+            for k, x in enumerate(segmenti):  # nessun pezzo oltre 3 s (l'ultimo 3,6: porta il cartello finale), anche se il regista lo aveva chiesto
+                tetto_p = 3.6 if k == len(segmenti) - 1 else 3.0
+                if float(x["durata"]) > tetto_p and not x.get("in_bloccato"):
+                    x["durata"] = tetto_p
         if not minimo or not segmenti or all(x.get("in_bloccato") for x in segmenti):
             return
         tot = lambda: sum(float(x["durata"]) for x in segmenti)
@@ -1437,7 +1438,7 @@ class MontatoreCompleto(TalkingHead):
                 break
             tetto = 6.5 if giro < 6 else 8.0
             if self.p.get("clip_una_volta"):
-                tetto = 3.8  # clip d'archivio: un'immagine ferma oltre 4 s annoia (reel 30: pezzi da 5-7 s). Meglio un reel più corto
+                tetto = 3.0  # clip d'archivio: ritmo veloce, un cambio ogni 2-3 secondi (regola di Johnny). Meglio un reel più corto
             mossi = False
             for x in segmenti:
                 d = min(spazio(x), tetto - float(x["durata"]), 1.0, minimo - tot())
