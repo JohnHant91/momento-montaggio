@@ -58,7 +58,17 @@ import { registra, daUsage } from './consumi.js';
 export const senzaPensiero = (modello) => /sonnet-5-5/.test(modello || '') ? { thinking: { type: 'between_tools' } }
   : /haiku-5-5|sonnet-5(?!-)|opus-5(?!-)/.test(modello || '') ? { thinking: { type: 'disabled' } } : {};
 
+// ZERO SPESA (dic 2026, decisione di Johnny: "non spenderò più 1 euro"). Di base TUTTO il lavoro dell'agenzia gira su servizi
+// gratuiti: i testi e la visione li fa Gemini (piano gratuito, senza fatturazione), niente Claude a pagamento, niente HeyGen,
+// niente Apify, niente ricerche web a pagamento. Si torna ai servizi a pagamento solo mettendo ZERO_SPESA = no in Impostazioni.
+export const zeroSpesa = (cfg) => String(cfg?.ZERO_SPESA ?? 'si') !== 'no';
+
 export async function claude(cfg, sistema, messaggio, { maxTokens = 8000, json = true } = {}) {
+  if (zeroSpesa(cfg)) {
+    const out = await geminiGenera(cfg, [{ text: sistema }, { text: messaggio }], { testo: !json });
+    await registra(cfg, 'gemini', cfg.GEMINI_MODELS[0] || 'gemini', {}, 0);
+    return out;
+  }
   if (!cfg.ANTHROPIC_API_KEY) throw new Error('manca la chiave Claude (Impostazioni)');
   // in streaming (le risposte lunghe non vanno in timeout). Se la risposta non ci sta NON si ricomincia da capo
   // (si ripagava tutto lo scritto): Claude continua da dove si era fermato, fino a 2 volte.
@@ -110,6 +120,7 @@ export async function geminiVisione(cfg, sistema, testo, immagini) {
 }
 
 export async function claudeVisione(cfg, modello, sistema, testo, immagini, maxTokens = 4000) {
+  if (zeroSpesa(cfg)) return geminiVisione(cfg, sistema, testo, immagini);
   if (!cfg.ANTHROPIC_API_KEY) throw new Error('manca la chiave Claude (Impostazioni)');
   const content = [];
   for (const im of immagini) {
@@ -139,10 +150,10 @@ export async function claudeVisione(cfg, modello, sistema, testo, immagini, maxT
 // ------------------------------------------------------------------ Gemini (non più usato: lasciato per eventuale ritorno)
 const GBASE = 'https://generativelanguage.googleapis.com';
 
-async function geminiGenera(cfg, parti, { bassa = false } = {}) {
+async function geminiGenera(cfg, parti, { bassa = false, testo: soloTesto = false } = {}) {
   if (!cfg.GEMINI_API_KEY) throw new Error('manca la chiave Gemini (Impostazioni)');
   // bassa risoluzione: ~4 volte meno "token" per fotogramma → più veloce e consuma meno quota (basta per le clip grezze)
-  const generationConfig = { responseMimeType: 'application/json', temperature: 0.2 };
+  const generationConfig = soloTesto ? { temperature: 0.4 } : { responseMimeType: 'application/json', temperature: 0.2 };
   if (bassa) generationConfig.mediaResolution = 'MEDIA_RESOLUTION_LOW';
   const corpo = JSON.stringify({ contents: [{ role: 'user', parts: parti }], generationConfig });
   const errori = [];
@@ -166,7 +177,7 @@ async function geminiGenera(cfg, parti, { bassa = false } = {}) {
       const d = JSON.parse(t);
       const testo = (d.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
       if (!testo) throw new Error('Gemini senza risposta: ' + t.slice(0, 300));
-      return estraiJson(testo);
+      return soloTesto ? testo : estraiJson(testo);
     }
     if ((r.status === 404 || r.status === 400) && /not found|not supported|is not available/i.test(t)) { errori.push(modello); continue; }
     throw new Error(`Gemini ${r.status} (${modello}): ${t.slice(0, 400)}`);
@@ -277,6 +288,7 @@ const durataIso = (iso) => {
 
 // Senza chiave YouTube: Claude cerca sul web gli Shorts del settore (solo link reali presi dai risultati)
 export async function youtubeDaWeb(cfg, queries) {
+  if (zeroSpesa(cfg)) return [];
   const r = await richiesta('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'x-api-key': cfg.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
@@ -357,6 +369,7 @@ export async function youtubeDettagli(cfg, ids, durataMax = 9999) {
 
 // ------------------------------------------------------------------ Apify (TikTok / Instagram)
 export async function apify(cfg, actor, input) {
+  if (zeroSpesa(cfg)) return [];
   const u = `https://api.apify.com/v2/acts/${actor.replace('/', '~')}/run-sync-get-dataset-items?token=${cfg.APIFY_TOKEN}&timeout=280`;
   const r = await richiesta(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) }, 2);
   if (r.status !== 200 && r.status !== 201) throw new Error(`Apify ${actor} ${r.status}: ${(await r.text()).slice(0, 200)}`);
@@ -536,6 +549,7 @@ export async function pcloudLinkDownload(link, fileid) {
 
 // VISIONE A RISPARMIO: per guardare e scartare foto o clip basta Gemini (gratuito); Claude solo se Gemini non risponde.
 export async function visioneEconomica(cfg, sistema, testo, immagini, maxTokens = 3000) {
+  if (zeroSpesa(cfg)) return geminiVisione(cfg, sistema, testo, immagini);
   if (cfg.GEMINI_API_KEY) { try { return await geminiVisione(cfg, sistema, testo, immagini); } catch (_) { /* quota o errore: ripiego su Claude */ } }
   return claudeVisione(cfg, cfg.CLAUDE_MODEL, sistema, testo, immagini, maxTokens);
 }

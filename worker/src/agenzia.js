@@ -284,6 +284,7 @@ REGOLE:
 
 export async function chatGestionale(env, canale, testo) {
   const cfg = await configurazione(env);
+  if (S.zeroSpesa(cfg)) throw new Error('La chat con gli strumenti usa Claude a pagamento ed è spenta in modalità zero spesa (ZERO_SPESA = no in Impostazioni per riaccenderla)');
   if (!cfg.ANTHROPIC_API_KEY) throw new Error('manca la chiave Claude');
   const storia = (await all(env, 'SELECT ruolo, testo FROM chat WHERE canale=? ORDER BY id DESC LIMIT 12', canale)).reverse();
   await run(env, 'INSERT INTO chat (canale, ruolo, testo, quando) VALUES (?,?,?,?)', canale, 'user', testo, ora());
@@ -917,7 +918,7 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
 // TETTO DI SPESA HEYGEN (dopo il 30/11: 47 scene in un giorno, credito finito). Le scene si pagano: al massimo 4 per reel,
 // al massimo HEYGEN_SCENE_MESE al mese (impostazione, di base 12), e dopo un "credito finito" niente tentativi per 24 ore.
 export async function clipHeygen(env, cfg, prompt, quante = 4) {
-  if (!cfg.HEYGEN_API_KEY) return [];
+  if (!cfg.HEYGEN_API_KEY || S.zeroSpesa(cfg)) return [];
   if (await env.VIDEO.get('heygen-senza-credito')) return [];
   const mese = 'heygen-mese-' + new Date().toISOString().slice(0, 7);
   const fatte = Number(await env.VIDEO.get(mese)) || 0, tetto = Number(cfg.HEYGEN_SCENE_MESE ?? 12);

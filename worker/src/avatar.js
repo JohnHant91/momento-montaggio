@@ -83,6 +83,10 @@ export async function nuovoPianoAvatar(env, argomento, numero = 1, note = '', ri
 
 // ------------------------------------------------------------------ 1. ricerca sul web
 export async function claudeWeb(cfg, sistema, domanda, maxUses = 5) { // 5 ricerche bastano: i risultati del web sono la voce più cara
+  if (S.zeroSpesa(cfg)) { // zero spesa: niente ricerca web a pagamento. Risponde Gemini con quello che sa e con i dati già nel messaggio
+    const out = await S.claude(cfg, sistema, domanda + '\n\nNON hai la ricerca sul web: usa solo i dati che trovi qui sopra e conoscenze certe. Non inventare numeri, statistiche, fonti o link: se un dato non lo hai, lascia il campo vuoto.');
+    return { out, fonti: new Map() };
+  }
   const r = await S.richiesta('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'x-api-key': cfg.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
@@ -212,6 +216,7 @@ Rispondi SOLO JSON:
 
 // ------------------------------------------------------------------ 4. avatar HeyGen
 async function heygen(cfg, metodo, percorso, corpo) {
+  if (S.zeroSpesa(cfg) && metodo !== 'GET') throw new Error('modalità zero spesa: HeyGen è spento (i video con avatar si pagano). Si riaccende con ZERO_SPESA = no in Impostazioni');
   const r = await S.richiesta('https://api.heygen.com' + percorso, { method: metodo, headers: { 'x-api-key': cfg.HEYGEN_API_KEY, 'content-type': 'application/json', accept: 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined }, 2);
   const t = await r.text();
   let d; try { d = JSON.parse(t); } catch { d = {}; }
