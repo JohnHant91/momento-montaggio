@@ -1289,6 +1289,21 @@ almeno metà dei pezzi da clip diverse o da momenti diversi delle stesse clip (l
         }
       }
     }
+    // TITOLI VIVI NEI REEL D'ARCHIVIO (Johnny, 1 dic 2026: "aggiusta i testi con qualche motion graphics, rendilo più frizzante").
+    // Prima erano tutti uguali, in dissolvenza. Ora: il gancio sbatte a schermo, il nome di ciò che si promuove brilla, gli altri
+    // entrano ognuno in un modo (parola per parola, rimbalzo, evidenziatore sulla parola che conta, zoom). Sempre in alto, mai sui visi.
+    if (piano.clip_una_volta && (piano.titoli || []).length) {
+      const vivaci = [['sale', null, 'parole'], ['anima', 'rimbalzo', 'parole'], ['evidenziatore', null, null], ['anima', 'zoom_grande', 'riga'], ['anima', 'scivola_su', 'parole']];
+      let kv = 0;
+      for (const t of piano.titoli) {
+        t.posizione = 'alto';
+        const ultima = String(t.testo || '').replace(/[.!?…]+$/, '').trim().split(/\s+/).pop();
+        if (t.gancio) { t.stile = 'impatto'; delete t.animazione; }
+        else if (/shooting|offerta|prenota|sconto|evento|apertura|novit/i.test(t.testo || '')) { t.stile = 'scintille'; delete t.animazione; }
+        else { const [st, an, un] = vivaci[kv++ % vivaci.length]; t.stile = st; if (an) t.animazione = an; else delete t.animazione; if (un) t.unita = un; if (st === 'evidenziatore' && ultima) t.evidenzia = [ultima]; }
+      }
+      note.push('titoli animati: ogni scritta entra in modo diverso');
+    }
     const st0 = S2.find((x) => x.testo)?.testo; let scr = 0;
     S2.forEach((x, k) => {
       if (!x.testo) return;

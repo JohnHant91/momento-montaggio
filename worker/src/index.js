@@ -187,7 +187,7 @@ async function api(req, env, url) {
   // numeri del menù (una sola richiesta): proposte da scegliere, lavori in corso o fermi, contenuti da approvare
   if (p === '/api/conteggi' && m === 'GET') {
     const r = await one(env, `SELECT
-      (SELECT COUNT(*) FROM riunioni WHERE tipo='richiesta' AND stato='proposte') AS proposte,
+      (SELECT COUNT(*) FROM riunioni WHERE tipo='richiesta' AND stato IN ('proposte','domande')) AS proposte,
       (SELECT COUNT(*) FROM lavori WHERE stato IN ('in_corso','errore','pausa')) + (SELECT COUNT(*) FROM post_lavori WHERE stato IN ('in_corso','errore')) + (SELECT COUNT(*) FROM avatar_piani WHERE stato IN ('in_corso','errore','attende_avatar')) + (SELECT COUNT(*) FROM piani WHERE stato IN ('in_corso','errore')) + (SELECT COUNT(*) FROM riunioni WHERE stato IN ('in_corso','errore','da_avviare','produco')) AS lavorazione,
       (SELECT COUNT(*) FROM lavori WHERE stato='pronto' AND approvato IS NULL AND COALESCE(json_extract(montaggio,'$.stato'),'') != 'senza_girato') + (SELECT COUNT(*) FROM post_lavori p WHERE p.stato IN ('da_approvare','attende_canva') OR (p.stato IN ('fatto','da_vedere') AND EXISTS (SELECT 1 FROM json_each(p.contenuti, '$.post') WHERE json_extract(value, '$.stato')='approvato' AND json_extract(value, '$.finale') IS NULL))) + (SELECT COUNT(*) FROM avatar_piani WHERE stato='da_approvare') + (SELECT COUNT(*) FROM contenuti WHERE stato='da_approvare') AS approvare`).catch(() => ({}));
     return json(r || {});
@@ -219,7 +219,7 @@ async function api(req, env, url) {
       ...(await all(env, "SELECT id, cliente, errore FROM post_lavori WHERE stato='errore' ORDER BY id DESC LIMIT 10").catch(() => [])).map((x) => ({ tipo: 'post', id: x.id, titolo: 'Post · ' + (x.cliente || ''), errore: x.errore, link: '#/post/' + x.id })),
       ...(await all(env, "SELECT id, argomento, errore FROM avatar_piani WHERE stato='errore' ORDER BY id DESC LIMIT 5").catch(() => [])).map((x) => ({ tipo: 'avatar', id: x.id, titolo: x.argomento, errore: x.errore, link: '#/profilo/' + x.id })),
     ];
-    const proposte = await all(env, "SELECT r.id, r.titolo, r.richiesta, k.nome AS cliente FROM riunioni r LEFT JOIN clienti k ON k.id=r.cliente_id WHERE r.tipo='richiesta' AND r.stato='proposte' ORDER BY r.id DESC").catch(() => []);
+    const proposte = await all(env, "SELECT r.id, r.titolo, r.richiesta, r.stato, k.nome AS cliente FROM riunioni r LEFT JOIN clienti k ON k.id=r.cliente_id WHERE r.tipo='richiesta' AND r.stato IN ('proposte','domande') ORDER BY r.id DESC").catch(() => []);
     const studio = await all(env, "SELECT r.id, r.titolo, r.richiesta, r.stato FROM riunioni r WHERE r.tipo='richiesta' AND r.stato IN ('in_corso','errore') ORDER BY r.id DESC").catch(() => []);
     return json({ adesso: ora(), campagne, fermi, proposte, studio });
   }

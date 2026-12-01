@@ -108,8 +108,11 @@ export async function trovaCartella(env, testo) {
 export async function logoCliente(env, cartella) {
   const c = pulisci(cartella).split('/').slice(0, 2).join('/');
   if (!c.startsWith('Clienti/')) return null;
-  const r = await one(env, "SELECT percorso FROM archivio WHERE cartella = ? AND tipo = 'immagine' AND lower(nome) LIKE 'logo%' ORDER BY (lower(nome) LIKE '%.png') DESC LIMIT 1", c);
-  return r?.percorso || null;
+  const r = await one(env, "SELECT percorso FROM archivio WHERE cartella = ? AND tipo = 'immagine' AND lower(nome) LIKE '%logo%' ORDER BY (lower(nome) LIKE 'logo%') DESC, (lower(nome) LIKE '%.png') DESC LIMIT 1", c);
+  if (r?.percorso) return r.percorso;
+  // nessun file chiamato "logo": se nella cartella del cliente c'è UNA sola immagine (messa lì apposta), è il logo
+  const sole = await all(env, "SELECT percorso FROM archivio WHERE cartella = ? AND tipo = 'immagine' LIMIT 2", c);
+  return sole.length === 1 ? sole[0].percorso : null;
 }
 
 export async function apiArchivio(req, env, p, m, json) {

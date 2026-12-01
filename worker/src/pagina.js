@@ -1397,6 +1397,17 @@ async function riunionePagina(id) {
     '<div class="mut">#' + R.id + ' · ' + (R.tipo === 'settimanale' ? 'riunione operativa in direzione' : 'riunione preventiva in sala meeting') + ' · ' + new Date(R.creato).toLocaleString('it-IT', { dateStyle: 'medium', timeStyle: 'short' }) + (R.cliente ? ' · ' + e(R.cliente) : '') + '</div>' +
     '<div class="mut" style="margin-top:4px">Presenti: ' + R.partecipanti.map((a) => e(R.nomi[a] || a)).join(', ') + '</div>' +
     (R.richiesta ? '<div class="card" style="margin-top:12px"><b>La tua richiesta</b><div style="white-space:pre-wrap">' + e(R.richiesta) + '</div></div>' : '');
+  if (R.stato === 'domande' && R.domande) {
+    $('#app').innerHTML = testa + '<div class="card" style="margin-top:12px"><b>❓ Prima di partire, Claude ti chiede</b>' +
+      (R.domande.capito ? '<div class="mut" style="margin:6px 0 10px">Ho capito questo: ' + e(R.domande.capito) + '</div>' : '') +
+      (R.domande.domande || []).map((q, i) => '<div style="margin:12px 0"><div style="font-weight:600;margin-bottom:6px">' + (i + 1) + '. ' + e(q) + '</div><textarea class="dom_r" data-i="' + i + '" rows="2" style="width:100%" placeholder="Scrivi qui la risposta"></textarea></div>').join('') +
+      '<div class="riga" style="gap:8px;margin-top:8px"><button class="btn" id="dom_ok">Rispondi e parti</button><button class="btn sec" id="dom_no">Parti lo stesso</button></div><div id="dom_e" class="err"></div></div>';
+    const manda = async (vuote) => { const risposte = [...document.querySelectorAll('.dom_r')].map((t) => vuote ? '' : t.value.trim());
+      if (!vuote && !risposte.some(Boolean)) { $('#dom_e').textContent = 'Scrivi almeno una risposta, oppure premi Parti lo stesso'; return; }
+      try { await chiama('/api/riunioni/' + id + '/rispondi', { method: 'POST', body: { risposte } }); rotta(); } catch (x) { $('#dom_e').textContent = x.message; } };
+    $('#dom_ok').onclick = () => manda(false); $('#dom_no').onclick = () => manda(true);
+    return;
+  }
   if (R.stato === 'in_corso') {
     $('#app').innerHTML = testa + '<div class="card" style="margin-top:12px">⏳ I capireparto sono in riunione' + (R.tipo === 'settimanale' ? ' in direzione' : ' in sala meeting') + '. Li vedi nella sala 3D. ' + (R.errore ? '<div class="err">' + e(R.errore) + '</div>' : 'Tra qualche minuto qui trovi ' + (R.tipo === 'settimanale' ? 'il report.' : 'le proposte.')) + '</div>';
     timer = setTimeout(rotta, 6000); return;
@@ -1479,7 +1490,7 @@ async function dashboard() {
     (c.post.previsti ? '<div class="db-row"><span>🗂️ Post</span>' + barra(c.post.approvati, c.post.fatti, c.post.previsti) + '<span class="mut">' + c.post.fatti + '/' + c.post.previsti + ' fatti' + (c.post.approvati ? ' · ' + c.post.approvati + ' ok' : '') + (c.post.programmati ? ' · ' + c.post.programmati + ' in calendario' : '') + '</span></div>' : '') +
     '<div class="db-next">' + prossimi(c) + '</div></div>';
   const tocca = [
-    ...prop.map((r) => ({ i: '🗳️', t: 'Scegli una proposta', d: r.titolo || r.richiesta, l: '#/approvazioni' })),
+    ...prop.map((r) => r.stato === 'domande' ? ({ i: '❓', t: 'Claude ha delle domande prima di partire', d: r.richiesta, l: '#/riunione/' + r.id }) : ({ i: '🗳️', t: 'Scegli una proposta', d: r.titolo || r.richiesta, l: '#/approvazioni' })),
     ...(nApp ? [{ i: '✅', t: nApp + (nApp === 1 ? ' contenuto da approvare' : ' contenuti da approvare'), d: 'reel, post, storie e copioni finiti', l: '#/approvazioni' }] : []),
     ...fermi.map((f) => ({ i: '⚠️', t: (f.tipo === 'reel' ? 'Reel #' : f.tipo === 'post' ? 'Post #' : 'Avatar #') + f.id + ' fermo', d: (f.errore || '').slice(0, 110), l: f.link })),
   ];

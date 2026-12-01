@@ -38,6 +38,7 @@ async function _schemaRiunioni(env) {
     richiesta TEXT, cliente_id INTEGER, partecipanti TEXT, titolo TEXT, verbale TEXT, proposte TEXT, consigliata INTEGER, messaggio TEXT, report TEXT,
     scelta INTEGER, modifica TEXT, esito TEXT, errore TEXT, tentativi INTEGER DEFAULT 0, blocco_fino TEXT, fine_visiva TEXT, creato TEXT, aggiornato TEXT)`).run();
   await env.DB.prepare('ALTER TABLE riunioni ADD COLUMN ricerca TEXT').run().catch(__att(() => {})); // lo studio di Sofia prima delle proposte
+  await env.DB.prepare('ALTER TABLE riunioni ADD COLUMN domande TEXT').run().catch(__att(() => {})); // le domande di Claude prima di partire, con le risposte di Johnny
 }
 
 const squadraTesto = () => CAPI.map(([u, id, n, r]) => {
@@ -146,6 +147,32 @@ REGOLE
 
 // PASSO 1: riunione operativa sul comando di Johnny → le 10 proposte migliori, tutte diverse. Sceglie lui.
 async function svolgiRichiesta(env, cfg, R) {
+  // PRIMA DI TUTTO CLAUDE LEGGE LA RICHIESTA E, SE HA DUBBI, CHIEDE (regola di Johnny, 1 dic 2026). Il reel di Natale è stato rifatto
+  // quattro volte perché nessuno aveva chiesto l'obiettivo ("far prenotare"), il ritmo e la musica. Le domande si fanno UNA volta sola,
+  // al massimo tre, e solo se la risposta cambia davvero il lavoro; se la richiesta è chiara si parte subito.
+  if (S.zeroSpesa(cfg) && !R.domande) {
+    const Cq = R.cliente_id ? await cliente(env, R.cliente_id).catch(__att(() => null)) : null;
+    const q = await S.claude(cfg, `Sei Claude, il cervello di AGENZIA MOMENTO AI (l'agenzia social di Johnny, Momento Produzione). Johnny ti ha appena scritto una richiesta di contenuti. Prima di far lavorare l'agenzia decidi se hai tutto quello che serve per fare un lavoro che gli piaccia al primo colpo.`,
+      `RICHIESTA DI JOHNNY:\n${String(R.richiesta || '').slice(0, 5000)}\n\nCLIENTE: ${Cq?.nome || 'non indicato (di solito Momento Produzione o un cliente nominato nel testo)'}${Cq?.nicchia ? ' · ' + Cq.nicchia : ''}
+
+COSA DEVI SAPERE per non sbagliare (se nella richiesta c'è già, NON chiederlo):
+1. OBIETTIVO: cosa deve ottenere il contenuto (far prenotare, far conoscere, vendere un prodotto, far scrivere in direct, intrattenere).
+2. TONO E RITMO, solo per i video: veloce e allegro o lento ed emozionale; che musica.
+3. MATERIALE: ci sono foto o clip vere da usare (e dove), oppure vanno cercate immagini d'archivio.
+4. DATI VERI da mostrare: date, luogo, prezzo o offerta, come si prenota o si contatta.
+5. Quanti contenuti e di che tipo, se non è scritto.
+REGOLE: fai una domanda SOLO se la risposta cambia davvero il lavoro e non si può dedurre con buon senso dalla richiesta. Al massimo 3 domande, brevi, in italiano semplice, una cosa per domanda, con un esempio di risposta tra parentesi quando aiuta. Niente domande su dettagli che puoi decidere tu (font, colori, orari di pubblicazione). Se la richiesta è chiara non fare domande.
+Rispondi SOLO JSON: {"chiara": true|false, "domande": ["...", "..."], "capito": "in una riga, cosa hai capito che vuole Johnny"}`, { maxTokens: 500 });
+    const dd = (Array.isArray(q?.domande) ? q.domande : []).map((x) => String(x || '').trim()).filter((x) => x.length > 6).slice(0, 3);
+    if (dd.length) {
+      await run(env, "UPDATE riunioni SET stato='domande', domande=?, errore=NULL, blocco_fino=NULL, aggiornato=? WHERE id=?", JSON.stringify({ domande: dd, capito: String(q?.capito || '').slice(0, 300), risposte: null }), ora(), R.id);
+      await inviaPush(env, '❓ Claude ha ' + (dd.length === 1 ? 'una domanda' : dd.length + ' domande'), `Prima di partire con "${String(R.richiesta || '').slice(0, 60)}": ${dd[0].slice(0, 80)}`, `#/riunione/${R.id}`).catch(__att(() => 0));
+      await log(env, null, 'capo', `❓ richiesta #${R.id}: Claude chiede ${dd.length === 1 ? 'una cosa' : dd.length + ' cose'} a Johnny prima di partire`).catch(__att(() => 0));
+      return;
+    }
+    R.domande = JSON.stringify({ domande: [], capito: String(q?.capito || '').slice(0, 300), risposte: [] });
+    await run(env, 'UPDATE riunioni SET domande=? WHERE id=?', R.domande, R.id);
+  }
   const clienti = await all(env, 'SELECT id, nome, nicchia, (scheda IS NOT NULL) AS ha_scheda FROM clienti ORDER BY nome');
   const C = R.cliente_id ? await cliente(env, R.cliente_id) : null;
   const precedente = J(R.esito, {})?.rifai_da;
@@ -429,11 +456,21 @@ export async function apiRiunioni(req, env, p, m, json) {
     return json(L.map((r) => ({ ...r, partecipanti: J(r.partecipanti, []), in_sala: r.stato === 'in_corso' || (r.fine_visiva && r.fine_visiva > adesso) })));
   }
   if (p === '/api/riunioni/settimanale' && m === 'POST') return json({ id: await convocaSettimanale(env, true) });
-  const mm = p.match(/^\/api\/riunioni\/(\d+)(?:\/(scegli|rifai))?$/);
+  const mm = p.match(/^\/api\/riunioni\/(\d+)(?:\/(scegli|rifai|rispondi))?$/);
   if (!mm) return null;
   const R = await one(env, 'SELECT r.*, k.nome AS cliente FROM riunioni r LEFT JOIN clienti k ON k.id=r.cliente_id WHERE r.id=?', mm[1]);
   if (!R) return json({ errore: 'riunione non trovata' }, 404);
-  if (m === 'GET' && !mm[2]) return json({ ...R, partecipanti: J(R.partecipanti, []), verbale: J(R.verbale, []), proposte: J(R.proposte, []), report: J(R.report), esito: J(R.esito), nomi: NOME });
+  if (m === 'GET' && !mm[2]) return json({ ...R, partecipanti: J(R.partecipanti, []), verbale: J(R.verbale, []), proposte: J(R.proposte, []), report: J(R.report), esito: J(R.esito), domande: J(R.domande, null), nomi: NOME });
+  // Johnny risponde alle domande di Claude (o dice di partire lo stesso): le risposte entrano nella richiesta e la riunione parte
+  if (m === 'POST' && mm[2] === 'rispondi') {
+    if (R.stato !== 'domande') return json({ errore: 'questa richiesta non aspetta risposte' }, 409);
+    const d = await corpo(), D = J(R.domande, {}) || {};
+    const risposte = (D.domande || []).map((_, i) => String((d.risposte || [])[i] || '').trim().slice(0, 600));
+    const coppie = (D.domande || []).map((dom, i) => risposte[i] ? `- ${dom}\n  RISPOSTA DI JOHNNY: ${risposte[i]}` : null).filter(Boolean);
+    const richiesta = String(R.richiesta || '') + (coppie.length ? `\n\nCHIARIMENTI DI JOHNNY (vincolanti, valgono più di ogni altra supposizione):\n${coppie.join('\n')}` : '\n\n(Johnny ha detto di partire senza rispondere alle domande: decidi tu con buon senso e scrivi nelle proposte cosa hai supposto.)');
+    await run(env, "UPDATE riunioni SET stato='in_corso', richiesta=?, domande=?, errore=NULL, tentativi=0, blocco_fino=NULL, aggiornato=? WHERE id=?", richiesta.slice(0, 9000), JSON.stringify({ ...D, risposte }), ora(), R.id);
+    return json({ ok: true });
+  }
   if (m === 'POST' && mm[2] === 'scegli') {
     const d = await corpo(), idx = Number(d.indice) || 0;
     if (R.stato === 'avvio') return json({ errore: 'Alba sta facendo partire la proposta consigliata proprio adesso: tra qualche secondo puoi cambiarla da qui' }, 409);
