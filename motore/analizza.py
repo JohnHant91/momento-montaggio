@@ -308,6 +308,18 @@ def bpm(y, sr=16000):
     """Stima del tempo: forza degli attacchi + autocorrelazione (60-180 BPM)."""
     if y is None or len(y) < sr * 4:
         return None, 0.0
+    # Bibbia di montaggio: i battiti si misurano con librosa quando è installato (più preciso sul tempo); altrimenti il metodo di casa
+    try:
+        import librosa
+        tempo, battiti = librosa.beat.beat_track(y=np.asarray(y, dtype=np.float32), sr=sr)
+        tempo = float(np.atleast_1d(tempo)[0])
+        if 50 <= tempo <= 200 and len(battiti) >= 8:
+            t = librosa.frames_to_time(battiti, sr=sr)
+            passo = np.diff(t)
+            regolare = 1.0 - min(1.0, float(np.std(passo) / (np.mean(passo) + 1e-9)) * 4)
+            return round(tempo, 1), round(max(0.2, regolare), 2)
+    except Exception:
+        pass
     hop, win = 256, 1024
     n = 1 + (len(y) - win) // hop
     if n < 50:

@@ -524,7 +524,7 @@ class Montatore:
         stab = True if (self.p.get("stabilizza_tutto") or ferma) else s.get("stabilizza", "auto")
         cam = self.movimento_camera(src, t_in, sorgente)
         if stab == "auto":
-            stab = cam["tremolio"] > 0.6 and s.get("effetto") not in ("shake",)
+            stab = cam["tremolio"] > (1.2 if self.p.get("clip_una_volta") else 0.6) and s.get("effetto") not in ("shake",)  # le clip d'archivio sono già ferme: si stabilizza solo se tremano davvero (montaggio più veloce)
         if (cam["tremolio"] > 0.35 or (cam["deriva"] > 0.06 and cam["tremolio"] > 0.2)) and s.get("effetto") in ("dolly_in", "slider_dx", "slider_sx", "zoom_lento", "zoom_out"):
             # camera a mano: un movimento finto sopra lo renderebbe scattoso
             self.report.append(f"pezzo {i + 1}: niente movimento aggiunto (camera a mano)")

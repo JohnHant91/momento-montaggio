@@ -113,7 +113,9 @@ Rispondi SOLO con JSON:
   "descrizione": "cosa c'è nella clip in una frase",
   "luogo_luce": "interno/esterno, tipo di luce",
   "momenti": [{"da": n, "a": n, "cosa_succede": "...", "inquadratura": "totale|piano_medio|primo_piano|dettaglio|macro",
-    "movimento_camera": "statico|panoramica|carrellata|gimbal|mano_libera|drone", "soggetti": ["..."],
+    "piano": "wide|medium|close_up", "movimento_camera": "statico|panoramica|carrellata|gimbal|mano_libera|drone",
+    "direzione_movimento": "sinistra_destra|destra_sinistra|push_in|pull_out|su|giu|statico (direzione in cui si muove la camera o il soggetto: serve per la continuità tra due pezzi)",
+    "estetica": 1-10 (bellezza dell'immagine: luce, composizione, colore, nitidezza), "soggetti": ["..."],
     "qualita": 1-5, "uso_consigliato": "gancio|sviluppo|climax|chiusura|b_roll|scartare", "perche": "..."}],
   "problemi": [{"da": n, "a": n, "tipo": "mosso|fuori_fuoco|sovraesposto|sottoesposto|rumore_audio|altro", "nota": "..."}],
   "parlato": {"presente": bool, "sintesi": "di cosa si parla, o null"},
@@ -469,7 +471,9 @@ async function faseClip(env, cfg, L) {
     if (!lista.filter((c) => c.tipo !== 'musica').length) throw new Error(L.fonte === 'archivio' ? `nella cartella ${L.pcloud} dell'archivio non ci sono né video né foto` : 'nella cartella pCloud non ci sono né video né foto');
     // niente brano nella cartella: Rocco ne prende uno dalla cartella Musica dell'archivio (le sottocartelle sono l'umore)
     // nuove disposizioni: la musica la mette Johnny in approvazione; dall'archivio solo se la chiede nel prompt
-    if (env.ARCHIVIO && !lista.some((c) => c.tipo === 'musica') && /musica (dall'?|dell'?)archivio|metti (tu )?la musica|con (la )?musica/i.test(L.prompt || '')) {
+    // dic 2026 (Bibbia di montaggio): senza parlato la musica detta i tagli, quindi il brano si prende SEMPRE dalla cartella Musica
+    // dell'archivio quando c'è (non serve più chiederlo nel prompt). Si salta solo se Johnny scrive "senza musica".
+    if (env.ARCHIVIO && !lista.some((c) => c.tipo === 'musica') && !/senza musica|niente musica/i.test(L.prompt || '')) {
       const st = J(L.stile, null);
       const b = await A.branoArchivio(env, async (brani) => {
         const r = await S.claude({ ...cfg, CLAUDE_MODEL: cfg.CLAUDE_MODEL_LIGHT || cfg.CLAUDE_MODEL }, 'Scegli la musica per un reel. Rispondi solo JSON {"i": numero}.',
