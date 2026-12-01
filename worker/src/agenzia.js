@@ -878,7 +878,7 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
       for (let f = Math.min(coverrForma, forme.length - 1); f < forme.length; f++) {
         if (f > coverrForma && forme[f][0] === forme[f - 1][0] && forme[f][1] === forme[f - 1][1]) continue;
         x2 = await prendi('https://api.coverr.co/videos?' + new URLSearchParams({ query: forme[f][0].slice(0, 80), page_size: '20', urls: 'true', ...(forme[f][1] ? { filter: forme[f][1] } : {}) }), { 'x-api-key': cvKey });
-        if (x2.status === 429) await env.VIDEO.put('coverr-pausa', '1', { expirationTtl: 900 }); // limite orario: 15 minuti senza richieste
+        if ([403, 429].includes(x2.status)) await env.VIDEO.put('coverr-pausa', '1', { expirationTtl: 2400 }); // limite orario (Coverr risponde 403): 40 minuti senza richieste
         if ([401, 403, 429].includes(x2.status)) { errori.push('Coverr ' + x2.status); coverrFermo = true; prove.push(`${f}:stato ${x2.status}`); break; } // chiave non valida o limite orario
         const dati = x2.ok ? await x2.json().catch(() => ({})) : {}; hitsCv = dati.hits || [];
         prove.push(`${f} "${forme[f][0].slice(0, 30)}"${forme[f][1] ? '+filtro' : ''}: stato ${x2.status}, ${hitsCv.length} di ${dati.total ?? '?'}`);
@@ -919,12 +919,12 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
       if (k) await pausa(600);
       if ((await cerca(sc.ricerche[0], k)) < 3 && sc.ricerche[1]) { await pausa(600); await cerca(sc.ricerche[1], k); }
     }
-    if (memCand && cand.length && !(cvKey && coverrFermo)) await env.VIDEO.put(memCand, JSON.stringify(cand), { expirationTtl: 6 * 3600 });
+    if (memCand && cand.length) await env.VIDEO.put(memCand, JSON.stringify(cand), { expirationTtl: 6 * 3600 });
   }
   // l'occhio guarda fino a 5 anteprime per scena e le vota sulla scena a cui servono
   const daGuardare = scene.flatMap((_, k) => cand.filter((c) => c.scena === k).sort((a, b) => (a.morbida ? 1 : 0) - (b.morbida ? 1 : 0)).slice(0, 6));
   const nome = (c) => 'clip-' + c.fonte + '-' + c.id;
-  const voti = new Map(); let guardate = 0;
+  const voti = new Map(); let guardate = 0, attesaOcchio = null;
   for (let g = 0; g < daGuardare.length; g += 25) {
     const gruppo = daGuardare.slice(g, g + 25), imm = [];
     for (const c of gruppo) { try { const b = await fetch(c.anteprima); if (!b.ok) continue; const u8 = new Uint8Array(await b.arrayBuffer()); if (u8.byteLength > 2e6) continue; let t = ''; for (let i = 0; i < u8.length; i += 32768) t += String.fromCharCode(...u8.subarray(i, i + 32768)); imm.push({ cosa: nome(c), jpeg: btoa(t), url: c.anteprima }); } catch (_) { if (/ATTESA_CERVELLO/.test(String(_?.message || _))) throw _;} }
@@ -932,13 +932,15 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
     // l'occhio dà un VOTO (per scegliere la migliore di ogni scena) e segna "vietata" solo per motivi precisi. Prima poteva bocciare
     // tutto con un "tieni=false" generico e il reel restava senza clip
     const v = await S.visioneEconomica(cfg, 'Sei l\'occhio di AGENZIA MOMENTO AI: guardi le anteprime di clip video d\'archivio per il reel di un cliente e dai un voto a ognuna. Le persone vanno bene, anche in volto.',
-      `REEL: ${String(prompt).slice(0, 1200)}\n\nSCENA A CUI SERVE OGNI ANTEPRIMA:\n${gruppo.map((c) => `${nome(c)} → ${scene[c.scena].titolo}: ${scene[c.scena].vedo}`).join('\n')}\n\nPer OGNI anteprima rispondi. SOLO JSON: {"clip": [{"nome": "nome esatto", "voto": 1-10 (bellezza dell'immagine e quanto si avvicina alla sua scena: 5 = va bene, 8 = perfetta), "soggetto": "una parola: cosa si vede di principale", "vietata": true SOLO se ci sono marchi o scritte in evidenza, un primo piano stretto di un bambino, un contesto delicato (divise, armi, politica, religione, ospedali) o è un cartone/computer grafica; altrimenti false}]}`, imm, 3000).catch(__att(() => null));
+      `REEL: ${String(prompt).slice(0, 1200)}\n\nSCENA A CUI SERVE OGNI ANTEPRIMA:\n${gruppo.map((c) => `${nome(c)} → ${scene[c.scena].titolo}: ${scene[c.scena].vedo}`).join('\n')}\n\nPer OGNI anteprima rispondi. SOLO JSON: {"clip": [{"nome": "nome esatto", "voto": 1-10 (bellezza dell'immagine e quanto si avvicina alla sua scena: 5 = va bene, 8 = perfetta), "soggetto": "una parola: cosa si vede di principale", "vietata": true SOLO se ci sono marchi o scritte in evidenza, un primo piano stretto di un bambino, un contesto delicato (divise, armi, politica, religione, ospedali) o è un cartone/computer grafica; altrimenti false}]}`, imm, 3000).catch((e) => { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) { attesaOcchio = e; return undefined; } return null; });
+    if (v === undefined) continue; // domanda in coda al cervello: intanto si mettono in coda anche gli altri gruppi, così risponde a tutti in un colpo
     for (const x of v?.clip || []) x.tieni = x.vietata !== true && x.vietata !== 'true';
     for (const x of v?.clip || []) { const c = gruppo.find((y) => nome(y) === x.nome); voti.set(x.nome, { ...x, voto: Number(x.voto || 0), ordine: Number(x.voto || 0) - (c?.morbida ? 1.5 : 0) }); }
     // l'occhio gratuito a volte non risponde o salta delle anteprime: una clip NON giudicata resta in gara con voto 5 (la ricerca
     // era già mirata sulla scena); esce solo se l'occhio l'ha scartata davvero
     for (const c of gruppo) if (!voti.has(nome(c))) voti.set(nome(c), { tieni: true, voto: 5, ordine: c.morbida ? 3.5 : 5, soggetto: scene[c.scena].soggetto + c.scena, non_vista: true });
   }
+  if (attesaOcchio) throw attesaOcchio;
   // OGNI CLIP UNA VOLTA SOLA tra tutti i reel (prenotazione atomica, 45 giorni) e UN SOGGETTO UNA VOLTA SOLA dentro il reel
   const scelte = [], soggetti = new Set();
   const sog = (c) => String(voti.get(nome(c))?.soggetto || scene[c.scena].soggetto || '').toLowerCase().trim().replace(/[^a-zàèéìòù]/g, '').replace(/[aeio]$/, '');
