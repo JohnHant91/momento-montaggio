@@ -67,15 +67,15 @@ Rispondi SOLO JSON: {"ritmo": "1 frase", "durata_totale_sec": [min, max], "durat
 const chiaveDb = (k) => 'STILE_RUBATO:' + k;
 export async function stileRubato(env, k) {
   if (!k) return null;
-  return J((await one(env, 'SELECT valore FROM impostazioni WHERE chiave=?', chiaveDb(k)).catch(() => null))?.valore, null);
+  return J((await one(env, 'SELECT valore FROM impostazioni WHERE chiave=?', chiaveDb(k)).catch(__att(() => null)))?.valore, null);
 }
 
 async function salva(env, cfg, k, analisi, fonti) {
   const prima = await stileRubato(env, k);
   const tutte = [...analisi, ...((prima?.analisi) || [])].slice(0, 8);
   if (!tutte.length) return null;
-  const ricetta = await S.geminiVisione(cfg, SINTESI, `SETTORE: ${(SETTORI_STILE.find((s) => s.k === k) || {}).n || k}\nANALISI:\n${JSON.stringify(tutte).slice(0, 30000)}`, []).catch(() => null)
-    || await S.claude({ ...cfg, CLAUDE_MODEL: cfg.CLAUDE_MODEL_LIGHT || cfg.CLAUDE_MODEL }, SINTESI, `SETTORE: ${k}\nANALISI:\n${JSON.stringify(tutte).slice(0, 20000)}`, { maxTokens: 2500 }).catch(() => null);
+  const ricetta = await S.geminiVisione(cfg, SINTESI, `SETTORE: ${(SETTORI_STILE.find((s) => s.k === k) || {}).n || k}\nANALISI:\n${JSON.stringify(tutte).slice(0, 30000)}`, []).catch(__att(() => null))
+    || await S.claude({ ...cfg, CLAUDE_MODEL: cfg.CLAUDE_MODEL_LIGHT || cfg.CLAUDE_MODEL }, SINTESI, `SETTORE: ${k}\nANALISI:\n${JSON.stringify(tutte).slice(0, 20000)}`, { maxTokens: 2500 }).catch(__att(() => null));
   if (!ricetta || typeof ricetta !== 'object') return null;
   delete ricetta._uso;
   const voce = { k, nome: (SETTORI_STILE.find((s) => s.k === k) || {}).n || k, quando: ora(), fonti: [...new Set([...fonti, ...((prima?.fonti) || [])])].slice(0, 12), analisi: tutte, ricetta };
@@ -88,7 +88,7 @@ export async function aggiungiAnalisi(env, cfg, k, rif) {
   if (!k) return;
   const ok = (rif || []).filter((r) => r.stato === 'fatto' && r.analisi && r.video?.url);
   if (!ok.length) return;
-  const v = await salva(env, cfg, k, ok.map((r) => ({ ...r.analisi, _views: r.video.views })), ok.map((r) => r.video.url)).catch(() => null);
+  const v = await salva(env, cfg, k, ok.map((r) => ({ ...r.analisi, _views: r.video.views })), ok.map((r) => r.video.url)).catch(__att(() => null));
   if (v) await log(env, null, 'occhi', `📚 stile di montaggio del settore "${v.nome}" aggiornato con ${ok.length} Shorts appena guardati`);
 }
 
@@ -96,15 +96,15 @@ export async function aggiungiAnalisi(env, cfg, k, rif) {
 export async function riempiStili(env) {
   const cfg = await configurazione(env);
   if (!cfg.YOUTUBE_API_KEY || !cfg.GEMINI_API_KEY || cfg._salvate?.STILI_RUBATI === 'no') return;
-  const ultimo = (await one(env, "SELECT valore FROM impostazioni WHERE chiave='STILI_RUBATI_ULTIMO'").catch(() => null))?.valore;
+  const ultimo = (await one(env, "SELECT valore FROM impostazioni WHERE chiave='STILI_RUBATI_ULTIMO'").catch(__att(() => null)))?.valore;
   if (ultimo && Date.now() - new Date(ultimo).getTime() < 3600e3) return; // un settore ogni ora: in un giorno e mezzo la libreria è completa
   await run(env, "INSERT INTO impostazioni (chiave, valore) VALUES ('STILI_RUBATI_ULTIMO', ?) ON CONFLICT(chiave) DO UPDATE SET valore=excluded.valore", ora());
   let scelto = null;
   for (const s of SETTORI_STILE) { const v = await stileRubato(env, s.k); if (!v) { scelto = s; break; } if (!scelto || new Date(v.quando) < new Date(scelto._q || 9e15)) scelto = { ...s, _q: v.quando }; }
   if (!scelto || (scelto._q && Date.now() - new Date(scelto._q).getTime() < 45 * 86400e3)) return;
-  const video = ((await S.youtube(cfg, scelto.q, 10).catch(() => ({ video: [] }))).video || []).filter((v) => v.durata && v.durata <= 90).sort((a, b) => b.views - a.views).slice(0, 3);
+  const video = ((await S.youtube(cfg, scelto.q, 10).catch(__att(() => ({ video: [] })))).video || []).filter((v) => v.durata && v.durata <= 90).sort((a, b) => b.views - a.views).slice(0, 3);
   const analisi = [], fonti = [];
-  for (const v of video) { try { const a = await S.guardaYoutube(cfg, v.url, GUARDA); if (a && typeof a === 'object') { analisi.push({ ...a, _views: v.views }); fonti.push(v.url); } } catch (_) {} }
+  for (const v of video) { try { const a = await S.guardaYoutube(cfg, v.url, GUARDA); if (a && typeof a === 'object') { analisi.push({ ...a, _views: v.views }); fonti.push(v.url); } } catch (_) { if (/ATTESA_CERVELLO/.test(String(_?.message || _))) throw _;} }
   const voce = analisi.length ? await salva(env, cfg, scelto.k, analisi, fonti) : null;
   await log(env, null, 'occhi', voce ? `📚 stile di montaggio "${voce.nome}" preso da ${analisi.length} Shorts tra i più visti (${video.map((v) => Math.round(v.views / 1000) + 'k').join(', ')} views)` : `📚 stile "${scelto.n}": nessuno Short leggibile, riprovo più avanti`, voce ? 'info' : 'warn');
 }

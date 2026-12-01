@@ -61,7 +61,7 @@ export async function apiImporta(req, env, p, m, json) {
   const url = new URL(req.url);
   if (p === '/api/archivio/importa' && m === 'POST') {
     if (!env.ARCHIVIO) return json({ errore: 'archivio non collegato' }, 503);
-    const d = await req.json().catch(() => ({}));
+    const d = await req.json().catch(__att(() => ({})));
     const link = String(d.link || '').trim(), cartella = pulisci(d.cartella);
     if (!/code=/.test(link)) return json({ errore: 'serve il link pubblico della cartella pCloud (contiene "code=")' }, 400);
     if (!cartella) return json({ errore: 'scegli la cartella dell’archivio in cui copiare' }, 400);
@@ -151,7 +151,7 @@ export async function motoreImporta(req, env, p, m, json, identitaGitHub) {
     return json({ n: parte.partNumber, etag: parte.etag });
   }
   if (mm[2] === 'fine' && m === 'POST') {
-    const d = await req.json().catch(() => ({}));
+    const d = await req.json().catch(__att(() => ({})));
     const o = await env.ARCHIVIO.resumeMultipartUpload(dest, d.upload).complete((d.parti || []).map((x) => ({ partNumber: Number(x.n), etag: String(x.etag) })));
     const pezzi = dest.split('/');
     for (let k = 1; k < pezzi.length; k++) { const q = pezzi.slice(0, k).join('/'); await run(env, "INSERT OR IGNORE INTO archivio (percorso, cartella, nome, tipo, creato) VALUES (?,?,?,'cartella',?)", q, pezzi.slice(0, k - 1).join('/'), pezzi[k - 1], ora()); }
@@ -162,8 +162,8 @@ export async function motoreImporta(req, env, p, m, json, identitaGitHub) {
     return json({ ok: true });
   }
   if (mm[2] === 'esito' && m === 'POST') { // errore su un file
-    const d = await req.json().catch(() => ({}));
-    if (d.upload) { try { await env.ARCHIVIO.resumeMultipartUpload(dest, d.upload).abort(); } catch (_) {} }
+    const d = await req.json().catch(__att(() => ({})));
+    if (d.upload) { try { await env.ARCHIVIO.resumeMultipartUpload(dest, d.upload).abort(); } catch (_) { if (/ATTESA_CERVELLO/.test(String(_?.message || _))) throw _;} }
     await segna({ stato: 'errore', errore: String(d.errore || 'errore').slice(0, 200) });
     return json({ ok: true });
   }

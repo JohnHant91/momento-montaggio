@@ -20,7 +20,7 @@ async function identitaGitHub(auth) {
   const parti = tok.split('.');
   if (parti.length !== 3) return null;
   let hdr, pl;
-  try { hdr = JSON.parse(new TextDecoder().decode(b64u(parti[0]))); pl = JSON.parse(new TextDecoder().decode(b64u(parti[1]))); } catch { return null; }
+  try { hdr = JSON.parse(new TextDecoder().decode(b64u(parti[0]))); pl = JSON.parse(new TextDecoder().decode(b64u(parti[1]))); } catch (eAtt) { if (/ATTESA_CERVELLO/.test(String(eAtt?.message || eAtt))) throw eAtt; return null; }
   const aud = Array.isArray(pl.aud) ? pl.aud : [pl.aud];
   if (pl.iss !== 'https://token.actions.githubusercontent.com' || !aud.includes(AUD)) return null;
   if (String(pl.repository || '').toLowerCase() !== REPO || !pl.exp || pl.exp * 1000 < Date.now()) return null;
@@ -32,7 +32,7 @@ async function identitaGitHub(auth) {
   return ok ? pl : null;
 }
 
-const codice = (link) => { try { return new URL(link).searchParams.get('code'); } catch { return String(link || '').match(/code=([\w-]+)/)?.[1] || null; } }; // anche dentro l'elenco JSON dei video da link
+const codice = (link) => { try { return new URL(link).searchParams.get('code'); } catch (eAtt) { if (/ATTESA_CERVELLO/.test(String(eAtt?.message || eAtt))) throw eAtt; return String(link || '').match(/code=([\w-]+)/)?.[1] || null; } }; // anche dentro l'elenco JSON dei video da link
 
 // aggiorna UN elemento dentro l'elenco (json_set è atomico: le risposte in parallelo non si pestano i piedi)
 async function aggiorna(env, id, colonna, indice, el) {
@@ -118,10 +118,10 @@ export async function motoreApi(req, env, url) {
       return json({ ok: true });
     }
     if (p.endsWith('/esito')) {
-      const d = await req.json().catch(() => ({}));
+      const d = await req.json().catch(__att(() => ({})));
       const cfg = chi(await configurazione(env), { area: 'reel', agente: 'occhi' });
       let gradi;
-      try { gradi = await chiediVerso(cfg, (d.immagini || []).slice(0, 200)); } catch (e) { return json({ errore: String(e?.message || e).slice(0, 300) }, 500); }
+      try { gradi = await chiediVerso(cfg, (d.immagini || []).slice(0, 200)); } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; return json({ errore: String(e?.message || e).slice(0, 300) }, 500); }
       await run(env, 'INSERT OR REPLACE INTO impostazioni (chiave, valore) VALUES (?,?)', 'PROVA_VERSO_ESITO', JSON.stringify({ quando: ora(), nomi: d.nomi || [], gradi }));
       return json({ gradi });
     }
@@ -192,14 +192,14 @@ export async function motoreApi(req, env, url) {
   // il montatore chiede dove sta nell'immagine l'oggetto su cui va l'attenzione (es. "la scatola")
   // il montatore chiede se il girato è coricato (camera tenuta in verticale): un fotogramma per clip, una sola chiamata
   if (mm[2] === 'verso' && m === 'POST') {
-    const d = await req.json().catch(() => ({}));
+    const d = await req.json().catch(__att(() => ({})));
     const im = (d.immagini || []).slice(0, 60);
     if (!im.length) return json({ gradi: [] });
     const cfg = chi(await configurazione(env), { area: 'reel', lavoro_id: Number(id) || null, agente: 'occhi' });
-    try { return json({ gradi: await chiediVerso(cfg, im) }); } catch (e) { return json({ gradi: [], errore: String(e?.message || e).slice(0, 200) }); }
+    try { return json({ gradi: await chiediVerso(cfg, im) }); } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; return json({ gradi: [], errore: String(e?.message || e).slice(0, 200) }); }
   }
   if (mm[2] === 'fuoco' && m === 'POST') {
-    const d = await req.json().catch(() => ({}));
+    const d = await req.json().catch(__att(() => ({})));
     if (!d.jpeg || !d.oggetto) return json({ errore: 'dati mancanti' }, 400);
     const cfg = chi(await configurazione(env), { area: 'reel', lavoro_id: Number(id) || null, agente: 'editor' });
     try {
@@ -212,10 +212,10 @@ Le misure sono frazioni dell'immagine (0,0 = in alto a sinistra). "trovato": fal
         `Oggetto da trovare: ${String(d.oggetto).slice(0, 60)}`, foto.map((j, k) => ({ cosa: 'fotogramma ' + (k + 1), jpeg: j })), 900);
       const n = (v) => Math.min(1, Math.max(0, Number(v)));
       return json(out?.trovato ? { trovato: true, x: n(out.x), y: n(out.y), w: n(out.w), h: n(out.h) } : { trovato: false });
-    } catch (e) { return json({ trovato: false, errore: String(e?.message || e).slice(0, 200) }); }
+    } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; return json({ trovato: false, errore: String(e?.message || e).slice(0, 200) }); }
   }
   if (mm[2] === 'log' && m === 'POST') {
-    const d = await req.json().catch(() => ({}));
+    const d = await req.json().catch(__att(() => ({})));
     const ag = ['editor', 'vfx', 'color', 'audio', 'sottotitoli', 'revisore', 'motore', 'caroselli'].includes(d.agente) ? d.agente : 'motore';
     await log(env, id, ag, String(d.messaggio || '').slice(0, 300), d.livello === 'warn' ? 'warn' : 'info');
     await run(env, 'UPDATE lavori SET motore_visto=? WHERE id=?', ora(), id);
@@ -235,7 +235,7 @@ Le misure sono frazioni dell'immagine (0,0 = in alto a sinistra). "trovato": fal
     return json({ ok: true, chiave, parte, parti });
   }
   if (mm[2] === 'esito' && m === 'POST') {
-    const d = await req.json().catch(() => ({}));
+    const d = await req.json().catch(__att(() => ({})));
     const mont = J(L.montaggio, {});
     if (d.errore) {
       mont.tentativi = (mont.tentativi || 0) + 1;
@@ -245,7 +245,7 @@ Le misure sono frazioni dell'immagine (0,0 = in alto a sinistra). "trovato": fal
     } else {
       const foglio = d.revisore?.foglio;
       if (d.revisore) delete d.revisore.foglio;
-      if (foglio && env.VIDEO) await env.VIDEO.put(`lavoro-${id}/qa.jpg`, Uint8Array.from(atob(foglio), (c) => c.charCodeAt(0)), { metadata: { tipo: 'image/jpeg' } }).catch(() => {});
+      if (foglio && env.VIDEO) await env.VIDEO.put(`lavoro-${id}/qa.jpg`, Uint8Array.from(atob(foglio), (c) => c.charCodeAt(0)), { metadata: { tipo: 'image/jpeg' } }).catch(__att(() => {}));
       Object.assign(mont, { stato: 'fatto', qa: undefined, foglio: !!foglio, revisore: d.revisore || {}, video: `lavoro-${id}/reel.mp4`, anteprima: `lavoro-${id}/anteprima.jpg`, copertina: d.copertina ? `lavoro-${id}/copertina.jpg` : null, finito: ora() });
       delete mont.indicazioni_rimonta;
     }
@@ -274,7 +274,7 @@ Le misure sono frazioni dell'immagine (0,0 = in alto a sinistra). "trovato": fal
   // 2) arrivano misure + fotogrammi: Claude li guarda e scrive l'analisi
   if (mm[2] === 'elemento' && m === 'POST') {
     if (!el) return json({ errore: 'elemento sconosciuto' }, 400);
-    const d = await req.json().catch(() => null);
+    const d = await req.json().catch(__att(() => null));
     if (d?.misure?.tecnico?.tipo === 'musica' && tipo === 'clip') {
       const mis = d.misure;
       const analisi = { descrizione: `musica: ${Math.round(mis.tecnico.durata_sec)} s, ${mis.bpm || '?'} BPM`, musica: mis.musica, misure: {} };
@@ -297,7 +297,7 @@ Le misure sono frazioni dell'immagine (0,0 = in alto a sinistra). "trovato": fal
       // Le clip dei CLIENTI restano a Claude: il piano gratuito di Gemini usa i dati per addestrarsi.
       let analisi = null;
       if (rif && cfg.GEMINI_API_KEY) {
-        try { analisi = await S.geminiVisione(cfg, sistema, testo, d.immagini.slice(0, 3)); } catch (e) { await log(env, id, agente, 'Gemini gratuito non disponibile (' + String(e.message).slice(0, 80) + '): uso Claude', 'warn'); }
+        try { analisi = await S.geminiVisione(cfg, sistema, testo, d.immagini.slice(0, 3)); } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; await log(env, id, agente, 'Gemini gratuito non disponibile (' + String(e.message).slice(0, 80) + '): uso Claude', 'warn'); }
       }
       if (!analisi) analisi = await S.claudeVisione(cfg, rif ? cfg.CLAUDE_MODEL : cfg.CLAUDE_MODEL_LIGHT, sistema, testo, d.immagini.slice(0, 3), rif ? 7000 : 7000);
       if (rif) { // i numeri misurati vincono sempre sulle stime
@@ -314,7 +314,7 @@ Le misure sono frazioni dell'immagine (0,0 = in alto a sinistra). "trovato": fal
       await aggiorna(env, id, tipo, indice, el);
       await log(env, id, agente, `guardato: ${rif ? el.video.piattaforma : el.nome} — ${String(rif ? analisi.perche_funziona || analisi.gancio?.cosa_succede : analisi.descrizione || '').slice(0, 130)}`);
       return json({ ok: true, uso: analisi._uso });
-    } catch (e) {
+    } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e;
       const errore = String(e?.message || e).slice(0, 300);
       if (errore.startsWith('LIMITE_CLAUDE')) { // non è colpa del video: resta da guardare e il motore si ferma
         await log(env, id, agente, '⏸ Claude ha rifiutato per limite o credito esaurito: riprendo più tardi. ' + errore.slice(15, 160), 'warn');
@@ -332,7 +332,7 @@ Le misure sono frazioni dell'immagine (0,0 = in alto a sinistra). "trovato": fal
   // 3) il motore non è riuscito a scaricare/misurare un video
   if (mm[2] === 'errore' && m === 'POST') {
     if (!el) return json({ errore: 'elemento sconosciuto' }, 400);
-    const d = await req.json().catch(() => ({}));
+    const d = await req.json().catch(__att(() => ({})));
     el.tentativi = (el.tentativi || 0) + 1;
     el.errore = String(d.errore || 'errore del motore').slice(0, 300);
     // un video che non si scarica (es. YouTube che blocca) è inutile riprovarlo 3 volte
@@ -344,7 +344,7 @@ Le misure sono frazioni dell'immagine (0,0 = in alto a sinistra). "trovato": fal
 
   // 4) giro finito: libera il lavoro (se restano elementi da riprovare, il prossimo giro li riprende)
   if (mm[2] === 'fine' && m === 'POST') {
-    if ((await req.json().catch(() => ({}))).silenzioso) {
+    if ((await req.json().catch(__att(() => ({})))).silenzioso) {
       // il motore ci ha già provato due volte in questo giro: il lavoro aspetta 20 minuti (così non blocca la coda degli
       // altri), gli elementi ancora da guardare contano un tentativo e al terzo vengono saltati
       let saltati = 0;

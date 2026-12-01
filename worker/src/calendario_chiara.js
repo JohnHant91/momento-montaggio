@@ -29,10 +29,10 @@ export function orariCliente(insight) {
 // tutto ciò che per questo cliente ha già una data (proposta o programmata): "tipo|istante"
 async function occupati(env, C) {
   const out = new Set();
-  const P = await all(env, 'SELECT contenuti FROM post_lavori WHERE cliente_id=? ORDER BY id DESC LIMIT 60', C.id).catch(() => []);
+  const P = await all(env, 'SELECT contenuti FROM post_lavori WHERE cliente_id=? ORDER BY id DESC LIMIT 60', C.id).catch(__att(() => []));
   for (const r of P) for (const x of (J(r.contenuti, {}).post || [])) { const q = x.ig_quando || x.data_proposta; if (q && !isNaN(new Date(q))) out.add((x.tipo === 'post' ? 'post' : 'carosello') + '|' + new Date(q).toISOString().slice(0, 16)); }
   const cfg = await configurazione(env), suo = String(C.id) === String(cfg.IG_CLIENTE_ID);
-  const L = await all(env, "SELECT data_proposta, pubblicazione, stile, prompt FROM lavori WHERE data_proposta IS NOT NULL OR pubblicazione IS NOT NULL ORDER BY id DESC LIMIT 200").catch(() => []);
+  const L = await all(env, "SELECT data_proposta, pubblicazione, stile, prompt FROM lavori WHERE data_proposta IS NOT NULL OR pubblicazione IS NOT NULL ORDER BY id DESC LIMIT 200").catch(__att(() => []));
   for (const l of L) {
     const mio = !!J(l.stile, null)?.avatar;
     if (suo ? !mio : !String(l.prompt || '').startsWith('Cliente: ' + C.nome)) continue;
@@ -69,18 +69,18 @@ export async function prossimoSlot(env, C, tipo, giorni = null) {
 // il cliente di un reel: il profilo di Johnny per i reel con avatar, altrimenti quello scritto nella richiesta
 export async function clienteDelReel(env, L) {
   const cfg = await configurazione(env);
-  if (J(L.stile, null)?.avatar) return one(env, 'SELECT * FROM clienti WHERE id=?', cfg.IG_CLIENTE_ID).catch(() => null);
+  if (J(L.stile, null)?.avatar) return one(env, 'SELECT * FROM clienti WHERE id=?', cfg.IG_CLIENTE_ID).catch(__att(() => null));
   const nome = (/^Cliente: ([^.·\n]+)/.exec(L.prompt || '') || [])[1];
-  return nome ? clientePerNome(env, nome.trim()).catch(() => null) : null;
+  return nome ? clientePerNome(env, nome.trim()).catch(__att(() => null)) : null;
 }
 
 // lettura settimanale degli insight per ogni cliente con Instagram collegato (e per il profilo di Johnny)
 export async function aggiornaInsight(env, forza = false) {
   const cfg = await configurazione(env);
-  const ultimo = (await one(env, "SELECT valore FROM impostazioni WHERE chiave='INSIGHT_LETTI'").catch(() => null))?.valore;
+  const ultimo = (await one(env, "SELECT valore FROM impostazioni WHERE chiave='INSIGHT_LETTI'").catch(__att(() => null)))?.valore;
   if (!forza && ultimo && Date.now() - new Date(ultimo).getTime() < 7 * 86400e3) return;
   await run(env, "INSERT INTO impostazioni (chiave, valore) VALUES ('INSIGHT_LETTI', ?) ON CONFLICT(chiave) DO UPDATE SET valore=excluded.valore", ora());
-  const clienti = await all(env, 'SELECT id, nome, ig_user_id FROM clienti WHERE ig_user_id IS NOT NULL OR id=?', cfg.IG_CLIENTE_ID).catch(() => []);
+  const clienti = await all(env, 'SELECT id, nome, ig_user_id FROM clienti WHERE ig_user_id IS NOT NULL OR id=?', cfg.IG_CLIENTE_ID).catch(__att(() => []));
   for (const C of clienti) {
     try {
       const suo = String(C.id) === String(cfg.IG_CLIENTE_ID);
@@ -93,6 +93,6 @@ export async function aggiornaInsight(env, forza = false) {
       await run(env, 'UPDATE clienti SET insight=? WHERE id=?', JSON.stringify(insight), C.id);
       const O = orariCliente(insight), top = Object.entries(formati).sort((a, b) => b[1].copertura_media - a[1].copertura_media)[0];
       await log(env, null, 'smm', `📊 Chiara ha letto gli insight di ${C.nome}: ${M.length} contenuti${top ? `, rende di più il formato ${top[0]} (copertura media ${top[1].copertura_media})` : ''}; orari di uscita: post ${O.post.join(' e ')}, caroselli ${O.carosello[0]}, reel ${O.reel[0]}${(d.orari || []).length ? '' : ' (orari di base: Instagram non ha dato quelli dei follower)'}`);
-    } catch (e) { await log(env, null, 'smm', `⚠️ Chiara non è riuscita a leggere gli insight di ${C.nome}: ${String(e.message || e).slice(0, 160)}`, 'warn'); }
+    } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; await log(env, null, 'smm', `⚠️ Chiara non è riuscita a leggere gli insight di ${C.nome}: ${String(e.message || e).slice(0, 160)}`, 'warn'); }
   }
 }

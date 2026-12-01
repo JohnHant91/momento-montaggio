@@ -27,7 +27,7 @@ export async function apiCalendario(req, env, p, m, json) {
         fase: l.fase, data: u?.data || null, ora: u?.ora || null });
     }
     // caroselli e post (uno per contenuto)
-    const P = await all(env, "SELECT id, cliente, stato, fase, contenuti, slide_file FROM post_lavori ORDER BY id DESC LIMIT 40").catch(() => []);
+    const P = await all(env, "SELECT id, cliente, stato, fase, contenuti, slide_file FROM post_lavori ORDER BY id DESC LIMIT 40").catch(__att(() => []));
     for (const q of P) {
       const Ct = J(q.contenuti, {}), file = J(q.slide_file, {}) || {};
       const post = (Ct.post || []).filter((x) => x.stato !== 'scartato');
@@ -40,12 +40,12 @@ export async function apiCalendario(req, env, p, m, json) {
       }
     }
     // contenuti del calendario dell'agenzia (post scritti dagli agenti con una data)
-    const C = await all(env, "SELECT c.id, c.titolo, c.tipo, c.data, c.ora, c.stato, k.nome AS cliente FROM contenuti c LEFT JOIN clienti k ON k.id=c.cliente_id WHERE c.stato != 'scartato' AND c.data IS NOT NULL ORDER BY c.data DESC LIMIT 80").catch(() => []);
+    const C = await all(env, "SELECT c.id, c.titolo, c.tipo, c.data, c.ora, c.stato, k.nome AS cliente FROM contenuti c LEFT JOIN clienti k ON k.id=c.cliente_id WHERE c.stato != 'scartato' AND c.data IS NOT NULL ORDER BY c.data DESC LIMIT 80").catch(__att(() => []));
     for (const c of C) voci.push({ tipo: 'contenuto', rif: c.id, n: 0, titolo: c.titolo || c.tipo, cliente: c.cliente, link: '#/approvazioni', img: null, stato: c.stato, data: c.data, ora: c.ora, fisso: true });
     return json({ oggi: ora().slice(0, 10), voci });
   }
   if (p === '/api/calendario' && m === 'POST') { // {tipo, rif, n, data|null, ora}
-    const d = await req.json().catch(() => ({}));
+    const d = await req.json().catch(__att(() => ({})));
     if (!['reel', 'post'].includes(d.tipo) || !Number(d.rif)) return json({ errore: 'contenuto non valido' }, 400);
     if (!d.data) { await run(env, 'DELETE FROM uscite WHERE tipo=? AND rif=? AND n=?', d.tipo, Number(d.rif), Number(d.n) || 0); return json({ ok: true }); }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d.data)) return json({ errore: 'data non valida' }, 400);

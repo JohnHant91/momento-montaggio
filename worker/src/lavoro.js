@@ -300,12 +300,12 @@ async function faseRiferimenti(env, cfg, L) {
     let fatti = 0;
     for (const r of daYt) {
       try { const a = await S.guardaYoutube(cfg, r.video.url, analisiRiferimento(settore)); if (a && typeof a === 'object') { Object.assign(r, { stato: 'fatto', analisi: a }); fatti++;
-        await run(env, 'INSERT OR REPLACE INTO cache_analisi (chiave, dati, quando) VALUES (?,?,?)', chiaveRif(r.video), JSON.stringify(a), ora()).catch(() => {}); } }
-      catch (e) { r.stato = 'saltato'; r.errore = String(e.message || e).slice(0, 160); }
+        await run(env, 'INSERT OR REPLACE INTO cache_analisi (chiave, dati, quando) VALUES (?,?,?)', chiaveRif(r.video), JSON.stringify(a), ora()).catch(__att(() => {})); } }
+      catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; r.stato = 'saltato'; r.errore = String(e.message || e).slice(0, 160); }
     }
     if (fatti) {
       await log(env, L.id, 'occhi', `👁️ Iris ha guardato ${fatti} Shorts di YouTube di riferimento direttamente dal link`);
-      await aggiungiAnalisi(env, cfg, chiaveSettore(settore, String(L.prompt || '').slice(0, 1500)), rif).catch(() => {}); }
+      await aggiungiAnalisi(env, cfg, chiaveSettore(settore, String(L.prompt || '').slice(0, 1500)), rif).catch(__att(() => {})); }
     await run(env, 'UPDATE lavori SET riferimenti=? WHERE id=?', JSON.stringify(rif), L.id);
   }
   // YouTube blocca lo scarico dalle macchine del motore: gli Shorts non guardati da Gemini si saltano, al motore vanno solo gli altri
@@ -341,7 +341,7 @@ async function macLibero(env, cfg, lavoroId) {
     if (provato && Date.now() - provato < 30 * 60e3 && !(L?.motore_fino)) return false;
     await run(env, 'INSERT OR REPLACE INTO impostazioni (chiave, valore) VALUES (?, ?)', 'MAC_PROVATO_' + lavoroId, String(Date.now()));
     return true;
-  } catch (_) { return false; }
+  } catch (_) { if (/ATTESA_CERVELLO/.test(String(_?.message || _))) throw _; return false; }
 }
 
 // Avvia subito il motore su GitHub (workflow_dispatch) invece di aspettare il giro programmato.
@@ -368,9 +368,9 @@ export async function svegliaMotore(env, perche = '', lavoroId = 0) {
 
 async function avvisoMotore(env, L) {
   if (!(L.motore_fino && L.motore_fino > ora())) {
-    const ok = await svegliaMotore(env, '', L.id).catch(() => false);
+    const ok = await svegliaMotore(env, '', L.id).catch(__att(() => false));
     if (ok && !L.motore_svegliato) {
-      await run(env, 'UPDATE lavori SET motore_svegliato=1 WHERE id=?', L.id).catch(() => {});
+      await run(env, 'UPDATE lavori SET motore_svegliato=1 WHERE id=?', L.id).catch(__att(() => {}));
       await log(env, L.id, 'motore', '⚡ motore avviato: parte entro un minuto');
     }
   }
@@ -420,7 +420,7 @@ async function faseClip(env, cfg, L) {
     const pronte = J(L.pcloud, []).filter((v) => v?.url);
     if (pronte.length < 8 && !(await env.VIDEO.get('integra-' + L.id))) {
       await env.VIDEO.put('integra-' + L.id, '1', { expirationTtl: 30 * 86400 });
-      const altre = await clipLibere(env, cfg, L.prompt + '\n\nCERCA ALTRE INQUADRATURE, diverse da quelle già trovate: dettagli, ambienti, luci, mani, oggetti del racconto.', 10 - pronte.length, new Set(), L.id).catch(() => []);
+      const altre = await clipLibere(env, cfg, L.prompt + '\n\nCERCA ALTRE INQUADRATURE, diverse da quelle già trovate: dettagli, ambienti, luci, mani, oggetti del racconto.', 10 - pronte.length, new Set(), L.id).catch(__att(() => []));
       if (altre.length) {
         const insieme = [...J(L.pcloud, [])]; for (const v of altre) if (!insieme.some((x) => x?.nome === v.nome)) insieme.push(v);
         // le clip cambiano: l'analisi (se già fatta su meno clip) si rifà da capo
@@ -430,7 +430,7 @@ async function faseClip(env, cfg, L) {
       }
     }
     if (!J(L.pcloud, []).some((v) => v?.url) && (cfg._salvate?.REEL_DA_ARCHIVIO || cfg.REEL_DA_ARCHIVIO) === 'si') {
-      const libere = await clipLibere(env, cfg, L.prompt, 14, new Set(), L.id).catch(() => []);
+      const libere = await clipLibere(env, cfg, L.prompt, 14, new Set(), L.id).catch(__att(() => []));
       await run(env, 'UPDATE lavori SET pcloud=?, aggiornato=? WHERE id=?', libere.length ? JSON.stringify(libere) : null, ora(), L.id);
       L = await one(env, 'SELECT * FROM lavori WHERE id=?', L.id);
     }
@@ -443,7 +443,7 @@ async function faseClip(env, cfg, L) {
     // un reel di un cliente senza girato: si riprova con le clip libere di Pixabay prima di chiedere riprese
     const { clipSenzaGirato } = await import('./agenzia.js');
     const giaAI = await env.VIDEO.get('clipai-' + L.id); // le scene AI si pagano: una sola generazione per reel
-    const libere = await clipSenzaGirato(env, cfg, L.prompt, undefined, !!giaAI, L.id).catch(() => []);
+    const libere = await clipSenzaGirato(env, cfg, L.prompt, undefined, !!giaAI, L.id).catch(__att(() => []));
     if (!giaAI && libere.some((v) => v?.heygen)) await env.VIDEO.put('clipai-' + L.id, '1', { expirationTtl: 30 * 86400 }); // segnata solo se l'AI è stata usata davvero
     if (libere.length) {
       await run(env, "UPDATE lavori SET pcloud=?, fonte='url', aggiornato=? WHERE id=?", JSON.stringify(libere), ora(), L.id);
@@ -473,7 +473,7 @@ async function faseClip(env, cfg, L) {
         const r = await S.claude({ ...cfg, CLAUDE_MODEL: cfg.CLAUDE_MODEL_LIGHT || cfg.CLAUDE_MODEL }, 'Scegli la musica per un reel. Rispondi solo JSON {"i": numero}.',
           `REEL: ${L.prompt}\nSTILE: ${st?.nome || st?.genere || '-'} ${(st?.mood || []).join(', ')}\nBRANI (umore = sottocartella):\n${JSON.stringify(brani)}\nScegli il brano più adatto all'umore del reel.`, { maxTokens: 60 });
         return Number(r?.i);
-      }).catch(() => null);
+      }).catch(__att(() => null));
       if (b) { lista.push(b); await log(env, L.id, 'regista', `🎵 musica dall'archivio: ${b.cartella.split('/').slice(1).join(' / ') || 'Musica'} · ${b.nome}`); }
     }
     clip = lista.map((c) => ({ ...c, stato: 'da_guardare' }));
@@ -583,7 +583,7 @@ export async function applicaTagli(env, L, tagli) {
       `CAMPI CHE PUOI CAMBIARE: rallenty (bool), velocita (0.5-2, 1 = normale), effetto (uno di: ${Object.keys(EFFETTI).join(', ')} oppure null), transizione_in (uno di: ${TRANSIZIONI.join(', ')}), audio (0-1, volume del suono originale), testo ({"testo","stile","posizione","evidenzia"} oppure null per toglierlo), zoom_fisso ({"z": 1.1-3, "cx": 0-1, "cy": 0-1} oppure null: z = quanto avvicinare, cx/cy = punto dell'immagine su cui stringere, 0.5/0.5 = centro; "allarga/togli lo zoom" = null), fuoco (oggetto su cui stringere, 1-4 parole, oppure null), ruota (di quanto girare la clip RISPETTO A COME SI VEDE ORA: 90 = un quarto in senso orario, -90 = antiorario, 180 = sottosopra; metti SOLO la rotazione nuova da aggiungere; "è capovolta/sottosopra" = 180; "è coricata" senza verso = 90), specchia (bool, ribalta destra-sinistra), movimento (movimento di camera aggiunto: push_in, push_out, ken_burns, punch, pan_dx, pan_sx, sali, scendi, oppure "fermo" per nessuno), stabilizza (true = forza, false = mai, "auto"), correzione ({"luminosita": -0.4..0.4, "contrasto": 0.6..1.6, "saturazione": 0..2}: più chiaro/scuro, più contrasto, più o meno colore, bianco e nero = saturazione 0; oppure null), centro_x (0-1, dove tenere il soggetto in orizzontale nel ritaglio verticale: 0 = sinistra, 1 = destra).
 PEZZI E RICHIESTE:
 ${note.map((x) => `- pezzo ${Number(x.pezzo)}: ora ${JSON.stringify(Object.fromEntries(campi.map((k) => [k, nuovi[Number(x.pezzo)][k] ?? null])))}\n  JOHNNY CHIEDE: ${String(x.nota).trim().slice(0, 500)}`).join('\n')}
-Rispondi SOLO JSON: {"pezzi": [{"pezzo": numero, "cambi": {solo i campi che cambiano}, "detto": "cosa hai cambiato, in 6-10 parole semplici", "non_posso": "se chiede qualcosa che questi campi non permettono (es. musica, ordine dei pezzi, titoli generali del reel) dillo qui in breve, altrimenti null"}]}`, { maxTokens: 900 }).catch(() => null);
+Rispondi SOLO JSON: {"pezzi": [{"pezzo": numero, "cambi": {solo i campi che cambiano}, "detto": "cosa hai cambiato, in 6-10 parole semplici", "non_posso": "se chiede qualcosa che questi campi non permettono (es. musica, ordine dei pezzi, titoli generali del reel) dillo qui in breve, altrimenti null"}]}`, { maxTokens: 900 }).catch(__att(() => null));
     const prima_ruota = nuovi.map((x) => x.ruota);
     for (const r of out?.pezzi || []) {
       const s = nuovi[Number(r.pezzo)]; if (!s) continue;
@@ -798,7 +798,7 @@ Rispondi SOLO JSON: {"correzioni": [{"id": n, "testo": "testo corretto, oppure \
     // una grafica rimasta senza testo non ha senso: via
     if (T.grafiche) for (let i = T.grafiche.length - 1; i >= 0; i--) { const d = T.grafiche[i].dati || {}; if (!Object.values(d).some((x) => (typeof x === 'string' && x.trim()) || (Array.isArray(x) && x.length) || typeof x === 'number')) T.grafiche.splice(i, 1); }
     await log(env, L.id, 'copy', fatte.length ? `✏️ correttore: ${fatte.length} testi sistemati: ${fatte.join(' · ')}`.slice(0, 900) : `✏️ correttore: ${voci.length} testi delle grafiche riletti, italiano e fatti ok`);
-  } catch (e) { await log(env, L.id, 'copy', `correttore non disponibile (${String(e.message).slice(0, 100)}): testi lasciati come sono`, 'warn'); }
+  } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; await log(env, L.id, 'copy', `correttore non disponibile (${String(e.message).slice(0, 100)}): testi lasciati come sono`, 'warn'); }
 }
 
 // regole fisse di Johnny per tutti i reel (modificabili in Impostazioni): Rocco le legge in ogni piano
@@ -872,9 +872,9 @@ Applica questo linguaggio alle clip di Johnny: scegli i momenti che si prestano 
 LUT CONSIGLIATE PER QUESTO STILE (scegline una e dosala; più il girato è già bello e luminoso, più bassa l'intensità):
 ${descriviLut(lutPerStile(J(L.stile, null)))}` : '';
   // Chiara passa a Rocco la linea editoriale del cliente (voce, cosa evitare, CTA)
-  const nomeCliente = L.fonte === 'archivio' && /^Clienti\//.test(L.pcloud || '') ? L.pcloud.split('/')[1] : await A.clienteDalTesto(env, L.prompt).catch(() => null);
-  const Ccl = nomeCliente ? await clientePerNome(env, nomeCliente).catch(() => null) : null;
-  const lineaCl = Ccl ? await lineaCliente(env, cfg, Ccl).catch(() => null) : null;
+  const nomeCliente = L.fonte === 'archivio' && /^Clienti\//.test(L.pcloud || '') ? L.pcloud.split('/')[1] : await A.clienteDalTesto(env, L.prompt).catch(__att(() => null));
+  const Ccl = nomeCliente ? await clientePerNome(env, nomeCliente).catch(__att(() => null)) : null;
+  const lineaCl = Ccl ? await lineaCliente(env, cfg, Ccl).catch(__att(() => null)) : null;
   const extraLinea = lineaCl ? '\n\n' + testoLinea(lineaCl) + '\nTitoli, testi a schermo, copertina e caption devono rispettare questa linea.' : '';
   if (lineaCl) await log(env, L.id, 'smm', `📣 Chiara passa a Rocco la linea editoriale di ${Ccl.nome}`);
   const regole = (await one(env, "SELECT valore FROM impostazioni WHERE chiave='REGOLE_REEL'"))?.valore || REGOLE_REEL_BASE;
@@ -911,7 +911,7 @@ almeno metà dei pezzi da clip diverse o da momenti diversi delle stesse clip (l
   const sistema = J(L.stile, null)?.avatar ? SISTEMA_REGISTA.split('\nMANUALE DEL REGISTA')[0] + '\n' + MANUALE_BOX + '\n\n' + MANUALE_COPY : SISTEMA_REGISTA;
   // avatar: prompt corto. Niente piano precedente intero (solo le indicazioni), niente elenco palette, niente disposizioni sulle clip.
   const extraA = indicazioni ? `\n\nNUOVO MONTAGGIO. INDICAZIONI ${indicazioni?.da === 'revisore' ? 'DEL REVISORE' : 'DI JOHNNY'} (vincolanti): ${JSON.stringify(indicazioni)}\nTesti del piano precedente (non ripetere gli stessi errori): ${JSON.stringify((prima.piano?.grafiche || []).map((g) => g.dati?.titolo || g.dati?.testo || g.dati?.valore).filter(Boolean)).slice(0, 1500)}` : '';
-  const stileSettore = eAvatar ? '' : await testoStileRubato(env, J(L.piano, {})?.settore, String(L.prompt || '').slice(0, 1500)).catch(() => '');
+  const stileSettore = eAvatar ? '' : await testoStileRubato(env, J(L.piano, {})?.settore, String(L.prompt || '').slice(0, 1500)).catch(__att(() => ''));
   const chiediPiano = (agg = '') => eAvatar
     ? S.claude(cfg, sistema, pianoMontaggio(scheda, clip) + extraLinea + extraA + extraRegole + agg, { maxTokens: 8000 })
     : S.claude(cfg, sistema, pianoMontaggio(scheda, clip) + '\n\n' + regoleSettore(L.prompt.slice(0, 1500)) + stileSettore + extraMusica + extraStile + extraLinea + extra + extraScarti + extraArchivio + extraRegole + extraDisposizioni + agg, { maxTokens: 12000 });
@@ -920,7 +920,7 @@ almeno metà dei pezzi da clip diverse o da momenti diversi delle stesse clip (l
     const durata = (x) => (x.segmenti || []).reduce((s, g) => s + (Number(g.durata) || 0), 0) || Number(x.durata_target) || 0;
     if (!eAvatar && (p.formato || 'montaggio') === 'montaggio' && durata(p) < DURATA_MIN_REEL) {
       await log(env, L.id, 'regista', `⏱ piano di ${Math.round(durata(p))} s: troppo corto, lo allungo ad almeno ${DURATA_MIN_REEL} s`);
-      const p2 = await chiediPiano(`\n\nPIANO PRECEDENTE TROPPO CORTO (${Math.round(durata(p))} s). REGOLA 4: il reel deve durare ALMENO ${DURATA_MIN_REEL} secondi (durata_target >= ${DURATA_MIN_REEL} e somma dei segmenti >= ${DURATA_MIN_REEL}). Usa tutte le clip, più tratti diversi di ognuna e pezzi più lunghi, e racconta tutta la storia della scheda.`).catch(() => null);
+      const p2 = await chiediPiano(`\n\nPIANO PRECEDENTE TROPPO CORTO (${Math.round(durata(p))} s). REGOLA 4: il reel deve durare ALMENO ${DURATA_MIN_REEL} secondi (durata_target >= ${DURATA_MIN_REEL} e somma dei segmenti >= ${DURATA_MIN_REEL}). Usa tutte le clip, più tratti diversi di ognuna e pezzi più lunghi, e racconta tutta la storia della scheda.`).catch(__att(() => null));
       if (p2 && durata(p2) > durata(p)) p = p2;
     }
   }
@@ -1064,16 +1064,16 @@ almeno metà dei pezzi da clip diverse o da momenti diversi delle stesse clip (l
   const usate = new Set(seg.map((x) => x.clip));
   const riserve = motore !== 'montatore' ? [] : tutte.map((c, i) => ({ c, i })).filter(({ c, i }) => c?.stato === 'fatto' && !eImm(c) && !usate.has(i) && (Number(c.tecnico?.durata_sec) || 0) >= 1.5)
     .slice(0, 6).map(({ c, i }) => ({ clip: i, ...sorg(c), nome: c.nome, durata_clip: Number(c.tecnico?.durata_sec) || null }));
-  let logoArch = L.fonte === 'archivio' ? await A.logoCliente(env, L.pcloud).catch(() => null) : null;
+  let logoArch = L.fonte === 'archivio' ? await A.logoCliente(env, L.pcloud).catch(__att(() => null)) : null;
   // copertina: stile YouTube per il profilo di Johnny, stile del cliente (ricavato dai suoi esempi) per i clienti
   if (cop) {
     const profilo = avatar || /profilo instagram|mio profilo|per il mio profilo/i.test(L.prompt || '');
     if (profilo) cop.stile = 'youtube';
     else {
-      const nomeCl = L.fonte === 'archivio' && /^Clienti\//.test(L.pcloud || '') ? L.pcloud.split('/')[1] : (await A.clienteDalTesto(env, L.prompt).catch(() => null));
+      const nomeCl = L.fonte === 'archivio' && /^Clienti\//.test(L.pcloud || '') ? L.pcloud.split('/')[1] : (await A.clienteDalTesto(env, L.prompt).catch(__att(() => null)));
       cop.stile = 'cliente';
       cop.cliente = nomeCl || null;
-      if (!logoArch && nomeCl) logoArch = await A.logoCliente(env, 'Clienti/' + nomeCl).catch(() => null);
+      if (!logoArch && nomeCl) logoArch = await A.logoCliente(env, 'Clienti/' + nomeCl).catch(__att(() => null));
       cop.ricetta = nomeCl ? J((await one(env, 'SELECT valore FROM impostazioni WHERE chiave=?', 'COPERTINA:' + nomeCl.toLowerCase()))?.valore, null) : null;
     }
   }
@@ -1102,9 +1102,9 @@ almeno metà dei pezzi da clip diverse o da momenti diversi delle stesse clip (l
   if (PALETTE[p.palette_nome]) piano.colori = { ...(piano.colori || {}), accento: PALETTE[p.palette_nome][0], secondario: PALETTE[p.palette_nome][1] };
   // colori fissi del cliente: se Johnny non ha chiesto colori nel prompt, il reel usa quelli della scheda (di marca o fissati dall'archivio)
   if (Ccl && !PALETTE[p.palette_nome] && !palette && !/color|palette|#[0-9a-f]{6}/i.test(L.prompt || '')) {
-    const K = await coloriCliente(env, Ccl, { richiesta: L.prompt || '' }).catch(() => null);
+    const K = await coloriCliente(env, Ccl, { richiesta: L.prompt || '' }).catch(__att(() => null));
     if (K) { piano.colori = { ...(piano.colori || {}), accento: K.accento, secondario: K.secondario }; if (!piano.palette) piano.palette = { accento: K.accento, secondario: K.secondario };
-      await log(env, L.id, 'regista', `🎨 colori di ${Ccl.nome}: ${K.nome || 'di marca'} (${K.accento})`).catch(() => {}); }
+      await log(env, L.id, 'regista', `🎨 colori di ${Ccl.nome}: ${K.nome || 'di marca'} (${K.accento})`).catch(__att(() => {})); }
   }
   // REGOLE DI MONTAGGIO APPLICATE IN CODICE (reel con le clip girate). Il Regista è libero di usare transizioni, effetti,
   // titoli ed elementi, ma solo dove servono: qui si controlla ogni scelta e si corregge quella sbagliata.
@@ -1238,7 +1238,7 @@ almeno metà dei pezzi da clip diverse o da momenti diversi delle stesse clip (l
   // regola 4 anche al montaggio: se il montatore toglie o accorcia pezzi (mossi, tagli sul gesto) deve riallungare fino a 40 s
   if (!eAvatar && formato === 'montaggio') piano.durata_minima = DURATA_MIN_REEL;
   // Chiara ripassa titoli, copertina e caption prima del montaggio: la sua nota arriva a Johnny con il reel
-  const notaChiara = await ripassoChiara(env, cfg, Ccl, 'reel', { titoli: (piano.titoli || []).map((t) => t.testo || t), copertina: piano.copertina?.testo, caption: piano.caption || p.caption, chiusura: piano.chiusura?.testo || p.chiusura }).catch(() => null);
+  const notaChiara = await ripassoChiara(env, cfg, Ccl, 'reel', { titoli: (piano.titoli || []).map((t) => t.testo || t), copertina: piano.copertina?.testo, caption: piano.caption || p.caption, chiusura: piano.chiusura?.testo || p.chiusura }).catch(__att(() => null));
   // il verso che Johnny ha dato a una clip ("girala") vale anche per i montaggi dopo: non deve ridirlo
   if (prima?.ruote) for (const x of piano.segmenti || []) if (x.nome in prima.ruote) x.ruota_extra = prima.ruote[x.nome];
   await run(env, 'UPDATE lavori SET montaggio=? WHERE id=?', JSON.stringify({ stato: 'da_fare', piano, versione, ruote: prima?.ruote || undefined, creato: ora(), indicazioni: indicazioni || null, nota_chiara: notaChiara, qa_giri: indicazioni?.da === 'revisore' ? (prima?.qa_giri || 0) : 0 }), L.id);
@@ -1257,7 +1257,7 @@ const SISTEMA_QA = `Sei il revisore finale di Momento Produzione: un videomaker 
 può andare al cliente. Guardi il foglio con un fotogramma al secondo del reel FINITO (il tempo è scritto in giallo). Sei severo ma giusto.
 Bocci solo per difetti veri che un cliente noterebbe. Rispondi SOLO con JSON valido.`;
 async function revisione(env, cfg, L, m) {
-  const img = env.VIDEO ? await env.VIDEO.get(`lavoro-${L.id}/qa.jpg`, 'arrayBuffer').catch(() => null) : null;
+  const img = env.VIDEO ? await env.VIDEO.get(`lavoro-${L.id}/qa.jpg`, 'arrayBuffer').catch(__att(() => null)) : null;
   if (!img) return { passa: true, voto: null, nota: 'foglio non disponibile' };
   let b = ''; const u = new Uint8Array(img); for (let i = 0; i < u.length; i += 0x8000) b += String.fromCharCode(...u.subarray(i, i + 0x8000));
   const scheda = J(L.scheda, {});
@@ -1276,7 +1276,7 @@ async function faseMontaggio(env, cfg, L) {
   const m = J(L.montaggio, null);
   if (!m) return true; // niente da montare (nessuna clip)
   if (m.stato === 'fatto' && m.foglio && !m.qa && !m.salta_qa && m.piano?.formato !== 'carosello') {
-    const q = await revisione(env, cfg, L, m).catch((e) => ({ passa: true, voto: null, nota: 'revisione non riuscita: ' + String(e?.message || e).slice(0, 80) }));
+    const q = await revisione(env, cfg, L, m).catch(__att((e) => ({ passa: true, voto: null, nota: 'revisione non riuscita: ' + String(e?.message || e).slice(0, 80) })));
     const giri = m.qa_giri || 0;
     m.qa = { ...q, quando: ora(), giro: giri + 1 };
     if (q.passa || giri >= 1) {
@@ -1300,7 +1300,7 @@ async function faseMontaggio(env, cfg, L) {
       m.taglio_chiesto = true;
       await run(env, "UPDATE lavori SET montaggio=?, stato='pausa', aggiornato=? WHERE id=?", JSON.stringify(m), ora(), L.id);
       await log(env, L.id, 'revisore', `✂️ voto ${q.voto}/10: ${m.taglio.pezzi.map((x) => `pezzo ${x.pezzo + 1} (${x.nome}) ${x.problema}`).join(' · ').slice(0, 260)}. Aspetto il tuo taglio (se premi Riprendi va avanti così)`, 'warn');
-      await inviaPush(env, `✂️ Reel #${L.id}: serve il tuo taglio`, `${m.taglio.pezzi.length} ${m.taglio.pezzi.length === 1 ? 'pezzo' : 'pezzi'} da sistemare: ${m.taglio.pezzi[0].problema}`.slice(0, 140), `#/lavoro/${L.id}`).catch(() => 0);
+      await inviaPush(env, `✂️ Reel #${L.id}: serve il tuo taglio`, `${m.taglio.pezzi.length} ${m.taglio.pezzi.length === 1 ? 'pezzo' : 'pezzi'} da sistemare: ${m.taglio.pezzi[0].problema}`.slice(0, 140), `#/lavoro/${L.id}`).catch(__att(() => 0));
       return false;
     }
     // bocciato: torna al Regista con le correzioni, rimonta da solo
@@ -1363,15 +1363,15 @@ export async function avanza(env) {
         else await run(env, 'UPDATE lavori SET blocco_fino=NULL WHERE id=?', L.id);
       } catch (e) {
         const msg = String(e?.message || e).slice(0, 500);
-        const credito = /credit balance|billing/i.test(msg); // credito Claude finito: pausa senza bruciare i tentativi
+        const credito = /credit balance|billing|ATTESA_CERVELLO/i.test(msg); // credito Claude finito: pausa senza bruciare i tentativi
         const stop = !credito && (L.tentativi >= 3 || /manca la chiave/.test(msg)); // senza chiave è inutile riprovare
         // pausa prima del nuovo tentativo (prima ripartiva subito e bruciava i 3 tentativi in un secondo)
-        const pausa = new Date(Date.now() + (credito ? 10 : 2) * 60e3).toISOString();
-        await run(env, 'UPDATE lavori SET stato=?, errore=?, blocco_fino=?, tentativi=?, aggiornato=? WHERE id=?', stop ? 'errore' : 'in_corso', credito ? 'Credito Claude esaurito: riparto da solo quando lo ricarichi' : msg, stop ? null : pausa, credito ? 0 : L.tentativi, ora(), L.id);
+        const pausa = new Date(Date.now() + (/ATTESA_CERVELLO/.test(msg) ? 1 : credito ? 10 : 2) * 60e3).toISOString();
+        await run(env, 'UPDATE lavori SET stato=?, errore=?, blocco_fino=?, tentativi=?, aggiornato=? WHERE id=?', stop ? 'errore' : 'in_corso', /ATTESA_CERVELLO/.test(msg) ? 'In attesa del cervello (Claude in abbonamento)' : credito ? 'Credito Claude esaurito: riparto da solo quando lo ricarichi' : msg, stop ? null : pausa, credito ? 0 : L.tentativi, ora(), L.id);
         const ancora = await one(env, 'SELECT fase FROM lavori WHERE id=?', L.id);
         if (!ancora) continue; // lavoro cancellato nel frattempo
         const fase = ancora.fase || L.fase;
-        await log(env, L.id, 'regia', credito ? '⏸️ credito Claude esaurito: il reel riparte da solo quando lo ricarichi' : `${stop ? '❌ fermo' : '⚠️ riprovo tra 2 minuti'} (fase ${fase}): ${msg}`, stop || credito ? 'errore' : 'warn');
+        if (!/ATTESA_CERVELLO/.test(msg)) await log(env, L.id, 'regia', credito ? '⏸️ credito Claude esaurito: il reel riparte da solo quando lo ricarichi' : `${stop ? '❌ fermo' : '⚠️ riprovo tra 2 minuti'} (fase ${fase}): ${msg}`, stop || credito ? 'errore' : 'warn');
       }
     }
   };

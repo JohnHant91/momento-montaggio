@@ -60,7 +60,7 @@ async function _schemaAgenzia(env) {
       gest_id TEXT, creato TEXT, aggiornato TEXT)`),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS chat (id INTEGER PRIMARY KEY AUTOINCREMENT, canale TEXT, ruolo TEXT, testo TEXT, quando TEXT)'),
   ]);
-  await env.DB.prepare('ALTER TABLE incarichi ADD COLUMN visto TEXT').run().catch(() => {}); // documenti degli agenti già letti da Johnny
+  await env.DB.prepare('ALTER TABLE incarichi ADD COLUMN visto TEXT').run().catch(__att(() => {})); // documenti degli agenti già letti da Johnny
 }
 
 // ------------------------------------------------------------------ scheda cliente
@@ -175,6 +175,10 @@ export async function avanzaUffici(env) {
     if (!I) return;
     try { await eseguiIncarico(env, chi(cfg, { area: 'uffici', agente: I.agente, cliente_id: I.cliente_id }), I); } catch (e) {
       const msg = String(e?.message || e).slice(0, 400);
+      if (/ATTESA_CERVELLO/.test(msg)) { // decisione in coda per Claude in abbonamento: si aspetta senza bruciare tentativi
+        await run(env, "UPDATE incarichi SET stato='in_coda', errore=?, tentativi=0, blocco_fino=?, aggiornato=? WHERE id=?", 'In attesa del cervello (Claude in abbonamento)', new Date(Date.now() + 60e3).toISOString(), ora(), I.id);
+        return;
+      }
       if (/credit balance|billing/i.test(msg)) { // credito Claude finito: metto in pausa senza bruciare i tentativi
         await run(env, "UPDATE incarichi SET stato='in_coda', errore=?, tentativi=0, blocco_fino=?, aggiornato=? WHERE id=?", 'Credito Claude esaurito: riparto da solo quando lo ricarichi', new Date(Date.now() + 10 * 60e3).toISOString(), ora(), I.id);
         await log(env, null, I.agente, '⏸️ credito Claude esaurito: ricarica su console.anthropic.com, poi riparto da solo', 'errore');
@@ -212,7 +216,7 @@ const gid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const titoloRec = (d) => d.titolo || d.nome || d.descrizione || d.numero || '';
 
 async function logGest(env, chi, azione, store, id, titolo) {
-  try { await env.GEST.prepare('INSERT INTO log(ts,user_id,nome,azione,store,rec_id,titolo) VALUES(?,?,?,?,?,?,?)').bind(ora(), 'agente-ai', 'Agente AI · ' + chi, azione, store, id, String(titolo || '').slice(0, 150)).run(); } catch {}
+  try { await env.GEST.prepare('INSERT INTO log(ts,user_id,nome,azione,store,rec_id,titolo) VALUES(?,?,?,?,?,?,?)').bind(ora(), 'agente-ai', 'Agente AI · ' + chi, azione, store, id, String(titolo || '').slice(0, 150)).run(); } catch (eAtt) { if (/ATTESA_CERVELLO/.test(String(eAtt?.message || eAtt))) throw eAtt;}
 }
 
 const STRUMENTI = [
@@ -314,7 +318,7 @@ export async function chatGestionale(env, canale, testo) {
     const risultati = [];
     for (const u of usi) {
       let esito;
-      try { esito = await strumento(env, SQUADRA[canale].n, u.name, u.input || {}); } catch (e) { esito = { errore: String(e?.message || e) }; }
+      try { esito = await strumento(env, SQUADRA[canale].n, u.name, u.input || {}); } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; esito = { errore: String(e?.message || e) }; }
       if (['crea', 'modifica', 'elimina'].includes(u.name) && esito?.ok) azioni.push(`${u.name} ${u.input.sezione}: ${titoloRec(esito.record || u.input.campi || {})}`);
       risultati.push({ type: 'tool_result', tool_use_id: u.id, content: JSON.stringify(esito).slice(0, 15000) });
     }
@@ -361,7 +365,7 @@ export async function eseguiPiano(env, out, testo, clienteId, origine = '', riun
   if (cid && !(await cliente(env, cid))) cid = null;
   // LA PROPOSTA APPROVATA (con le modifiche scritte da Johnny) è il prompt vincolante per scrittore, grafico e montatore
   if (riunioneId) {
-    const Rr = await one(env, 'SELECT proposte, scelta, consigliata, modifica FROM riunioni WHERE id=?', riunioneId).catch(() => null);
+    const Rr = await one(env, 'SELECT proposte, scelta, consigliata, modifica FROM riunioni WHERE id=?', riunioneId).catch(__att(() => null));
     const Pp = J(Rr?.proposte, [])[Rr?.scelta ?? Rr?.consigliata ?? 0];
     if (Pp) {
       const bloccoP = `PROPOSTA APPROVATA (VINCOLANTE per scrittore, grafico e montatore: si fa QUESTA, così com'è scritta, non un'altra idea): «${Pp.titolo}». Gancio: ${Pp.gancio || '-'}. ${String(Pp.sintesi || '').slice(0, 1500)}\nPassi: ${(Pp.passi || []).join(' | ').slice(0, 1500)}${Pp.stile_scelto?.come_si_applica ? '\nCome si applica lo stile: ' + String(Pp.stile_scelto.come_si_applica).slice(0, 800) : ''}${Rr.modifica ? '\nMODIFICHE SCRITTE DA JOHNNY (da rispettare alla lettera, vincono su tutto il resto): ' + String(Rr.modifica).slice(0, 2000) : ''}`;
@@ -387,7 +391,7 @@ export async function eseguiPiano(env, out, testo, clienteId, origine = '', riun
   // …a meno che lo dica lui: "ho delle clip mie" + la cartella in Archivio. Allora si montano quelle.
   const haClip = HA_CLIP.test(String(testo)), dichiarata = (String(testo).match(/archivio:\s*([^\n)]+)/i) || [])[1];
   let arch = null;
-  if (out.reel?.prompt && !/code=/.test(out.reel.pcloud || '') && (haClip || !suo)) arch = (dichiarata && pulisci(dichiarata.trim())) || await trovaCartella(env, String(testo)).catch(() => null);
+  if (out.reel?.prompt && !/code=/.test(out.reel.pcloud || '') && (haClip || !suo)) arch = (dichiarata && pulisci(dichiarata.trim())) || await trovaCartella(env, String(testo)).catch(__att(() => null));
   if (suo && out.reel?.prompt && !/code=/.test(out.reel.pcloud || '') && !haClip) {
     const quanti = Number((String(out.reel.prompt).match(/(\d+)\s*reel/i) || [])[1]) || 1;
     if (!out.avatar?.argomento) out.avatar = { argomento: String(testo).replace(/\s+/g, ' ').slice(0, 280), numero: quanti, note: String(out.reel.prompt).replace(/Johnny gira[^.]*\./gi, '').slice(0, 1800) };
@@ -418,7 +422,7 @@ export async function eseguiPiano(env, out, testo, clienteId, origine = '', riun
     if (parole) for (const k of [['reel', 'prompt'], ['post', 'brief'], ['avatar', 'note']]) if (out[k[0]] && !String(out[k[0]][k[1]] || '').includes('RICHIESTA DI JOHNNY (vincolante)')) out[k[0]][k[1]] = `RICHIESTA DI JOHNNY (vincolante: ogni contenuto deve servire QUESTA richiesta e nient'altro; il resto del briefing è solo il modo di farlo): «${parole}»\n` + String(out[k[0]][k[1]] || ''); }
   // evento del gestionale: indicato in Nuovo ([EVENTO DAL GESTIONALE: id]) o riconosciuto dalle parole della richiesta
   { const idE = (String(testo || '').match(/\[EVENTO DAL GESTIONALE: ([\w-]+)\]/) || [])[1];
-    const E = idE ? (await eventiGestionale(env, { tutti: true, id: idE }).catch(() => []))[0] : !/DATI DELL.EVENTO/.test(testo || '') ? await eventoPerTesto(env, testo) : null;
+    const E = idE ? (await eventiGestionale(env, { tutti: true, id: idE }).catch(__att(() => [])))[0] : !/DATI DELL.EVENTO/.test(testo || '') ? await eventoPerTesto(env, testo) : null;
     if (E) {
       const riga = rigaEvento(E), blocco = `[EVENTO DAL GESTIONALE: ${E.id}]`;
       for (const k of [['reel', 'prompt'], ['post', 'brief'], ['avatar', 'note']]) if (out[k[0]]) { let v = String(out[k[0]][k[1]] || ''); if (!v.includes('dal gestionale di Johnny')) v += '\n' + riga; if (!v.includes(blocco)) v += '\n' + blocco; out[k[0]][k[1]] = v; }
@@ -441,12 +445,12 @@ export async function eseguiPiano(env, out, testo, clienteId, origine = '', riun
   const quantiReel = out.reel?.prompt ? Math.max(1, Math.min(12, nReel || 1)) : 0, reelTutti = [], clipUsate = new Set(), stiliUsati = [];
   // PIÙ REEL = PIÙ IDEE: prima si pensano N reel davvero diversi (storia, gancio, scene, stile di montaggio), poi ognuno parte col suo
   // gli Shorts di YouTube scelti in riunione come ispirazione: il montatore li guarda (Iris li analizza) prima di montare
-  const shortsRiunione = quantiReel && riunioneId ? ((J((await one(env, 'SELECT ricerca FROM riunioni WHERE id=?', riunioneId).catch(() => null))?.ricerca, {}) || {}).shorts || []).filter((v) => v?.url) : [];
+  const shortsRiunione = quantiReel && riunioneId ? ((J((await one(env, 'SELECT ricerca FROM riunioni WHERE id=?', riunioneId).catch(__att(() => null)))?.ricerca, {}) || {}).shorts || []).filter((v) => v?.url) : [];
   let concetti = [];
   if (quantiReel > 1) {
     const cfgC = await configurazione(env);
     concetti = (await S.claude(cfgC, 'Sei il direttore creativo di AGENZIA MOMENTO AI. Progetti una serie di reel Instagram per la stessa campagna: devono essere DIVERSI tra loro a colpo d\'occhio (storia, gancio, ritmo, immagini, stile di montaggio), con lo stesso obiettivo.',
-      `BRIEF DELLA CAMPAGNA:\n${String(out.reel.prompt).slice(0, 7000)}\n\nProgetta ${quantiReel} reel. Ognuno con un'idea, un formato e un ritmo diversi (es. uno racconto emotivo lento, uno dinamico sul ritmo, uno con un numero o un fatto forte, uno conto alla rovescia/ultima chiamata). Stili di montaggio possibili (usa chiavi DIVERSE): ${ROTAZIONE.map((k) => k + ' = ' + GENERI[k].nome).join('; ')}.\nRispondi SOLO JSON: {"reel": [{"titolo": "...", "idea": "2 frasi: cosa racconta e perché è diverso dagli altri", "gancio": "testo dei primi 2 secondi", "storia": "4-6 battute in ordine, cosa si vede e quale testo compare", "chiusura": "ultima schermata con la chiamata all'azione", "ricerche_clip": ["5 ricerche in inglese, 1-3 parole, filmabili, DIVERSE da quelle degli altri reel"], "stile": "una chiave di stile"}]}`, { maxTokens: 5000 }).catch(() => ({ reel: [] }))).reel || [];
+      `BRIEF DELLA CAMPAGNA:\n${String(out.reel.prompt).slice(0, 7000)}\n\nProgetta ${quantiReel} reel. Ognuno con un'idea, un formato e un ritmo diversi (es. uno racconto emotivo lento, uno dinamico sul ritmo, uno con un numero o un fatto forte, uno conto alla rovescia/ultima chiamata). Stili di montaggio possibili (usa chiavi DIVERSE): ${ROTAZIONE.map((k) => k + ' = ' + GENERI[k].nome).join('; ')}.\nRispondi SOLO JSON: {"reel": [{"titolo": "...", "idea": "2 frasi: cosa racconta e perché è diverso dagli altri", "gancio": "testo dei primi 2 secondi", "storia": "4-6 battute in ordine, cosa si vede e quale testo compare", "chiusura": "ultima schermata con la chiamata all'azione", "ricerche_clip": ["5 ricerche in inglese, 1-3 parole, filmabili, DIVERSE da quelle degli altri reel"], "stile": "una chiave di stile"}]}`, { maxTokens: 5000 }).catch(__att(() => ({ reel: [] })))).reel || [];
     if (concetti.length) await log(env, null, 'capo', `💡 ${concetti.length} reel diversi: ${concetti.map((c) => `«${c.titolo}» (${GENERI[c.stile]?.nome || c.stile})`).join(' · ').slice(0, 400)}`);
   }
   for (let kR = 0; kR < quantiReel; kR++) { // tanti reel quanti ne ha chiesti Johnny, ognuno diverso
@@ -458,7 +462,7 @@ export async function eseguiPiano(env, out, testo, clienteId, origine = '', riun
     let stileR = Cc?.stile && GENERI[Cc.stile] && !stiliUsati.includes(Cc.stile) ? { genere: Cc.stile, mood: rilevaStile(out.reel.prompt)?.mood || [] } : rilevaStile(out.reel.prompt + ' ' + String(testo));
     if (quantiReel > 1 && stileR?.genere && stiliUsati.includes(stileR.genere)) stileR = { ...stileR, genere: ROTAZIONE.find((k) => !stiliUsati.includes(k)) || stileR.genere };
     if (C2 && ROTAZIONE.length) {
-      const fatti = (await all(env, "SELECT stile FROM lavori WHERE prompt LIKE ? ORDER BY id DESC LIMIT 11", `Cliente: ${C2.nome}.%`).catch(() => [])).map((x) => J(x.stile, null)?.genere).filter(Boolean);
+      const fatti = (await all(env, "SELECT stile FROM lavori WHERE prompt LIKE ? ORDER BY id DESC LIMIT 11", `Cliente: ${C2.nome}.%`).catch(__att(() => []))).map((x) => J(x.stile, null)?.genere).filter(Boolean);
       const chiestoDaJohnny = !!rilevaStile(String(testo))?.genere;
       if (!chiestoDaJohnny && (!stileR?.genere || GENERI[stileR.genere]?.settore || fatti.slice(0, 2).includes(stileR.genere))) {
         const nuovo = ROTAZIONE.find((k) => !fatti.includes(k)) || ROTAZIONE.find((k) => !fatti.slice(0, 2).includes(k)) || ROTAZIONE[0];
@@ -501,7 +505,7 @@ export async function eseguiPiano(env, out, testo, clienteId, origine = '', riun
 
 // ------------------------------------------------------------------ API
 export async function apiAgenzia(req, env, p, m, json) {
-  const corpo = () => req.json().catch(() => ({}));
+  const corpo = () => req.json().catch(__att(() => ({})));
   if (p === '/api/azienda' && m === 'GET') {
     const adesso = ora();
     const [attivi, recenti, approvare, conti, clienti, reelAttivi, pianiAttivi, profilo, postl] = await Promise.all([
@@ -511,13 +515,13 @@ export async function apiAgenzia(req, env, p, m, json) {
       all(env, "SELECT agente, COUNT(*) AS n FROM incarichi WHERE creato > ? GROUP BY agente", new Date(Date.now() - 30 * 864e5).toISOString()),
       one(env, 'SELECT COUNT(*) AS n FROM clienti'),
       all(env, "SELECT id, fase, blocco_fino, COALESCE(json_extract(scheda, '$.titolo_lavoro'), substr(prompt, 1, 70)) AS titolo, json_extract(montaggio, '$.stato') AS mstato FROM lavori WHERE stato='in_corso'"),
-      all(env, "SELECT id, fase, cliente FROM piani WHERE stato='in_corso'").catch(() => []),
-      all(env, "SELECT id, fase, argomento, blocco_fino FROM avatar_piani WHERE stato='in_corso'").catch(() => []),
-      all(env, "SELECT id, fase, cliente, blocco_fino FROM post_lavori WHERE stato='in_corso'").catch(() => []),
+      all(env, "SELECT id, fase, cliente FROM piani WHERE stato='in_corso'").catch(__att(() => [])),
+      all(env, "SELECT id, fase, argomento, blocco_fino FROM avatar_piani WHERE stato='in_corso'").catch(__att(() => [])),
+      all(env, "SELECT id, fase, cliente, blocco_fino FROM post_lavori WHERE stato='in_corso'").catch(__att(() => [])),
     ]);
     const feed = await all(env, 'SELECT agente, messaggio, livello, quando, lavoro_id FROM registro ORDER BY id DESC LIMIT 40');
     // tutto quello che aspetta Johnny (sezione Approvazioni unica)
-    const n = async (sql) => (await one(env, sql).catch(() => null))?.n || 0;
+    const n = async (sql) => (await one(env, sql).catch(__att(() => null)))?.n || 0;
     approvare.n += await n("SELECT COUNT(*) AS n FROM lavori WHERE stato='pronto' AND approvato IS NULL AND COALESCE(json_extract(montaggio,'$.stato'),'') != 'senza_girato'") + await n("SELECT COUNT(*) AS n FROM avatar_piani WHERE stato='da_approvare'") +
       await n("SELECT COUNT(*) AS n FROM post_lavori p WHERE p.stato IN ('da_approvare','attende_canva') OR (p.stato IN ('fatto','da_vedere') AND EXISTS (SELECT 1 FROM json_each(p.contenuti, '$.post') WHERE json_extract(value, '$.stato')='approvato' AND json_extract(value, '$.finale') IS NULL))") + await n("SELECT COUNT(*) AS n FROM piani WHERE stato='pronto' AND approvato IS NULL") +
       await n("SELECT COUNT(*) AS n FROM riunioni WHERE stato='proposte'") + await n("SELECT COUNT(*) AS n FROM incarichi WHERE stato IN ('fatto','da_approvare') AND visto IS NULL AND esito LIKE '%documento%'");
@@ -610,9 +614,9 @@ export async function apiAgenzia(req, env, p, m, json) {
         const rec = { titolo: campi.titolo || c.titolo || c.tipo, cliente: c.cliente_gest, tipo: c.tipo === 'reel' ? 'Reel' : c.tipo === 'storia' ? 'Stories' : 'Foto', stato: 'Pianificato', consegna: campi.data ?? c.data ?? '', note: `${c.piattaforma} ${campi.ora ?? c.ora ?? ''}\n\n${campi.testo ?? c.testo ?? ''}`.slice(0, 3000), shotlist: String(campi.visual ?? c.visual ?? '').slice(0, 2000) };
         if (c.gest_id) await strumento(env, 'Rita', 'modifica', { sezione: 'riprese', id: c.gest_id, campi: rec });
         else { const r = await strumento(env, 'Rita', 'crea', { sezione: 'riprese', campi: rec }); if (r.id) await run(env, 'UPDATE contenuti SET gest_id=? WHERE id=?', r.id, c.id); }
-      } catch {}
+      } catch (eAtt) { if (/ATTESA_CERVELLO/.test(String(eAtt?.message || eAtt))) throw eAtt;}
     }
-    if (d.azione === 'pubblicato' && env.GEST && c.gest_id) { try { await strumento(env, 'Rita', 'modifica', { sezione: 'riprese', id: c.gest_id, campi: { stato: 'Pubblicato' } }); } catch {} }
+    if (d.azione === 'pubblicato' && env.GEST && c.gest_id) { try { await strumento(env, 'Rita', 'modifica', { sezione: 'riprese', id: c.gest_id, campi: { stato: 'Pubblicato' } }); } catch (eAtt) { if (/ATTESA_CERVELLO/.test(String(eAtt?.message || eAtt))) throw eAtt;} }
     // incarico: quando non resta niente da approvare, è fatto
     if (c.incarico_id) {
       const resta = await one(env, "SELECT COUNT(*) AS n FROM contenuti WHERE incarico_id=? AND stato='da_approvare'", c.incarico_id);
@@ -653,7 +657,7 @@ export async function apiAgenzia(req, env, p, m, json) {
   const kq = p.match(/^\/api\/stile-immagine\/([a-f0-9-]{36})$/);
   if (kq && m === 'GET') return json((await env.VIDEO.get('stile-lavoro-' + kq[1], 'json')) || { stato: 'errore', errore: 'lettura non trovata: ricarica la copertina' });
   if (p === '/api/stile-immagine' && m === 'POST') {
-    const d = await req.json().catch(() => ({})), mt = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(d.immagine || ''));
+    const d = await req.json().catch(__att(() => ({}))), mt = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(d.immagine || ''));
     if (!mt) return json({ errore: 'carica un\'immagine JPG, PNG o WEBP' }, 400);
     if (mt[2].length > 6e6) return json({ errore: 'immagine troppo pesante: massimo 4 MB' }, 400);
     const idq = crypto.randomUUID(), chiaveq = 'stile-lavoro-' + idq;
@@ -666,7 +670,7 @@ export async function apiAgenzia(req, env, p, m, json) {
         const P = stile.palette, blocco = `[STILE DEL LAVORO, dalla copertina caricata da Johnny: ${stile.descrizione.replace(/[\[\]\n]/g, ' ')} Direttive: ${stile.direttive.join('; ').replace(/[\[\]\n]/g, ' ')}.${(() => { const I = stile.informazioni || {}, v = [['Evento', I.evento], ['Date', I.date], ['Orari', I.orari], ['Luogo', I.luogo], ['Prezzo', I.prezzo], ['Contatti', I.contatti], ['Altro', (I.altro || []).join(' / ')]].filter((x) => x[1]); return v.length ? ' INFORMAZIONI SCRITTE SULLA COPERTINA (sono i dati veri: usali così come sono): ' + v.map((x) => x[0] + ': ' + x[1]).join(' | ') + '.' : ''; })()} Copertina: ${idq}.${stile.tema ? ' Tema grafico: ' + stile.tema + '.' : ''}${stile.temi_affini?.length ? ' Temi affini: ' + stile.temi_affini.join(', ') + '.' : ''} Colori:${P.chiaro ? ' chiaro ' + P.chiaro : ''}${P.scuro ? ' scuro ' + P.scuro : ''}${P.accento ? ' accento ' + P.accento : ''}${P.secondario ? ' secondario ' + P.secondario : ''}]`;
         await log(env, null, 'smm', `🖼 copertina di un lavoro letta: ${stile.descrizione.slice(0, 110)}`);
         return scrivi({ stato: 'fatto', stile, blocco });
-      } catch (e) { return scrivi({ stato: 'errore', errore: String(e.message || e).slice(0, 200) }); }
+      } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; return scrivi({ stato: 'errore', errore: String(e.message || e).slice(0, 200) }); }
     };
     await scrivi({ stato: 'in_corso' });
     const ctx = CTX.get(req);
@@ -676,7 +680,7 @@ export async function apiAgenzia(req, env, p, m, json) {
   const kf = p.match(/^\/api\/clienti\/(\d+|mio)\/dati-fissi$/);
   if (kf && m === 'POST') { // i dati che valgono per ogni evento del cliente (luogo, come si prenota)
     await schemaChiara(env);
-    const idc = kf[1] === 'mio' ? Number((await configurazione(env)).IG_CLIENTE_ID) : Number(kf[1]), d = await req.json().catch(() => ({}));
+    const idc = kf[1] === 'mio' ? Number((await configurazione(env)).IG_CLIENTE_ID) : Number(kf[1]), d = await req.json().catch(__att(() => ({})));
     const C = idc ? await one(env, 'SELECT id, dati_fissi FROM clienti WHERE id=?', idc) : null; if (!C) return json({ errore: 'cliente non trovato' }, 404);
     const t = (x) => String(x || '').replace(/[\[\]|\n]/g, ' ').trim().slice(0, 260), F = { ...(J(C.dati_fissi, {}) || {}) };
     for (const k of ['luogo', 'prenota']) if (t(d[k])) F[k] = t(d[k]);
@@ -691,7 +695,7 @@ export async function apiAgenzia(req, env, p, m, json) {
     if (m === 'GET') { const b = await env.VIDEO.get(chiave, 'arrayBuffer'); return b ? new Response(b, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=60' } }) : json({ errore: 'nessuna immagine' }, 404); }
     if (m === 'DELETE') { await env.VIDEO.delete(chiave); await run(env, 'UPDATE clienti SET stile_post=NULL, aggiornato=? WHERE id=?', ora(), idc); await log(env, null, 'smm', `🖼 ${C.nome}: immagine di stile tolta, i post tornano allo stile dell'agenzia`); return json({ ok: true }); }
     if (m === 'POST') {
-      const d = await req.json().catch(() => ({})), mt = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(d.immagine || ''));
+      const d = await req.json().catch(__att(() => ({}))), mt = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(d.immagine || ''));
       if (!mt) return json({ errore: 'carica un\'immagine JPG, PNG o WEBP' }, 400);
       if (mt[2].length > 6e6) return json({ errore: 'immagine troppo pesante: massimo 4 MB' }, 400);
       const stile = await leggiStileImmagine(env, mt, C, !!d.usa_colori); if (!stile) return json({ errore: 'non sono riuscita a leggere l\'immagine: riprova' }, 500);
@@ -708,7 +712,7 @@ export async function apiAgenzia(req, env, p, m, json) {
     await schemaChiara(env);
     const C = await cliente(env, kd[1]); if (!C) return json({ errore: 'non trovato' }, 404);
     const D = J(C.domande, null) || { stato: 'da_fare', info: '' };
-    const d = await corpo().catch(() => ({}));
+    const d = await corpo().catch(__att(() => ({})));
     if (kd[2] === 'domande') {
       if (d.info) D.info = String(d.info).slice(0, 8000);
       if (D.stato === 'pronte' && !d.rifai) return json(D);
@@ -735,7 +739,7 @@ Rispondi SOLO JSON: {"domande": [{"id": 1, "domanda": "...", "esempio": "..."}]}
   }
   // gli account Instagram che il token dell'agenzia può usare (per collegare Momento Produzione o un cliente)
   if (p === '/api/instagram/conti' && m === 'GET') {
-    try { return json(await instagram(env, 'GET', '/conti')); } catch (e) { return json({ errore: String(e.message || e) }, 502); }
+    try { return json(await instagram(env, 'GET', '/conti')); } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; return json({ errore: String(e.message || e) }, 502); }
   }
   const kc = p.match(/^\/api\/clienti\/(\d+)(?:\/(scheda))?$/);
   if (kc && m === 'GET') {
@@ -792,8 +796,8 @@ const MESI_IT = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', '
 const dataIT = (d) => { const m = String(d || '').match(/^(\d{4})-(\d\d)-(\d\d)/); return m ? `${Number(m[3])} ${MESI_IT[Number(m[2]) - 1]}` : ''; };
 export async function eventiGestionale(env, { tutti = false, id = null } = {}) {
   if (!env.GEST) return [];
-  const R = (await env.GEST.prepare("SELECT id, data FROM records WHERE store='eventi'" + (id ? ' AND id=?' : '')).bind(...(id ? [id] : [])).all().catch(() => ({ results: [] }))).results;
-  const T = (await env.GEST.prepare("SELECT data FROM records WHERE store='turni'").all().catch(() => ({ results: [] }))).results.map((x) => J(x.data, {}));
+  const R = (await env.GEST.prepare("SELECT id, data FROM records WHERE store='eventi'" + (id ? ' AND id=?' : '')).bind(...(id ? [id] : [])).all().catch(__att(() => ({ results: [] })))).results;
+  const T = (await env.GEST.prepare("SELECT data FROM records WHERE store='turni'").all().catch(__att(() => ({ results: [] })))).results.map((x) => J(x.data, {}));
   const oggi = new Date(Date.now() + 3600e3).toISOString().slice(0, 10);
   return R.map((x) => {
     const d = J(x.data, {}), dal = d.data || '', al = d.al || d.data || '';
@@ -812,7 +816,7 @@ export function rigaEvento(E) {
 }
 // richiesta senza evento indicato: si cerca nel gestionale un evento futuro con le stesse parole (shooting, natale, titolo…)
 export async function eventoPerTesto(env, testo) {
-  const E = await eventiGestionale(env).catch(() => []); if (!E.length) return null;
+  const E = await eventiGestionale(env).catch(__att(() => [])); if (!E.length) return null;
   const t = String(testo || '').toLowerCase().replace(/\[[^\]]*\]/g, ' ');
   // parole dello stesso concetto (natale, christmas, xmas…) contano una volta sola: per riconoscere l'evento servono DUE concetti diversi (es. shooting + natale)
   const fam = (w) => /^(natal|chris|xmas)/.test(w) ? 'natale' : w.slice(0, 5);
@@ -834,7 +838,7 @@ export async function clipLibere(env, cfg, prompt, quante = 14, usate = new Set(
   if (giaPrese.length) prompt = String(prompt).slice(0, 3000) + '\n\nSCENE GIÀ TROVATE (NON ripeterle, scrivi scene e soggetti NUOVI che completano il racconto): ' + giaPrese.map((x) => x.scena).join(' | ');
   const q = await S.claude(cfg, 'Sei il regista e direttore della fotografia di AGENZIA MOMENTO AI. Scrivi lo storyboard di un reel da montare con clip video d\'archivio libere.',
     `REEL DA FARE:\n${String(prompt).slice(0, 3500)}\n\nScrivi 10 SCENE nell'ordine del racconto: la 1 è il gancio della proposta approvata, l'ultima la chiusura. Ogni scena mostra un SOGGETTO DIVERSO dalle altre (mai due scene con lo stesso oggetto: al massimo UNA con candele o luci). Devono raccontare PERSONE e VITA, non solo oggetti: mani che fanno qualcosa, persone di spalle o da lontano, tavola apparecchiata, cucina, abbracci, bambini di spalle, animali, casa, strada; le persone si possono vedere anche in volto (famiglie, nonni, coppie, amici), meglio in momenti naturali e non in posa. Solo cose che esistono davvero negli archivi video gratuiti.
-Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve vedere, una riga", "soggetto": "una parola", "ricerche": ["2 ricerche in INGLESE di 2-3 parole, la seconda più generica"]}]}`, { maxTokens: 1200 }).catch(async (e) => { await log(env, lavoroId, 'regia', '⚠️ storyboard delle clip non riuscito: ' + String(e.message || e).slice(0, 260), 'warn'); return { scene: [] }; });
+Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve vedere, una riga", "soggetto": "una parola", "ricerche": ["2 ricerche in INGLESE di 2-3 parole, la seconda più generica"]}]}`, { maxTokens: 1200 }).catch(__att(async (e) => { await log(env, lavoroId, 'regia', '⚠️ storyboard delle clip non riuscito: ' + String(e.message || e).slice(0, 260), 'warn'); return { scene: [] }; }));
   const scene = (q.scene || []).filter((x) => x?.ricerche?.length).slice(0, 10);
   const cand = [], visti = new Set(), errori = [];
   const pausa = (ms) => new Promise((z) => setTimeout(z, ms));
@@ -856,7 +860,7 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
         visti.add('pixabay:' + v.id); n++;
         cand.push({ fonte: 'pixabay', id: v.id, url: f.url, durata: v.duration, morbida: !nitida(f.width, f.height), anteprima: v.videos?.medium?.thumbnail || v.videos?.small?.thumbnail, scena: k });
       }
-    } catch (_) { /* ricerca saltata */ }
+    } catch (_) { if (/ATTESA_CERVELLO/.test(String(_?.message || _))) throw _; /* ricerca saltata */ }
     if (pxKey) try { // PEXELS, seconda fonte gratuita (se c'è la chiave): video verticali, licenza libera
       const x1 = await prendi('https://api.pexels.com/videos/search?' + new URLSearchParams({ query: String(r).slice(0, 80), orientation: 'portrait', per_page: '8', size: 'medium' }), { Authorization: pxKey });
       if (!x1.ok) errori.push('Pexels ' + x1.status);
@@ -866,7 +870,7 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
         visti.add('pexels:' + v.id); n++;
         cand.push({ fonte: 'pexels', id: v.id, url: f.link, durata: v.duration, anteprima: v.image, scena: k });
       }
-    } catch (_) { /* ricerca saltata */ }
+    } catch (_) { if (/ATTESA_CERVELLO/.test(String(_?.message || _))) throw _; /* ricerca saltata */ }
     return n;
   };
   for (const [k, sc] of scene.entries()) {
@@ -879,12 +883,12 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
   const voti = new Map(); let guardate = 0;
   for (let g = 0; g < daGuardare.length; g += 25) {
     const gruppo = daGuardare.slice(g, g + 25), imm = [];
-    for (const c of gruppo) { try { const b = await fetch(c.anteprima); if (!b.ok) continue; const u8 = new Uint8Array(await b.arrayBuffer()); if (u8.byteLength > 2e6) continue; let t = ''; for (let i = 0; i < u8.length; i += 32768) t += String.fromCharCode(...u8.subarray(i, i + 32768)); imm.push({ cosa: nome(c), jpeg: btoa(t) }); } catch (_) {} }
+    for (const c of gruppo) { try { const b = await fetch(c.anteprima); if (!b.ok) continue; const u8 = new Uint8Array(await b.arrayBuffer()); if (u8.byteLength > 2e6) continue; let t = ''; for (let i = 0; i < u8.length; i += 32768) t += String.fromCharCode(...u8.subarray(i, i + 32768)); imm.push({ cosa: nome(c), jpeg: btoa(t), url: c.anteprima }); } catch (_) { if (/ATTESA_CERVELLO/.test(String(_?.message || _))) throw _;} }
     if (!imm.length) continue; guardate += imm.length;
     // l'occhio dà un VOTO (per scegliere la migliore di ogni scena) e segna "vietata" solo per motivi precisi. Prima poteva bocciare
     // tutto con un "tieni=false" generico e il reel restava senza clip
     const v = await S.visioneEconomica(cfg, 'Sei l\'occhio di AGENZIA MOMENTO AI: guardi le anteprime di clip video d\'archivio per il reel di un cliente e dai un voto a ognuna. Le persone vanno bene, anche in volto.',
-      `REEL: ${String(prompt).slice(0, 1200)}\n\nSCENA A CUI SERVE OGNI ANTEPRIMA:\n${gruppo.map((c) => `${nome(c)} → ${scene[c.scena].titolo}: ${scene[c.scena].vedo}`).join('\n')}\n\nPer OGNI anteprima rispondi. SOLO JSON: {"clip": [{"nome": "nome esatto", "voto": 1-10 (bellezza dell'immagine e quanto si avvicina alla sua scena: 5 = va bene, 8 = perfetta), "soggetto": "una parola: cosa si vede di principale", "vietata": true SOLO se ci sono marchi o scritte in evidenza, un primo piano stretto di un bambino, un contesto delicato (divise, armi, politica, religione, ospedali) o è un cartone/computer grafica; altrimenti false}]}`, imm, 3000).catch(() => null);
+      `REEL: ${String(prompt).slice(0, 1200)}\n\nSCENA A CUI SERVE OGNI ANTEPRIMA:\n${gruppo.map((c) => `${nome(c)} → ${scene[c.scena].titolo}: ${scene[c.scena].vedo}`).join('\n')}\n\nPer OGNI anteprima rispondi. SOLO JSON: {"clip": [{"nome": "nome esatto", "voto": 1-10 (bellezza dell'immagine e quanto si avvicina alla sua scena: 5 = va bene, 8 = perfetta), "soggetto": "una parola: cosa si vede di principale", "vietata": true SOLO se ci sono marchi o scritte in evidenza, un primo piano stretto di un bambino, un contesto delicato (divise, armi, politica, religione, ospedali) o è un cartone/computer grafica; altrimenti false}]}`, imm, 3000).catch(__att(() => null));
     for (const x of v?.clip || []) x.tieni = x.vietata !== true && x.vietata !== 'true';
     for (const x of v?.clip || []) { const c = gruppo.find((y) => nome(y) === x.nome); voti.set(x.nome, { ...x, voto: Number(x.voto || 0), ordine: Number(x.voto || 0) - (c?.morbida ? 1.5 : 0) }); }
     // l'occhio gratuito a volte non risponde o salta delle anteprime: una clip NON giudicata resta in gara con voto 5 (la ricerca
@@ -895,7 +899,7 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
   const scelte = [], soggetti = new Set();
   const sog = (c) => String(voti.get(nome(c))?.soggetto || scene[c.scena].soggetto || '').toLowerCase().trim().replace(/[^a-zàèéìòù]/g, '').replace(/[aeio]$/, '');
   const prenota = async (c) => !!(await one(env, "INSERT INTO cache_analisi (chiave, dati, quando) VALUES (?,?,?) ON CONFLICT(chiave) DO UPDATE SET dati=excluded.dati, quando=excluded.quando WHERE cache_analisi.quando < ? OR cache_analisi.dati = excluded.dati RETURNING chiave",
-    c.fonte + ':' + c.id, 'lavoro ' + (lavoroId || '?'), ora(), new Date(Date.now() - 45 * 864e5).toISOString()).catch(() => ({ chiave: 1 })));
+    c.fonte + ':' + c.id, 'lavoro ' + (lavoroId || '?'), ora(), new Date(Date.now() - 45 * 864e5).toISOString()).catch(__att(() => ({ chiave: 1 }))));
   for (const giro of [0, 1]) { // primo giro: la migliore di ogni scena; secondo: un'altra inquadratura (soggetto diverso) dalle scene più ricche
     for (const [k] of scene.entries()) {
       if (scelte.length >= quante) break;
@@ -913,7 +917,7 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
   await log(env, lavoroId, 'regia', `🎞 clip d'archivio (Pixabay${pxKey ? ' + Pexels' : ''}): ${scene.length} scene, ${cand.length} clip trovate, ${guardate} guardate, ${[...voti.values()].filter((x) => x.non_vista).length} non giudicate, ${[...voti.values()].filter((x) => x.tieni).length} promosse (${[...voti.values()].filter((x) => x.tieni && x.voto >= 5).length} con voto da 5 in su), ${scelte.length} tenute (${scelte.map((c) => scene[c.scena].titolo).join(' · ').slice(0, 260)})${errori.length ? ' · errori: ' + [...new Set(errori)].join(', ') : ''}`, scelte.length >= 6 ? 'info' : 'warn');
   // meno di 9 clip non fanno un reel di 40 s senza ripetizioni: secondo giro con scene nuove (una volta sola)
   if (!giaPrese.length && fatte.length && fatte.length < Math.min(9, quante)) {
-    const altre = await clipLibere(env, cfg, prompt, quante - fatte.length, usate, lavoroId, fatte).catch(() => []);
+    const altre = await clipLibere(env, cfg, prompt, quante - fatte.length, usate, lavoroId, fatte).catch(__att(() => []));
     fatte = [...fatte, ...altre.map((x, i) => ({ ...x, scena: x.scena.replace(/^\d+\./, (fatte.length + i + 1) + '.') }))];
   }
   return fatte;
@@ -932,13 +936,13 @@ export async function clipHeygen(env, cfg, prompt, quante = 4) {
   quante = Math.min(4, quante, tetto - fatte);
   if (quante <= 0) { await log(env, null, 'regia', `💶 HeyGen: tetto del mese raggiunto (${fatte}/${tetto} scene). Il reel si fa con le clip gratuite`, 'warn'); return []; }
   const q = await S.claude(cfg, 'Sei il direttore della fotografia di AGENZIA MOMENTO AI. Scrivi le scene da generare con un modello video AI per un reel verticale di un cliente.',
-    `REEL DA FARE:\n${String(prompt).slice(0, 5000)}\n\nScrivi ${quante} scene diverse, nell'ordine del racconto del reel, che insieme lo raccontano. La PRIMA scena è esattamente il gancio della proposta approvata (la prima inquadratura descritta lì: stesso soggetto, stessa azione), l'ULTIMA è la chiusura; le altre seguono la storia della proposta, senza inventare altro. Ogni scena: una sola inquadratura di 6-8 secondi, in INGLESE, concreta e cinematografica (soggetto, azione, ambiente, luce, movimento di macchina, atmosfera), stile realistico e coerente tra le scene (stessa luce e palette). Regole: niente testi, scritte o loghi nell'immagine; niente persone famose o reali riconoscibili; niente marchi; le persone, se servono, sono inventate e naturali. Le scritte del reel le mette dopo il montatore. Rispondi SOLO JSON: {"scene": [{"titolo": "breve, in italiano", "prompt": "prompt in inglese"}]}`, { maxTokens: 2000 }).catch(() => ({ scene: [] }));
+    `REEL DA FARE:\n${String(prompt).slice(0, 5000)}\n\nScrivi ${quante} scene diverse, nell'ordine del racconto del reel, che insieme lo raccontano. La PRIMA scena è esattamente il gancio della proposta approvata (la prima inquadratura descritta lì: stesso soggetto, stessa azione), l'ULTIMA è la chiusura; le altre seguono la storia della proposta, senza inventare altro. Ogni scena: una sola inquadratura di 6-8 secondi, in INGLESE, concreta e cinematografica (soggetto, azione, ambiente, luce, movimento di macchina, atmosfera), stile realistico e coerente tra le scene (stessa luce e palette). Regole: niente testi, scritte o loghi nell'immagine; niente persone famose o reali riconoscibili; niente marchi; le persone, se servono, sono inventate e naturali. Le scritte del reel le mette dopo il montatore. Rispondi SOLO JSON: {"scene": [{"titolo": "breve, in italiano", "prompt": "prompt in inglese"}]}`, { maxTokens: 2000 }).catch(__att(() => ({ scene: [] })));
   const out = [];
   for (const [i, sc] of (q.scene || []).slice(0, quante).entries()) {
     try {
       const r = await fetch('https://api.heygen.com/v3/models/videos', { method: 'POST', headers: { 'x-api-key': cfg.HEYGEN_API_KEY, 'content-type': 'application/json', accept: 'application/json' },
         body: JSON.stringify({ model: 'heygen-video-1', mode: 'text_to_video', prompt: String(sc.prompt).slice(0, 4000), duration: 8, aspect_ratio: '9:16', resolution: '1080p', prompt_enhancement: 'quality' }) });
-      const d = await r.json().catch(() => ({}));
+      const d = await r.json().catch(__att(() => ({})));
       const id = d?.data?.video_id;
       if (!id) {
         await log(env, null, 'regia', `⚠️ HeyGen non ha accettato la scena ${i + 1}: ${r.status} ${JSON.stringify(d.error || d).slice(0, 200)}`, 'warn');
@@ -947,7 +951,7 @@ export async function clipHeygen(env, cfg, prompt, quante = 4) {
       }
       out.push({ nome: `heygen_${id}.mp4`, heygen: id, scena: String(sc.titolo || '').slice(0, 80), dal: Date.now() });
       await env.VIDEO.put(mese, String(fatte + out.length), { expirationTtl: 40 * 86400 });
-    } catch (e) { await log(env, null, 'regia', `⚠️ HeyGen: ${String(e.message || e).slice(0, 200)}`, 'warn'); }
+    } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; await log(env, null, 'regia', `⚠️ HeyGen: ${String(e.message || e).slice(0, 200)}`, 'warn'); }
   }
   if (out.length) await log(env, null, 'regia', `🤖 HeyGen genera ${out.length} scene AI per il reel (${out.map((x) => x.scena).join(' · ').slice(0, 300)}): pronte in qualche minuto`);
   return out;
@@ -956,10 +960,10 @@ export async function clipHeygen(env, cfg, prompt, quante = 4) {
 // (meno di 6 clip diverse) si aggiungono scene AI di HeyGen, che si pagano, insieme alle clip libere trovate
 export async function clipSenzaGirato(env, cfg, prompt, usate, niente_AI = false, lavoroId = null) {
   // un reel vero di almeno 40 s ha bisogno di almeno 8 clip DIVERSE (pezzi da 3-5 s, mai la stessa inquadratura due volte)
-  const libere = await clipLibere(env, cfg, prompt, 14, usate || new Set(), lavoroId).catch(() => []);
+  const libere = await clipLibere(env, cfg, prompt, 14, usate || new Set(), lavoroId).catch(__att(() => []));
   // l'AI si paga: solo se le clip gratuite sono meno di 6, e solo le scene che mancano (massimo 4)
   if (libere.length >= 6 || niente_AI || cfg.CLIP_AI === 'no') return libere;
-  const h = await clipHeygen(env, cfg, prompt, 6 - libere.length + 1).catch(() => []);
+  const h = await clipHeygen(env, cfg, prompt, 6 - libere.length + 1).catch(__att(() => []));
   return [...libere, ...h];
 }
 // la fase clip ritira i video HeyGen finiti: true = tutti pronti (o scartati), false = ancora in generazione
@@ -969,12 +973,12 @@ export async function ritiraHeygen(env, cfg, L) {
     if (!v?.heygen || v.url || v.fallito) continue;
     try {
       const r = await fetch('https://api.heygen.com/v3/models/videos/' + v.heygen, { headers: { 'x-api-key': cfg.HEYGEN_API_KEY, accept: 'application/json' } });
-      const d = (await r.json().catch(() => ({})))?.data || {};
+      const d = (await r.json().catch(__att(() => ({}))))?.data || {};
       if (d.status === 'completed' && d.video_url) { v.url = d.video_url; v.durata = d.duration || 8; cambiato = true; }
       else if (['failed', 'cancelled'].includes(d.status) || r.status === 404) { v.fallito = String(d.failure_message || d.error?.message || d.status || r.status).slice(0, 120); cambiato = true; }
       else if (Date.now() - (v.dal || Date.now()) > 3 * 3600e3) { v.fallito = 'non finita in 3 ore'; cambiato = true; }
       else attesa = true;
-    } catch (_) { attesa = true; }
+    } catch (_) { if (/ATTESA_CERVELLO/.test(String(_?.message || _))) throw _; attesa = true; }
   }
   if (cambiato) await run(env, 'UPDATE lavori SET pcloud=?, aggiornato=? WHERE id=?', JSON.stringify(lista), ora(), L.id);
   if (attesa) return false;

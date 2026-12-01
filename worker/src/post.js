@@ -28,7 +28,7 @@ async function _schemaPost(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS post_lavori (id INTEGER PRIMARY KEY AUTOINCREMENT, cliente_id INTEGER, cliente TEXT, nicchia TEXT, tipo TEXT DEFAULT 'carosello',
     numero INTEGER DEFAULT 3, slide INTEGER DEFAULT 7, brief TEXT, pcloud TEXT, esempi TEXT, note TEXT, fase TEXT NOT NULL DEFAULT 'ricerca', stato TEXT NOT NULL DEFAULT 'in_corso',
     virali TEXT, studio TEXT, foto TEXT, contenuti TEXT, canva TEXT, slide_file TEXT, errore TEXT, tentativi INTEGER DEFAULT 0, blocco_fino TEXT, riunione_id INTEGER, creato TEXT, aggiornato TEXT)`).run();
-  await env.DB.prepare('ALTER TABLE post_lavori ADD COLUMN campione_di INTEGER').run().catch(() => {}); // il lavoro aspetta che Johnny approvi il campione (un altro lavoro, di 3 contenuti)
+  await env.DB.prepare('ALTER TABLE post_lavori ADD COLUMN campione_di INTEGER').run().catch(__att(() => {})); // il lavoro aspetta che Johnny approvi il campione (un altro lavoro, di 3 contenuti)
 }
 
 export async function nuovoLavoroPost(env, d) {
@@ -107,7 +107,7 @@ async function faseRicerca(env, cfg, P) {
     if (miei.status === 'fulfilled') lista.push(...miei.value.map((x) => ({ ...normIg(x), scelto_da_johnny: true })));
   } else {
     await log(env, null, 'scout_ig', 'senza token Apify cerco esempi sul web (niente numeri di like)', 'warn');
-    const w = await S.claude(cfg, 'Sei uno scout di contenuti social. Usa solo link reali che trovi.', `Cerca esempi di caroselli Instagram/TikTok di successo nella nicchia "${P.nicchia || P.cliente}" (${(q.hashtag || []).join(', ')}). Rispondi SOLO JSON: {"esempi": [{"url": "...", "autore": "...", "perche": "..."}]}`, { maxTokens: 2000 }).catch(() => ({ esempi: [] }));
+    const w = await S.claude(cfg, 'Sei uno scout di contenuti social. Usa solo link reali che trovi.', `Cerca esempi di caroselli Instagram/TikTok di successo nella nicchia "${P.nicchia || P.cliente}" (${(q.hashtag || []).join(', ')}). Rispondi SOLO JSON: {"esempi": [{"url": "...", "autore": "...", "perche": "..."}]}`, { maxTokens: 2000 }).catch(__att(() => ({ esempi: [] })));
     lista.push(...(w.esempi || []).map((x) => ({ piattaforma: /tiktok/.test(x.url) ? 'tiktok' : 'instagram', url: x.url, autore: x.autore || '', caption: x.perche || '', likes: 0, commenti: 0, carosello: true, slide: 0, immagini: [] })));
   }
   const visti = new Set();
@@ -126,7 +126,7 @@ async function immagineBase64(url) {
     if (b.byteLength > 3.5e6) return null;
     let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
     return { jpeg: btoa(s), tipo: (r.headers.get('content-type') || 'image/jpeg').split(';')[0] };
-  } catch (_) { return null; }
+  } catch (_) { if (/ATTESA_CERVELLO/.test(String(_?.message || _))) throw _; return null; }
 }
 
 async function faseStudio(env, cfg, P) {
@@ -167,7 +167,7 @@ Rispondi SOLO JSON:
 // (usabili anche per scopi commerciali, senza obbligo di citare l'autore). Mai foto prese a caso da Google o da altri profili.
 async function fotoDalWeb(env, cfg, P) {
   const q = await S.claude(cfg, 'Sei Ada, photo editor. Scegli le parole per cercare foto d\'archivio libere da usare come immagini di sfondo e di atmosfera nei post di un cliente.',
-    `CLIENTE: ${P.cliente} · NICCHIA: ${P.nicchia || ''}\nBRIEF: ${String(P.brief || '').slice(0, 3000)}\n\nRispondi SOLO JSON: {"ricerche": ["5 ricerche in INGLESE, 2-3 parole ciascuna, concrete e fotografabili (es. 'family christmas tree', 'christmas lights bokeh'): soggetti e atmosfere che servono a QUESTI contenuti. Niente marchi, niente persone famose"]}`, { maxTokens: 400 }).catch(() => ({ ricerche: [] }));
+    `CLIENTE: ${P.cliente} · NICCHIA: ${P.nicchia || ''}\nBRIEF: ${String(P.brief || '').slice(0, 3000)}\n\nRispondi SOLO JSON: {"ricerche": ["5 ricerche in INGLESE, 2-3 parole ciascuna, concrete e fotografabili (es. 'family christmas tree', 'christmas lights bokeh'): soggetti e atmosfere che servono a QUESTI contenuti. Niente marchi, niente persone famose"]}`, { maxTokens: 400 }).catch(__att(() => ({ ricerche: [] })));
   // tre fonti, tutte con licenze che permettono l'uso commerciale: Pexels (se c'è la chiave gratuita), Openverse e Wikimedia Commons (solo CC0 e pubblico dominio)
   const cand = [], visti = new Set(), errori = [], UA = { 'user-agent': 'MomentoAgencyAI/1.0 (https://momentoproduzione.it; agenzia@momentoproduzione.it)' };
   const pexels = env.PEXELS_API_KEY || cfg.PEXELS_API_KEY, pixabay = env.PIXABAY_API_KEY || cfg.PIXABAY_API_KEY;
@@ -180,13 +180,13 @@ async function fotoDalWeb(env, cfg, P) {
       if (!x0.ok) throw new Error('Pixabay ' + x0.status);
       for (const x of (await x0.json()).hits || []) { const k = 'pb' + x.id; if (visti.has(k)) continue; visti.add(k);
         cand.push({ nome: 'web-pb' + x.id + '.jpg', web: x.largeImageURL, miniatura: x.webformatURL, fonte: x.pageURL, licenza: 'Pixabay', autore: x.user || '', ricerca: r }); }
-    } catch (e) { errori.push(String(e.message || e)); }
+    } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; errori.push(String(e.message || e)); }
     if (pexels) try {
       const x0 = await fetch('https://api.pexels.com/v1/search?' + new URLSearchParams({ query, per_page: '8', orientation: 'portrait' }), { headers: { Authorization: pexels } });
       if (!x0.ok) throw new Error('Pexels ' + x0.status);
       for (const x of (await x0.json()).photos || []) { const k = 'px' + x.id; if (visti.has(k)) continue; visti.add(k);
         cand.push({ nome: 'web-px' + x.id + '.jpg', web: x.src?.large2x || x.src?.original, miniatura: x.src?.medium, fonte: x.url, licenza: 'Pexels', autore: x.photographer || '', ricerca: r }); }
-    } catch (e) { errori.push(String(e.message || e)); }
+    } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; errori.push(String(e.message || e)); }
     // Openverse blocca le richieste che arrivano da Cloudflare (verifica anti-bot): non si usa
     try {
       const x0 = await fetch('https://commons.wikimedia.org/w/api.php?' + new URLSearchParams({ action: 'query', generator: 'search', gsrsearch: 'filetype:bitmap ' + query, gsrnamespace: '6', gsrlimit: '40', prop: 'imageinfo', iiprop: 'url|extmetadata|size', iiurlwidth: '1280', format: 'json', origin: '*' }), { headers: UA });
@@ -196,7 +196,7 @@ async function fotoDalWeb(env, cfg, P) {
         const lic = String(ii.extmetadata?.LicenseShortName?.value || ''); if (!/^(CC0|Public domain|PD\b|No restrictions)/i.test(lic)) continue; // solo foto senza obblighi: niente attribuzione da mettere nei post del cliente
         const k = 'wm' + pg.pageid; if (visti.has(k)) continue; visti.add(k);
         cand.push({ nome: 'web-wm' + pg.pageid + '.jpg', web: ii.thumburl, miniatura: ii.thumburl, fonte: ii.descriptionurl, licenza: lic, autore: String(ii.extmetadata?.Artist?.value || '').replace(/<[^>]+>/g, '').slice(0, 80), ricerca: r }); }
-    } catch (e) { errori.push(String(e.message || e)); }
+    } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; errori.push(String(e.message || e)); }
   }
   if (!pixabay && !pexels) errori.push('manca la chiave gratuita PIXABAY_API_KEY');
   if (!cand.length && errori.length) await log(env, null, 'analista', `📷 post #${P.id}: le fonti di foto libere non rispondono (${[...new Set(errori)].slice(0, 4).join(', ')})`, 'warn');
@@ -204,13 +204,13 @@ async function fotoDalWeb(env, cfg, P) {
   const perR = {}; for (const c of cand) (perR[c.ricerca] = perR[c.ricerca] || []).push(c);
   const lotto = [], code = Object.values(perR); for (let k = 0; lotto.length < 14 && code.some((x) => x.length); k = (k + 1) % code.length) { const c = code[k].shift(); if (c) lotto.push(c); }
   const immagini = [];
-  for (const f of lotto) { const b = await immagineBase64(f.miniatura); if (b) immagini.push({ cosa: f.nome, jpeg: b.jpeg, f }); }
+  for (const f of lotto) { const b = await immagineBase64(f.miniatura); if (b) immagini.push({ cosa: f.nome, jpeg: b.jpeg, f, url: /^https?:/.test(String(f.miniatura || '')) ? f.miniatura : undefined }); }
   // Ada guarda le foto a gruppi di 5 (un gruppo che non risponde non blocca gli altri)
   let viste = [], scartiVisti = 0, erroriVis = 0;
   for (let k = 0; k < immagini.length; k += 5) {
     const gr = immagini.slice(k, k + 5);
     const out = await S.visioneEconomica(cfg, 'Sei Ada, photo editor di AGENZIA MOMENTO AI. Scegli foto d\'archivio libere da usare nei post Instagram di un cliente. Scarta foto brutte, sgranate, fuori tema, con scritte o marchi. Scarta le foto con un volto riconoscibile in primo piano (non abbiamo la liberatoria) e quelle con contesti estranei o delicati (divise, armi, politica, religione, ospedali, notizie). Vanno bene dettagli, oggetti, luci, mani, persone di spalle, sfocate o lontane, ambienti.',
-      `CLIENTE: ${P.cliente}\nBRIEF: ${String(P.brief || '').slice(0, 2500)}\nPer ogni foto rispondi SOLO JSON: {"foto": [{"nome": "nome esatto", "descrizione": "cosa si vede", "qualita": 1-10, "spazio_testo": "alto/basso/sinistra/nessuno", "uso": "copertina | slide | sfondo | scarta", "motivo_scarto": "se scarta"}]}`, gr.map(({ cosa, jpeg }) => ({ cosa, jpeg })), 2500).catch(() => null);
+      `CLIENTE: ${P.cliente}\nBRIEF: ${String(P.brief || '').slice(0, 2500)}\nPer ogni foto rispondi SOLO JSON: {"foto": [{"nome": "nome esatto", "descrizione": "cosa si vede", "qualita": 1-10, "spazio_testo": "alto/basso/sinistra/nessuno", "uso": "copertina | slide | sfondo | scarta", "motivo_scarto": "se scarta"}]}`, gr.map(({ cosa, jpeg, url }) => ({ cosa, jpeg, url })), 2500).catch(__att(() => null));
     if (!out) { erroriVis++; continue; }
     for (const x of out.foto || []) { const f = lotto.find((l) => l.nome === x.nome); if (!f) continue; if (x.uso !== 'scarta' && (x.qualita || 0) >= 5) viste.push({ ...x, web: f.web, fonte: f.fonte, licenza: f.licenza, autore: f.autore }); else scartiVisti++; }
   }
@@ -218,7 +218,7 @@ async function fotoDalWeb(env, cfg, P) {
   // le foto scelte si salvano nel nostro archivio: i link di Pixabay scadono dopo un giorno e un "rifai" deve ritrovarle
   for (const v of viste) {
     try { const b = await fetch(v.web); if (!b.ok) continue; const buf = await b.arrayBuffer(); if (buf.byteLength > 8e6) continue;
-      await env.VIDEO.put(`webfoto-${P.id}-${v.nome}`, buf, { expirationTtl: 120 * 86400, metadata: { tipo: b.headers.get('content-type') || 'image/jpeg' } }); v.kv = true; } catch (_) {}
+      await env.VIDEO.put(`webfoto-${P.id}-${v.nome}`, buf, { expirationTtl: 120 * 86400, metadata: { tipo: b.headers.get('content-type') || 'image/jpeg' } }); v.kv = true; } catch (_) { if (/ATTESA_CERVELLO/.test(String(_?.message || _))) throw _;}
   }
   await log(env, null, 'analista', `📷 post #${P.id}: foto dal web: ${(q.ricerche || []).length} ricerche, ${cand.length} trovate, ${immagini.length} guardate, ${viste.length} scelte, ${scartiVisti} scartate${errori.length ? ' · errori: ' + [...new Set(errori)].slice(0, 3).join(', ') : ''}`, viste.length ? 'info' : 'warn');
   return viste;
@@ -229,7 +229,7 @@ async function fotoDalWeb(env, cfg, P) {
 async function fotoAI(env, cfg, P, quante = 6) {
   if (!cfg.GEMINI_API_KEY || cfg.FOTO_AI === 'no') return [];
   const q = await S.claude(cfg, 'Sei il direttore della fotografia di AGENZIA MOMENTO AI. Scrivi le foto da generare con un modello di immagini AI per i post Instagram di un cliente.',
-    `CLIENTE: ${P.cliente}\nBRIEF: ${String(P.brief || '').slice(0, 5000)}\n\nScrivi ${quante} foto diverse che servono a QUESTI post (scene, momenti, dettagli, ambienti del tema). In INGLESE, fotografiche e realistiche, verticali 4:5, con spazio libero per il testo (dillo nel prompt: "negative space at top" o simile), stessa luce e palette tra loro. Regole: niente testi, scritte o loghi nell'immagine; niente persone famose o reali; le persone, se servono, inventate e naturali. Rispondi SOLO JSON: {"foto": [{"descrizione": "cosa si vede, in italiano", "uso": "copertina | slide | sfondo", "spazio_testo": "alto | basso | sinistra | nessuno", "prompt": "prompt in inglese"}]}`, { maxTokens: 2500 }).catch(() => ({ foto: [] }));
+    `CLIENTE: ${P.cliente}\nBRIEF: ${String(P.brief || '').slice(0, 5000)}\n\nScrivi ${quante} foto diverse che servono a QUESTI post (scene, momenti, dettagli, ambienti del tema). In INGLESE, fotografiche e realistiche, verticali 4:5, con spazio libero per il testo (dillo nel prompt: "negative space at top" o simile), stessa luce e palette tra loro. Regole: niente testi, scritte o loghi nell'immagine; niente persone famose o reali; le persone, se servono, inventate e naturali. Rispondi SOLO JSON: {"foto": [{"descrizione": "cosa si vede, in italiano", "uso": "copertina | slide | sfondo", "spazio_testo": "alto | basso | sinistra | nessuno", "prompt": "prompt in inglese"}]}`, { maxTokens: 2500 }).catch(__att(() => ({ foto: [] })));
   const modelli = String(cfg.GEMINI_IMMAGINE || 'gemini-3-pro-image-preview,gemini-2.5-flash-image').split(',').map((s) => s.trim()).filter(Boolean);
   const out = [], errori = [];
   for (const [k, f] of (q.foto || []).slice(0, quante).entries()) {
@@ -247,7 +247,7 @@ async function fotoAI(env, cfg, P, quante = 6) {
         await env.VIDEO.put(`webfoto-${P.id}-${nome}`, Uint8Array.from(atob(dati), (c) => c.charCodeAt(0)), { expirationTtl: 120 * 86400, metadata: { tipo } });
         out.push({ nome, descrizione: String(f.descrizione || '').slice(0, 300), qualita: 8, spazio_testo: f.spazio_testo || 'alto', uso: f.uso || 'slide', kv: true, ai: true, licenza: 'generata con AI', fonte: 'AI ' + m });
         fatta = true; break;
-      } catch (e) { errori.push(String(e.message || e).slice(0, 60)); }
+      } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; errori.push(String(e.message || e).slice(0, 60)); }
     }
     if (!fatta && out.length === 0 && k >= 1) break; // l'AI non risponde: inutile insistere, si va sul web
   }
@@ -258,8 +258,8 @@ async function fotoAI(env, cfg, P, quante = 6) {
 async function fasefoto(env, cfg, P) {
   if (!P.pcloud) {
     // PRIMA le foto libere e gratuite dal web; solo se sono poche (meno di 3) si generano con l'AI, che si paga
-    const web = cfg.FOTO_WEB === 'no' ? [] : await fotoDalWeb(env, cfg, P).catch(() => []);
-    const viste = [...web, ...(web.length >= 3 ? [] : await fotoAI(env, cfg, P, 6 - web.length).catch(() => []))];
+    const web = cfg.FOTO_WEB === 'no' ? [] : await fotoDalWeb(env, cfg, P).catch(__att(() => []));
+    const viste = [...web, ...(web.length >= 3 ? [] : await fotoAI(env, cfg, P, 6 - web.length).catch(__att(() => [])))];
     await run(env, "UPDATE post_lavori SET foto=?, fase='contenuti', errore=NULL, tentativi=0, blocco_fino=NULL, aggiornato=? WHERE id=?", JSON.stringify(viste.length ? { web: true, totale: viste.length, foto: viste } : { nessuna: true, foto: [] }), ora(), P.id);
     await log(env, null, 'analista', viste.length ? `📷 post #${P.id}: nessuna cartella del cliente: ${viste.filter((x) => x.ai).length} foto generate con l'AI e ${viste.filter((x) => !x.ai).length} foto libere dal web` : `post #${P.id}: nessuna cartella di foto e nessuna foto libera adatta sul web, i contenuti saranno grafici`);
     return;
@@ -284,7 +284,7 @@ async function fasefoto(env, cfg, P) {
       const t = await S.pcloudApi(P.pcloud, 'getpubthumblink', { fileid: f.fileid, size: '640x640' });
       const b = await immagineBase64(`https://${t.hosts[0]}${t.path}`);
       if (b) immagini.push({ cosa: f.nome, jpeg: b.jpeg, f });
-    } catch (_) { /* se una miniatura non arriva la salto */ }
+    } catch (_) { if (/ATTESA_CERVELLO/.test(String(_?.message || _))) throw _; /* se una miniatura non arriva la salto */ }
   }
   if (immagini.length) {
     const out = await S.claudeVisione(cfg, cfg.CLAUDE_MODEL, 'Sei Ada, analista di AGENZIA MOMENTO AI. Valuti foto scattate da un fotografo per usarle nei caroselli Instagram di un cliente.',
@@ -304,16 +304,16 @@ async function sulBinario(env, cfg, P, lista) {
   const richiesta = ((String(P.brief || '').match(/RICHIESTA DI JOHNNY \(vincolante[^»]*«([^»]*)»/) || [])[1] || String(P.brief || '').slice(0, 1200)) + ((String(P.brief || '').match(/PROPOSTA APPROVATA[^\n]*(?:\n(?:Passi|Come si applica|MODIFICHE SCRITTE)[^\n]*)*/) || [])[0] ? '\n' + String(P.brief).match(/PROPOSTA APPROVATA[^\n]*(?:\n(?:Passi|Come si applica|MODIFICHE SCRITTE)[^\n]*)*/)[0].slice(0, 3000) : '');
   const dati = (String(P.brief || '').match(/DATI DELL.EVENTO[^\n]*/g) || []).join('\n');
   let datiPlus = dati; { const idE = (String(P.brief || '').match(/\[EVENTO DAL GESTIONALE: ([\w-]+)\]/) || [])[1];
-    if (idE) { const { eventiGestionale } = await import('./agenzia.js'); const E = (await eventiGestionale(env, { tutti: true, id: idE }).catch(() => []))[0]; if (E) datiPlus += `\nPRENOTAZIONI VERE dal gestionale, aggiornate adesso: ${E.prenotazioni} prenotazioni (${E.persone} persone). Si possono citare.`; } }
+    if (idE) { const { eventiGestionale } = await import('./agenzia.js'); const E = (await eventiGestionale(env, { tutti: true, id: idE }).catch(__att(() => [])))[0]; if (E) datiPlus += `\nPRENOTAZIONI VERE dal gestionale, aggiornate adesso: ${E.prenotazioni} prenotazioni (${E.persone} persone). Si possono citare.`; } }
   for (let giro = 1; giro <= 2 && lista.length; giro++) {
     const sint = lista.map((x, i) => ({ i, tipo: x.tipo, titolo: x.titolo, slide: (x.slide || []).map((s) => [s.occhiello, s.titolo, s.testo].filter(Boolean).join(' · ')), caption: String(x.caption || '').slice(0, 500) }));
     const v = await S.claude(cfg, REGOLAMENTO + '\n\nSei Chiara, social media manager e controllo qualità di AGENZIA MOMENTO AI. Sei severa: Johnny vuole contenuti che stanno sulla sua richiesta, concreti e dritti al punto.',
-      `RICHIESTA DI JOHNNY: «${richiesta}»\n${datiPlus}\n\nCONTENUTI SCRITTI:\n${JSON.stringify(sint)}\n\nPer ogni contenuto decidi se è IN TEMA: parla esplicitamente di ciò che Johnny ha chiesto (se chiede di promuovere qualcosa, quella cosa è nominata nella prima slide o nel titolo e la caption dice come agire), è concreto (niente riflessioni generiche, niente frasi vaghe), non inventa dati. Il TITOLO della prima slide non può essere una domanda di riflessione o una frase che varrebbe per qualsiasi cosa ("Quante foto non riguardi mai?"): deve contenere il soggetto della richiesta o il beneficio concreto per chi prenota. Rispondi SOLO JSON: {"verdetti": [{"i": 0, "in_tema": true, "perche": "1 frase se false"}]}`, { maxTokens: 1500 }).catch(() => null);
+      `RICHIESTA DI JOHNNY: «${richiesta}»\n${datiPlus}\n\nCONTENUTI SCRITTI:\n${JSON.stringify(sint)}\n\nPer ogni contenuto decidi se è IN TEMA: parla esplicitamente di ciò che Johnny ha chiesto (se chiede di promuovere qualcosa, quella cosa è nominata nella prima slide o nel titolo e la caption dice come agire), è concreto (niente riflessioni generiche, niente frasi vaghe), non inventa dati. Il TITOLO della prima slide non può essere una domanda di riflessione o una frase che varrebbe per qualsiasi cosa ("Quante foto non riguardi mai?"): deve contenere il soggetto della richiesta o il beneficio concreto per chi prenota. Rispondi SOLO JSON: {"verdetti": [{"i": 0, "in_tema": true, "perche": "1 frase se false"}]}`, { maxTokens: 1500 }).catch(__att(() => null));
     const fuori = (v?.verdetti || []).filter((x) => x && x.in_tema === false && lista[x.i]);
     if (!fuori.length) { if (giro > 1) await log(env, null, 'smm', `✅ post #${P.id}: dopo la correzione tutti i contenuti sono sulla richiesta`); return lista; }
     await log(env, null, 'smm', `🎯 post #${P.id}: ${fuori.length} ${fuori.length === 1 ? 'contenuto era fuori tema' : 'contenuti erano fuori tema'} (${fuori.map((x) => String(x.perche || '').slice(0, 70)).join(' · ').slice(0, 220)}): li riscrivo`);
     const nuovi = await S.claude(cfg, REGOLAMENTO + '\n\nSei Pietro con Giulia di AGENZIA MOMENTO AI. Riscrivi i contenuti bocciati dal controllo qualità perché stiano sulla richiesta di Johnny: stesso formato JSON di ogni contenuto (stessi campi: tipo, tema, titolo, slide con modello/titolo/occhiello/enfasi/testo/foto, storie, caption, hashtag, alt), stesso numero di slide e di storie.',
-      `RICHIESTA DI JOHNNY: «${richiesta}»\n${datiPlus}\nBRIEFING COMPLETO:\n${String(P.brief || '').slice(0, 6000)}\n\nDA RISCRIVERE (con il motivo della bocciatura):\n${JSON.stringify(fuori.map((x) => ({ motivo: x.perche, contenuto: lista[x.i] })))}\n\nRegole: il soggetto è ciò che Johnny ha chiesto, nominato chiaramente; concreto e dritto al punto; usa solo i dati veri; idee diverse dagli altri contenuti della serie (${lista.map((x) => '«' + String(x.titolo || '').slice(0, 50) + '»').join(', ')}). Rispondi SOLO JSON: {"post": [i contenuti riscritti, nello stesso ordine]}`, { maxTokens: 12000 }).catch(() => null);
+      `RICHIESTA DI JOHNNY: «${richiesta}»\n${datiPlus}\nBRIEFING COMPLETO:\n${String(P.brief || '').slice(0, 6000)}\n\nDA RISCRIVERE (con il motivo della bocciatura):\n${JSON.stringify(fuori.map((x) => ({ motivo: x.perche, contenuto: lista[x.i] })))}\n\nRegole: il soggetto è ciò che Johnny ha chiesto, nominato chiaramente; concreto e dritto al punto; usa solo i dati veri; idee diverse dagli altri contenuti della serie (${lista.map((x) => '«' + String(x.titolo || '').slice(0, 50) + '»').join(', ')}). Rispondi SOLO JSON: {"post": [i contenuti riscritti, nello stesso ordine]}`, { maxTokens: 12000 }).catch(__att(() => null));
     (nuovi?.post || []).forEach((np, k) => { const f = fuori[k]; if (f && np && (np.slide || []).length) lista[f.i] = { ...lista[f.i], ...np }; });
   }
   return lista;
@@ -321,8 +321,8 @@ async function sulBinario(env, cfg, P, lista) {
 
 // ------------------------------------------------------------------ 4. Pietro scrive i caroselli, Giulia caption e hashtag
 async function faseContenuti(env, cfg, P) {
-  const C = P.cliente_id ? await cliente(env, P.cliente_id) : await clientePerNome(env, P.cliente).catch(() => null);
-  const linea = C ? await lineaCliente(env, cfg, C).catch(() => null) : null;
+  const C = P.cliente_id ? await cliente(env, P.cliente_id) : await clientePerNome(env, P.cliente).catch(__att(() => null));
+  const linea = C ? await lineaCliente(env, cfg, C).catch(__att(() => null)) : null;
   if (linea) await log(env, null, 'smm', `📣 Chiara passa a Pietro e Giulia la linea editoriale di ${C.nome}`);
   const St = J(P.studio, {}), F = (J(P.foto, {})?.foto || []).filter((f) => f.uso !== 'scarta').sort((a, b) => (b.qualita || 0) - (a.qualita || 0));
   const out = await S.claude(cfg, `Sei Pietro (caroselli e grafiche) con Giulia (copywriter) di AGENZIA MOMENTO AI. Scrivi post e caroselli Instagram pronti da impaginare con i modelli dell'agenzia.
@@ -333,7 +333,7 @@ MODELLI DI SLIDE (scegli per ogni slide quello giusto, la copertina con foto se 
 ${Object.entries(MODELLI).map(([k, v]) => '- ' + k + ': ' + v).join('\n')}
 CAMPAGNA CON UN OBIETTIVO: quando la richiesta chiede un risultato (far prenotare, vendere, far chiamare, riempire dei posti, far iscrivere), i contenuti sono una CAMPAGNA. Tutti portano alla stessa azione, ma ognuno ci arriva da una LEVA diversa. Leve tra cui scegliere (mai la stessa due volte finché non le hai usate tutte): 1) il risultato che la persona si porta a casa; 2) cosa è compreso, punto per punto; 3) come funziona, passo dopo passo; 4) per chi è perfetto (famiglie, coppie, bambini, animali…); 5) dietro le quinte e cura dei dettagli; 6) domande frequenti e dubbi sciolti; 7) l'obiezione più comune ribaltata; 8) l'emozione e il ricordo che resta; 9) idea regalo; 10) errori da evitare o come prepararsi; 11) posti e tempo che finiscono (solo se è vero dalla richiesta); 12) prima e dopo, o confronto con il fai da te; 13) una storia o una scena concreta; 14) ultimo richiamo. La chiamata all'azione è sempre quella dell'obiettivo, detta ogni volta con parole diverse. Non inventare prezzi, date, numeri di posti o recensioni: usa solo quello che c'è nella richiesta o nella scheda.
 STILE DEL LAVORO: se nella richiesta c'è "[STILE DEL LAVORO …]" è la copertina che Johnny ha caricato. Vale per COLORI, ATMOSFERA e TONO. NON è un modello da ricopiare: non riscrivere i suoi testi, non ripetere la sua struttura (titolo, date, orari, bottone) in ogni contenuto. Ogni contenuto ha un suo messaggio, una sua composizione e un suo modello di slide; la locandina con tutte le informazioni pratiche compare al massimo una volta.
-${await (async () => { const idE = (String(P.brief || '').match(/\[EVENTO DAL GESTIONALE: ([\w-]+)\]/) || [])[1]; if (!idE) return ''; const { eventiGestionale } = await import('./agenzia.js'); const E = (await eventiGestionale(env, { tutti: true, id: idE }).catch(() => []))[0];
+${await (async () => { const idE = (String(P.brief || '').match(/\[EVENTO DAL GESTIONALE: ([\w-]+)\]/) || [])[1]; if (!idE) return ''; const { eventiGestionale } = await import('./agenzia.js'); const E = (await eventiGestionale(env, { tutti: true, id: idE }).catch(__att(() => [])))[0];
   return E ? `PRENOTAZIONI AGGIORNATE ADESSO dal gestionale: ${E.prenotazioni} prenotazioni${E.persone ? ', ' + E.persone + ' persone' : ''}${E.giorni_prenotati.length ? '; giorni con più richieste: ' + E.giorni_prenotati.sort((a, b) => b.n - a.n).slice(0, 3).map((x) => x.g + ' (' + x.n + ')').join(', ') : ''}. Puoi dire che c'è già chi ha prenotato e quali giorni si stanno riempiendo; non dire "ultimi posti" o "posti esauriti" se Johnny non l'ha scritto.\n` : ''; })()}${/DATI DELL.EVENTO|prenot|vendere|promuov|offert/i.test(P.brief || '') ? `DRITTI AL PUNTO (regola che vale più del tono emozionale): ogni contenuto parla dell'EVENTO o del SERVIZIO da prenotare, non di ricordi in generale. Il titolo della prima slide nomina l'evento (es. "Shooting di Natale") oppure dice in modo concreto cosa ottiene chi prenota. L'emozione si usa come gancio di UNA riga e porta subito all'offerta. Vietate le domande di riflessione generiche ("Ti ricordi…?", "Quante foto non riguardi mai?") senza l'evento nella stessa slide. La prima riga della caption dice cosa, dove e quando; la seconda come si prenota. Niente giri di parole, niente frasi da diario, niente citazioni di studi.\n` : ''}DATI VERI: date, orari, luogo, prezzo, contatti e modo di prenotare li prendi, in quest'ordine, da "DATI DELL'EVENTO" (confermati da Johnny o dal suo gestionale) nella richiesta, da "INFORMAZIONI SCRITTE SULLA COPERTINA" dentro [STILE DEL LAVORO], dal resto della richiesta o dalla scheda del cliente. VIETATI i segnaposto tra parentesi quadre ([DATA], [LUOGO], [ORARI], [PREZZO]…): se un dato non c'è, non lo nomini e scrivi la frase in un altro modo.
 GRAFICA RICCA (quando c'è [STILE DEL LAVORO]): le slide non sono testo su fondo piatto. Per ogni slide e ogni storia puoi dare "occhiello" (2-4 parole, vanno su un nastro sopra il titolo: es. "Shooting di Natale", "Ultimi posti") e "enfasi" (le ULTIME una o due parole del titolo, copiate IDENTICHE, che vanno in corsivo calligrafico grande: costruisci il titolo in modo che la parola emotiva sia in fondo, es. titolo "Un ricordo da tenere", enfasi "da tenere"). Niente numeri d'ordine nel titolo ("1.", "2."): il passo o la domanda vanno nell'occhiello. Dai sempre un'icona alle slide di testo, lista e numero. Titoli corti (massimo 7 parole), testo di massimo 22 parole. Usa il modello "scheda_info" quando servono i dati pratici: nel testo una riga per dato ("Date: …", "Orari: …", "Luogo: …", "Prezzo: …", "Prenota: …"), solo con dati veri; non in più di un contenuto su tre.
 Se la richiesta dice "SENZA STORIE", lascia "storie" vuoto in ogni contenuto.
@@ -447,11 +447,11 @@ export async function avanzaPost(env) {
       }
     } catch (e) {
       const msg = String(e?.message || e).slice(0, 400);
-      const credito = /credit balance|billing/i.test(msg);
+      const credito = /credit balance|billing|ATTESA_CERVELLO/i.test(msg);
       const stop = !credito && P.tentativi >= 3;
       await run(env, 'UPDATE post_lavori SET stato=?, errore=?, tentativi=?, blocco_fino=?, aggiornato=? WHERE id=?', stop ? 'errore' : 'in_corso',
-        credito ? 'Credito Claude esaurito: riparto da solo quando lo ricarichi' : msg, credito ? 0 : P.tentativi, stop ? null : new Date(Date.now() + (credito ? 10 : 3) * 60e3).toISOString(), ora(), P.id);
-      await log(env, null, AGENTE_FASE[P.fase] || 'caroselli', credito ? '⏸️ credito Claude esaurito: riparto quando lo ricarichi' : `${stop ? '❌' : '⚠️'} post #${P.id} (${P.fase}): ${msg}`, stop || credito ? 'errore' : 'warn');
+        /ATTESA_CERVELLO/.test(msg) ? 'In attesa del cervello (Claude in abbonamento)' : credito ? 'Credito Claude esaurito: riparto da solo quando lo ricarichi' : msg, credito ? 0 : P.tentativi, stop ? null : new Date(Date.now() + (/ATTESA_CERVELLO/.test(msg) ? 1 : credito ? 10 : 3) * 60e3).toISOString(), ora(), P.id);
+      if (!/ATTESA_CERVELLO/.test(msg)) await log(env, null, AGENTE_FASE[P.fase] || 'caroselli', credito ? '⏸️ credito Claude esaurito: riparto quando lo ricarichi' : `${stop ? '❌' : '⚠️'} post #${P.id} (${P.fase}): ${msg}`, stop || credito ? 'errore' : 'warn');
     }
   }
 }
@@ -460,7 +460,7 @@ export async function avanzaPost(env) {
 const IMG_OK = /(^|\.)(cdninstagram\.com|fbcdn\.net|tiktokcdn\.com|tiktokcdn-us\.com|ibyteimg\.com|muscdn\.com)$/;
 export async function apiPost(req, env, p, m, json) {
   await schemaPost(env);
-  const corpo = () => req.json().catch(() => ({}));
+  const corpo = () => req.json().catch(__att(() => ({})));
   if (p === '/api/post' && m === 'GET') return json(await all(env, "SELECT p.id, p.cliente, p.tipo, p.numero, p.fase, p.stato, p.errore, p.creato, p.aggiornato, json_extract(p.contenuti, '$.post[0].titolo') AS titolo, (SELECT COUNT(*) FROM json_each(p.contenuti, '$.post') WHERE json_extract(value, '$.stato')='approvato' AND json_extract(value, '$.finale') IS NULL) AS da_finale, (SELECT COUNT(*) FROM json_each(p.contenuti, '$.post') WHERE json_extract(value, '$.finale')='approvato') AS approvati FROM post_lavori p ORDER BY p.id DESC LIMIT 60"));
   if (p === '/api/post' && m === 'POST') {
     const d = await corpo();
@@ -473,7 +473,7 @@ export async function apiPost(req, env, p, m, json) {
   // anteprime delle immagini dei post virali (Instagram e TikTok non si lasciano incorporare da altri siti)
   if (p === '/api/post/img' && m === 'GET') {
     const u = new URL(req.url).searchParams.get('u') || '';
-    let h; try { h = new URL(u); } catch { return json({ errore: 'indirizzo non valido' }, 400); }
+    let h; try { h = new URL(u); } catch (eAtt) { if (/ATTESA_CERVELLO/.test(String(eAtt?.message || eAtt))) throw eAtt; return json({ errore: 'indirizzo non valido' }, 400); }
     if (h.protocol !== 'https:' || !IMG_OK.test(h.hostname)) return json({ errore: 'sorgente non ammessa' }, 400);
     const r = await fetch(u, { headers: { 'user-agent': 'Mozilla/5.0' } });
     if (!r.ok || !/image/.test(r.headers.get('content-type') || '')) return json({ errore: 'immagine non disponibile' }, 404);
@@ -495,7 +495,7 @@ export async function apiPost(req, env, p, m, json) {
     const file = Object.keys(J(P.slide_file, {}) || {});
     const cfg = await configurazione(env);
     const Ct = J(P.contenuti);
-    if (Ct?.post?.some((x) => x.ig_id)) try { const coda = await instagram(env, 'GET', '/coda'); for (const x of Ct.post) { const q = coda.find((c) => c.id === x.ig_id); if (q) Object.assign(x, { ig_stato: q.stato, ig_link: q.permalink || null, ig_errore: q.errore || null }); } } catch (_) {}
+    if (Ct?.post?.some((x) => x.ig_id)) try { const coda = await instagram(env, 'GET', '/coda'); for (const x of Ct.post) { const q = coda.find((c) => c.id === x.ig_id); if (q) Object.assign(x, { ig_stato: q.stato, ig_link: q.permalink || null, ig_errore: q.errore || null }); } } catch (_) { if (/ATTESA_CERVELLO/.test(String(_?.message || _))) throw _;}
     const tipi = {}; for (const k of file) { const v = await env.VIDEO.getWithMetadata(k, { type: 'stream' }); tipi[k] = v.metadata?.tipo || ''; v.value?.cancel?.(); }
     return json({ ...P, esempi: J(P.esempi, []), virali: J(P.virali), studio: J(P.studio), foto: J(P.foto), contenuti: Ct, canva: J(P.canva), slide_file: file, slide_tipi: tipi, fasi: FASI_POST,
       instagram: { collegato: !!(env.IG && env.IG_INTERNO_KEY), suo_profilo: String(P.cliente_id || '') === String(cfg.IG_CLIENTE_ID) || !!(P.cliente_id && (await cliente(env, P.cliente_id))?.ig_user_id) } });
@@ -536,14 +536,14 @@ export async function apiPost(req, env, p, m, json) {
       if (typeof nuovo.titolo === 'string') x.titolo = nuovo.titolo.slice(0, 200);
       if (nuovo.tema && typeof nuovo.tema === 'string') x.tema = nuovo.tema.slice(0, 30);
       x.stato = 'approvato'; delete x.finale;
-      for (const k of Object.keys(J(P.slide_file, {}) || {})) await env.VIDEO.delete(k).catch(() => {});
+      for (const k of Object.keys(J(P.slide_file, {}) || {})) await env.VIDEO.delete(k).catch(__att(() => {}));
       await run(env, "UPDATE post_lavori SET contenuti=?, canva=NULL, slide_file=NULL, fase='impagina', stato='in_corso', errore=NULL, blocco_fino=NULL, tentativi=0, aggiornato=? WHERE id=?", JSON.stringify(Ct), ora(), P.id);
       await log(env, null, 'caroselli', `✏️ post #${P.id}.${x.n}: modificato a mano da Johnny, lo reimpagino`);
       return json({ ok: true, rifatto: true });
     }
     if (d.azione === 'approva') { x.finale = 'approvato'; x.approvato_il = ora();
       // Chiara gli assegna il primo posto libero del calendario; se c'era già una data futura (dal piano) resta quella
-      if (!(x.data_proposta && new Date(x.data_proposta) > new Date())) { try { const Cq = P.cliente_id ? await one(env, 'SELECT * FROM clienti WHERE id=?', P.cliente_id) : null; if (Cq) { await run(env, 'UPDATE post_lavori SET contenuti=? WHERE id=?', JSON.stringify(Ct), P.id); const tq = x.tipo === 'post' ? 'post' : 'carosello'; const q = await prossimoSlot(env, Cq, tq, (() => { const cal = calendarioDelLavoro(P.brief); return cal?.[tq] || (cal?.giorni?.length ? cal.giorni : null); })()); if (q) x.data_proposta = q; } } catch (e) { console.log('slot post', e.message); } } }
+      if (!(x.data_proposta && new Date(x.data_proposta) > new Date())) { try { const Cq = P.cliente_id ? await one(env, 'SELECT * FROM clienti WHERE id=?', P.cliente_id) : null; if (Cq) { await run(env, 'UPDATE post_lavori SET contenuti=? WHERE id=?', JSON.stringify(Ct), P.id); const tq = x.tipo === 'post' ? 'post' : 'carosello'; const q = await prossimoSlot(env, Cq, tq, (() => { const cal = calendarioDelLavoro(P.brief); return cal?.[tq] || (cal?.giorni?.length ? cal.giorni : null); })()); if (q) x.data_proposta = q; } } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; console.log('slot post', e.message); } } }
     else if (d.azione === 'scarta') x.finale = 'scartato';
     else if (d.azione === 'rifai') {
       const nota = String(d.nota || '').trim().slice(0, 1500);
@@ -564,7 +564,7 @@ export async function apiPost(req, env, p, m, json) {
     await run(env, 'UPDATE post_lavori SET contenuti=?, stato=CASE WHEN ? = 0 AND stato=\'da_vedere\' THEN \'fatto\' ELSE stato END, aggiornato=? WHERE id=?', JSON.stringify(Ct), restano ? 1 : 0, ora(), P.id);
     await log(env, null, 'caroselli', `${x.finale === 'approvato' ? '✅' : '🗑'} post #${P.id}.${x.n} ${x.finale} da Johnny`);
     if (!restano) { // questo lavoro era un campione? Deciso tutto: il resto della serie parte, con ciò che Johnny ha approvato, scartato e corretto
-      const att = await all(env, "SELECT id, numero FROM post_lavori WHERE campione_di=? AND stato='attesa'", P.id).catch(() => []);
+      const att = await all(env, "SELECT id, numero FROM post_lavori WHERE campione_di=? AND stato='attesa'", P.id).catch(__att(() => []));
       if (att.length) {
         const si = (Ct.post || []).filter((y) => y.finale === 'approvato'), no = (Ct.post || []).filter((y) => y.finale === 'scartato');
         if (si.length) {
@@ -592,10 +592,10 @@ export async function apiPost(req, env, p, m, json) {
     if (x.finale === 'approvato' && !x.ig_id && x.data_proposta && new Date(x.data_proposta) > new Date() && (await configurazione(env)).AUTO_PROGRAMMA !== 'no') {
       try {
         const r = await apiPost(new Request(req.url.replace(/\/finale(\?.*)?$/, '/pubblica'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ n: [x.n], subito: false, quando: { [x.n]: x.data_proposta } }) }), env, p.replace(/\/finale$/, '/pubblica'), 'POST', json);
-        const o = r ? await r.json().catch(() => ({})) : {}, ko = (o.fatti || []).find((f) => f.errore)?.errore || o.errore;
+        const o = r ? await r.json().catch(__att(() => ({}))) : {}, ko = (o.fatti || []).find((f) => f.errore)?.errore || o.errore;
         if (ko) await log(env, null, 'smm', `⚠️ Chiara non ha potuto programmare il post #${P.id}.${x.n}: ${String(ko).slice(0, 140)}. Resta in Pronti`, 'warn');
         else { programmato = x.data_proposta; await log(env, null, 'smm', `🗓 Chiara ha programmato il post #${P.id}.${x.n} per ${new Date(x.data_proposta).toLocaleString('it-IT', { timeZone: 'Europe/Rome', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}`); }
-      } catch (e) { await log(env, null, 'smm', `⚠️ Chiara non ha potuto programmare il post #${P.id}.${x.n}: ${String(e.message || e).slice(0, 140)}. Resta in Pronti`, 'warn'); }
+      } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; await log(env, null, 'smm', `⚠️ Chiara non ha potuto programmare il post #${P.id}.${x.n}: ${String(e.message || e).slice(0, 140)}. Resta in Pronti`, 'warn'); }
     }
     return json({ ok: true, programmato });
   }
@@ -612,9 +612,9 @@ export async function apiPost(req, env, p, m, json) {
     const d = await corpo(), Ct = J(P.contenuti, {}), fatti = [];
     for (const x of (Ct.post || []).filter((y) => (d.n || []).map(Number).includes(y.n) && y.ig_id)) {
       try { await annullaInstagram(env, x.ig_id); delete x.ig_id; delete x.ig_quando;
-        for (const sto of x.ig_storie || []) await annullaInstagram(env, sto.id).catch(() => {}); // via anche le sue storie non ancora uscite
+        for (const sto of x.ig_storie || []) await annullaInstagram(env, sto.id).catch(__att(() => {})); // via anche le sue storie non ancora uscite
         delete x.ig_storie; fatti.push({ n: x.n, ok: true }); }
-      catch (e) { fatti.push({ n: x.n, errore: String(e.message || e) }); }
+      catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; fatti.push({ n: x.n, errore: String(e.message || e) }); }
     }
     await run(env, 'UPDATE post_lavori SET contenuti=?, aggiornato=? WHERE id=?', JSON.stringify(Ct), ora(), P.id);
     const ok = fatti.filter((f) => f.ok);
@@ -650,13 +650,13 @@ export async function apiPost(req, env, p, m, json) {
         x.ig_storie = [];
         for (const [j, k] of ks.entries()) {
           const t = new Date(Math.max(Date.now() + 60e3, new Date(it.publish_at).getTime() + MIN[j] * 60e3)).toISOString();
-          try { const sto = await instagram(env, 'POST', '/coda', { type: 'story', media_url: `${origine}/pubblico/post/${P.id}/${k}.jpg?f=${await firmaPubblica(env, 'post' + P.id, k)}`, publish_at: t, ...igConto }); x.ig_storie.push({ id: sto.id, quando: sto.publish_at }); } catch (e) { await log(env, null, 'social', `⚠️ storia ${j + 1} del post #${x.n} non programmata: ${String(e.message || e).slice(0, 120)}`, 'warn'); }
+          try { const sto = await instagram(env, 'POST', '/coda', { type: 'story', media_url: `${origine}/pubblico/post/${P.id}/${k}.jpg?f=${await firmaPubblica(env, 'post' + P.id, k)}`, publish_at: t, ...igConto }); x.ig_storie.push({ id: sto.id, quando: sto.publish_at }); } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; await log(env, null, 'social', `⚠️ storia ${j + 1} del post #${x.n} non programmata: ${String(e.message || e).slice(0, 120)}`, 'warn'); }
         }
-      } catch (e) { fatti.push({ n: x.n, errore: String(e.message || e) }); }
+      } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; fatti.push({ n: x.n, errore: String(e.message || e) }); }
     }
     await run(env, 'UPDATE post_lavori SET contenuti=?, aggiornato=? WHERE id=?', JSON.stringify(Ct), ora(), P.id);
     const ok = fatti.filter((f) => f.quando);
-    if (d.subito && ok.length) await Promise.race([instagram(env, 'POST', '/esegui').catch(() => {}), new Promise((r) => setTimeout(r, 25000))]); // parte adesso, senza aspettare il giro dei 5 minuti
+    if (d.subito && ok.length) await Promise.race([instagram(env, 'POST', '/esegui').catch(__att(() => {})), new Promise((r) => setTimeout(r, 25000))]); // parte adesso, senza aspettare il giro dei 5 minuti
     if (ok.length) await log(env, null, 'social', `📲 ${ok.length} ${ok.length === 1 ? 'carosello programmato' : 'caroselli programmati'} su Instagram: ${ok.map((f) => `#${f.n} ${f.quando.slice(0, 16).replace('T', ' ')}`).join(', ')}`);
     return json({ ok: ok.length > 0, fatti });
   }

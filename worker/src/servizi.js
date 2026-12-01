@@ -19,12 +19,12 @@ export function estraiJson(testo) {
   if (testo && typeof testo === 'object') return testo;
   let t = String(testo || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
   t = t.replace(/<cite[^>]*>/g, '').replace(/<\/cite>/g, ''); // tag di citazione scritti nel testo: non servono nel JSON
-  try { return JSON.parse(t); } catch {}
+  try { return JSON.parse(t); } catch (eAtt) { if (/ATTESA_CERVELLO/.test(String(eAtt?.message || eAtt))) throw eAtt;}
   for (const [a, c] of [['{', '}'], ['[', ']']]) {
     const i = t.indexOf(a), j = t.lastIndexOf(c);
     if (i !== -1 && j > i) {
-      try { return JSON.parse(t.slice(i, j + 1)); } catch {}
-      try { return JSON.parse(riparaJson(t.slice(i, j + 1))); } catch {}
+      try { return JSON.parse(t.slice(i, j + 1)); } catch (eAtt) { if (/ATTESA_CERVELLO/.test(String(eAtt?.message || eAtt))) throw eAtt;}
+      try { return JSON.parse(riparaJson(t.slice(i, j + 1))); } catch (eAtt) { if (/ATTESA_CERVELLO/.test(String(eAtt?.message || eAtt))) throw eAtt;}
     }
   }
   throw new Error('risposta non in JSON: ' + t.slice(0, 300));
@@ -42,7 +42,7 @@ export async function richiesta(url, opts = {}, tentativi = 4) {
         continue;
       }
       return r;
-    } catch (e) {
+    } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e;
       ultimo = e;
       if (opts.body && typeof opts.body !== 'string') break; // uno stream non si può rimandare
       await sleep(3000 * (n + 1));
@@ -53,6 +53,8 @@ export async function richiesta(url, opts = {}, tentativi = 4) {
 
 // ------------------------------------------------------------------ Claude
 import { registra, daUsage } from './consumi.js';
+// l'attesa del cervello (Claude in abbonamento) non va mai trattata come un errore da aggirare con un ripiego: passa sempre al gestore dei tentativi
+globalThis.__att ??= (f) => (e) => { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; return f(e); };
 // I modelli 5.x "pensano" da soli prima di rispondere: quel ragionamento si paga come testo scritto e consuma max_tokens
 // (era la causa delle risposte troncate e di 2/3 del costo del Regista). Per i nostri compiti, che chiedono un JSON, lo spegniamo.
 export const senzaPensiero = (modello) => /sonnet-5-5/.test(modello || '') ? { thinking: { type: 'between_tools' } }
@@ -63,12 +65,31 @@ export const senzaPensiero = (modello) => /sonnet-5-5/.test(modello || '') ? { t
 // niente Apify, niente ricerche web a pagamento. Si torna ai servizi a pagamento solo mettendo ZERO_SPESA = no in Impostazioni.
 export const zeroSpesa = (cfg) => String(cfg?.ZERO_SPESA ?? 'si') !== 'no';
 
-export async function claude(cfg, sistema, messaggio, { maxTokens = 8000, json = true } = {}) {
-  if (zeroSpesa(cfg)) {
-    const out = await geminiGenera(cfg, [{ text: sistema }, { text: messaggio }], { testo: !json });
-    await registra(cfg, 'gemini', cfg.GEMINI_MODELS[0] || 'gemini', {}, 0);
-    return out;
+// IL CERVELLO È CLAUDE IN ABBONAMENTO (decisione di Johnny, 1 dic 2026: "voglio evitare le API, il cervello deve essere il tuo").
+// Ogni decisione dell'agenzia (testi, piani, scelte, voti alle clip) NON chiama un'AI a consumo: finisce in coda nella tabella
+// "cervello". Una sessione programmata di Claude (abbonamento di Johnny, nessuna API) legge la coda, risponde e scrive la risposta.
+// Chi ha chiesto riceve ATTESA_CERVELLO, aspetta senza bruciare tentativi e al giro dopo trova la risposta (stessa domanda = stessa chiave).
+export async function cervello(cfg, tipo, sistema, messaggio, immagini = [], json = true) {
+  const env = cfg._rec;
+  if (!env?.DB) throw new Error('cervello: manca il database');
+  const impronta = tipo + '\n' + sistema + '\n' + messaggio + '\n' + immagini.map((x) => x.cosa).join(',');
+  const chiave = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(impronta)))].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+  const r = await env.DB.prepare('SELECT stato, risposta FROM cervello WHERE chiave=?').bind(chiave).first();
+  if (r?.stato === 'fatto') {
+    await registra(cfg, 'cervello', 'claude-abbonamento', {}, 0);
+    if (!json) return r.risposta;
+    try { return estraiJson(r.risposta); } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; // risposta non leggibile: torna in coda con la nota, Claude la riscrive
+      await env.DB.prepare("UPDATE cervello SET stato='attesa', nota=? WHERE chiave=?").bind('La risposta precedente non era JSON valido: ' + String(e.message).slice(0, 200), chiave).run();
+    }
+  } else if (!r) {
+    await env.DB.prepare("INSERT OR IGNORE INTO cervello (chiave, tipo, agente, sistema, messaggio, immagini, json, stato, creato) VALUES (?,?,?,?,?,?,?,'attesa',?)")
+      .bind(chiave, tipo, String(cfg._chi?.agente || cfg._chi?.area || ''), sistema, messaggio, JSON.stringify(immagini.map((x) => ({ cosa: x.cosa, url: x.url || null }))), json ? 1 : 0, new Date().toISOString()).run();
   }
+  throw new Error('ATTESA_CERVELLO: decisione in coda per Claude (abbonamento), riparto da solo appena risponde');
+}
+
+export async function claude(cfg, sistema, messaggio, { maxTokens = 8000, json = true } = {}) {
+  if (zeroSpesa(cfg)) return cervello(cfg, 'testo', sistema, messaggio, [], json);
   if (!cfg.ANTHROPIC_API_KEY) throw new Error('manca la chiave Claude (Impostazioni)');
   // in streaming (le risposte lunghe non vanno in timeout). Se la risposta non ci sta NON si ricomincia da capo
   // (si ripagava tutto lo scritto): Claude continua da dove si era fermato, fino a 2 volte.
@@ -94,7 +115,7 @@ export async function claude(cfg, sistema, messaggio, { maxTokens = 8000, json =
       for (const riga of righe) {
         if (!riga.startsWith('data:')) continue;
         let ev;
-        try { ev = JSON.parse(riga.slice(5)); } catch { continue; }
+        try { ev = JSON.parse(riga.slice(5)); } catch (eAtt) { if (/ATTESA_CERVELLO/.test(String(eAtt?.message || eAtt))) throw eAtt; continue; }
         if (ev.type === 'message_start' && ev.message?.usage) Object.assign(uso, daUsage(ev.message.usage));
         if (ev.type === 'message_delta' && ev.usage) { uso.out = ev.usage.output_tokens || uso.out; uso.ricerche = ev.usage.server_tool_use?.web_search_requests || uso.ricerche; }
         if (ev.type === 'content_block_delta' && ev.delta?.type === 'text_delta') testo += ev.delta.text;
@@ -164,7 +185,7 @@ async function geminiGenera(cfg, parti, { bassa = false, testo: soloTesto = fals
       r = await richiesta(`${GBASE}/v1beta/models/${modello}:generateContent`, {
         method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': cfg.GEMINI_API_KEY }, body: corpo,
       }, 2);
-    } catch (e) {
+    } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e;
       // quota del piano gratuito finita su questo modello: provo il prossimo (ogni modello ha la sua quota)
       if (/HTTP 429/.test(e.message)) { quota++; errori.push(modello + ': quota'); continue; }
       // modello sovraccarico o momentaneamente giù (503/500/504): non mi fermo, provo il modello successivo
@@ -197,7 +218,7 @@ export async function diagnosiGemini(cfg) {
         const r = await fetch(`${GBASE}/v1beta/models/${modello}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': cfg.GEMINI_API_KEY },
           body: JSON.stringify({ contents: [{ role: 'user', parts: parti }], generationConfig: { responseMimeType: 'application/json' } }) });
         out.push({ modello, prova, stato: r.status, secondi: Math.round((Date.now() - t0) / 100) / 10, risposta: (await r.text()).slice(0, 300) });
-      } catch (e) { out.push({ modello, prova, errore: e.message }); }
+      } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; out.push({ modello, prova, errore: e.message }); }
     }
   }
   return out;
@@ -220,7 +241,7 @@ export async function caricaSuGemini(cfg, srcUrl, nome, headers = {}) {
   let corpo;
   if (lunghezza > 0) {
     const { readable, writable } = new FixedLengthStream(lunghezza);
-    src.body.pipeTo(writable).catch(() => {});
+    src.body.pipeTo(writable).catch(__att(() => {}));
     corpo = readable;
   } else {
     const buf = await src.arrayBuffer();
@@ -341,7 +362,7 @@ export async function youtube(cfg, queries, perQuery = 15, opz = {}) {
   // ricerche troppo lunghe o troppo recenti non trovano niente: si riprova con le parole chiave essenziali (gratis, API ufficiale)
   if (video.length < 3 && !opz.secondo) {
     const corte = [...new Set(queries.map((q) => String(q).replace(/#/g, ' ').split(/\s+/).filter((w) => w.length > 2 && !/^(no|with|and|the|text|overlay|voiceover|edit|cinematic|reel|style)$/i.test(w)).slice(0, 3).join(' ')).filter(Boolean))].slice(0, 4);
-    const altri = (await youtube(cfg, corte.map((q) => q + ' shorts'), perQuery, { secondo: true, senzaData: true }).catch(() => ({ video: [] }))).video;
+    const altri = (await youtube(cfg, corte.map((q) => q + ' shorts'), perQuery, { secondo: true, senzaData: true }).catch(__att(() => ({ video: [] })))).video;
     const visti = new Set(video.map((v) => v.id)); video = [...video, ...altri.filter((v) => !visti.has(v.id))];
   }
   return { video };
@@ -438,11 +459,11 @@ async function instagramUfficiale(cfg, hashtags, perVoce) {
         const c = await env.DB.prepare('SELECT valore FROM impostazioni WHERE chiave=?').bind(chiave).first();
         const v = c && JSON.parse(c.valore);
         if (v && Date.now() - v.t < 7 * 864e5) d = v.d;
-      } catch (_) { /* cache facoltativa */ }
+      } catch (_) { if (/ATTESA_CERVELLO/.test(String(_?.message || _))) throw _; /* cache facoltativa */ }
       if (!d) {
         const r = await env.IG.fetch(`https://momento-instagram/hashtag?tag=${encodeURIComponent(h.replace(/^#/, ''))}&n=${perVoce}`, { headers: { 'x-admin-key': env.IG_INTERNO_KEY } });
         d = await r.json();
-        if (!d.errore) await env.DB.prepare('INSERT OR REPLACE INTO impostazioni (chiave, valore) VALUES (?, ?)').bind(chiave, JSON.stringify({ t: Date.now(), d })).run().catch(() => {});
+        if (!d.errore) await env.DB.prepare('INSERT OR REPLACE INTO impostazioni (chiave, valore) VALUES (?, ?)').bind(chiave, JSON.stringify({ t: Date.now(), d })).run().catch(__att(() => {}));
       }
       if (d.errore) { note.push(`#${h}: ${String(d.errore).slice(0, 80)}`); continue; }
       for (const x of d.media || []) out.push({
@@ -450,7 +471,7 @@ async function instagramUfficiale(cfg, hashtags, perVoce) {
         titolo: String(x.caption || '').slice(0, 200), autore: '', views: 0, likes: num(x.like_count), commenti: num(x.comments_count),
         condivisioni: 0, durata: 0, data: x.timestamp || '',
       });
-    } catch (e) { note.push(`#${h}: ${String(e.message).slice(0, 80)}`); }
+    } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; note.push(`#${h}: ${String(e.message).slice(0, 80)}`); }
   }
   return { video: out.filter((v) => v.id), nota: note.length ? 'Instagram (API ufficiale): ' + note.join('; ') : undefined };
 }
@@ -500,7 +521,7 @@ const FOTO_EXT = /\.(jpe?g|png|webp)$/i;
 const AUDIO_EXT = /\.(mp3|m4a|wav|aac|flac|ogg)$/i;
 
 function codicePcloud(link) {
-  try { return new URL(link).searchParams.get('code'); } catch { return null; }
+  try { return new URL(link).searchParams.get('code'); } catch (eAtt) { if (/ATTESA_CERVELLO/.test(String(eAtt?.message || eAtt))) throw eAtt; return null; }
 }
 
 export async function pcloudApi(link, metodo, params) {
@@ -549,7 +570,8 @@ export async function pcloudLinkDownload(link, fileid) {
 
 // VISIONE A RISPARMIO: per guardare e scartare foto o clip basta Gemini (gratuito); Claude solo se Gemini non risponde.
 export async function visioneEconomica(cfg, sistema, testo, immagini, maxTokens = 3000) {
-  if (zeroSpesa(cfg)) return geminiVisione(cfg, sistema, testo, immagini);
-  if (cfg.GEMINI_API_KEY) { try { return await geminiVisione(cfg, sistema, testo, immagini); } catch (_) { /* quota o errore: ripiego su Claude */ } }
+  // con le anteprime raggiungibili da un indirizzo le guarda Claude in abbonamento (il motore gratuito bocciava tutto o non rispondeva)
+  if (zeroSpesa(cfg)) return immagini.length && immagini.every((x) => x.url) ? cervello(cfg, 'visione', sistema, testo, immagini, true) : geminiVisione(cfg, sistema, testo, immagini);
+  if (cfg.GEMINI_API_KEY) { try { return await geminiVisione(cfg, sistema, testo, immagini); } catch (_) { if (/ATTESA_CERVELLO/.test(String(_?.message || _))) throw _; /* quota o errore: ripiego su Claude */ } }
   return claudeVisione(cfg, cfg.CLAUDE_MODEL, sistema, testo, immagini, maxTokens);
 }

@@ -1,0 +1,45 @@
+# Fogli di anteprime per il cervello (Claude in abbonamento): scarica le anteprime pubbliche delle clip/foto d'archivio
+# e le impagina in fogli numerati, così Claude le guarda con pochi file. Solo materiale d'archivio libero, mai materiale dei clienti.
+name: fogli
+
+on:
+  workflow_dispatch:
+    inputs:
+      chiave:
+        description: "chiave della richiesta"
+        required: true
+      urls:
+        description: "indirizzi delle anteprime separati da |"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  fogli:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Scarica e impagina
+        env:
+          CHIAVE: ${{ github.event.inputs.chiave }}
+          URLS: ${{ github.event.inputs.urls }}
+        run: |
+          sudo apt-get install -y -qq ffmpeg >/dev/null 2>&1 || true
+          mkdir -p /tmp/in /tmp/out && cd /tmp/in
+          n=0
+          echo "$URLS" | tr '|' '\n' | while read -r u; do
+            n=$((n+1)); f=$(printf "%03d.jpg" "$n")
+            case "$u" in https://*) curl -fsSL --max-time 20 -A "Mozilla/5.0" "$u" -o "raw_$f" || true ;; esac
+            if [ -s "raw_$f" ]; then
+              ffmpeg -v error -y -i "raw_$f" -vf "scale=360:360:force_original_aspect_ratio=decrease,pad=360:360:(ow-iw)/2:(oh-ih)/2:black,drawtext=text='$n':x=8:y=8:fontsize=40:fontcolor=yellow:box=1:boxcolor=black@0.7" "$f" || true
+            fi
+            [ -s "$f" ] || ffmpeg -v error -y -f lavfi -i "color=c=gray:s=360x360" -frames:v 1 -vf "drawtext=text='$n mancante':x=8:y=8:fontsize=30:fontcolor=white" "$f"
+            rm -f "raw_$f"
+          done
+          ls | wc -l
+          ffmpeg -v error -y -framerate 1 -pattern_type glob -i '*.jpg' -vf "tile=4x3" -q:v 4 /tmp/out/foglio_%02d.jpg
+          ls -l /tmp/out | awk '{print $5, $9}'
+          cd /tmp/out && git init -q && git checkout -q -b "fogli-$CHIAVE" && git add . \
+          && git -c user.name=motore -c user.email=motore@momento commit -qm "fogli" \
+          && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "fogli-$CHIAVE"

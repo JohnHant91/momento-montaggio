@@ -63,7 +63,7 @@ export function palettePerNicchia(testo, seme = 0) {
 }
 // i colori salvati nella scheda (JSON) → oggetto pulito, o null
 export function leggiColori(testo) {
-  let d; try { d = typeof testo === 'string' ? JSON.parse(testo) : testo; } catch { d = null; }
+  let d; try { d = typeof testo === 'string' ? JSON.parse(testo) : testo; } catch (eAtt) { if (/ATTESA_CERVELLO/.test(String(eAtt?.message || eAtt))) throw eAtt; d = null; }
   if (!d) return null;
   if (d.palette && PALETTE[d.palette] && !d.accento) return { ...daArchivio(d.palette), fissati: d.fissati || 'agenzia' };
   const accento = esa(d.accento); if (!accento) return null;
@@ -76,6 +76,6 @@ export async function coloriCliente(env, C, { nicchia = '', richiesta = '' } = {
   const suoi = leggiColori(C?.colori);
   if (suoi) return { ...suoi, origine: suoi.fissati === 'johnny' ? 'marca' : 'fissata' };
   const scelta = palettePerNicchia((C?.nicchia || '') + ' ' + nicchia + ' ' + (C?.nome || ''), C?.id || nicchia.length);
-  if (C?.id) await env.DB.prepare('UPDATE clienti SET colori=? WHERE id=? AND colori IS NULL').bind(JSON.stringify({ palette: scelta.nome, fissati: 'agenzia' }), C.id).run().catch(() => {});
+  if (C?.id) await env.DB.prepare('UPDATE clienti SET colori=? WHERE id=? AND colori IS NULL').bind(JSON.stringify({ palette: scelta.nome, fissati: 'agenzia' }), C.id).run().catch(__att(() => {}));
   return { ...scelta, origine: 'nuova' };
 }

@@ -1,6 +1,8 @@
+// l'attesa del cervello (Claude in abbonamento) non va mai trattata come un errore da aggirare con un ripiego: passa sempre al gestore dei tentativi
+globalThis.__att ??= (f) => (e) => { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; return f(e); };
 // D1: tabelle, impostazioni e registro attività.
 export const ora = () => new Date().toISOString();
-export const J = (s, d = null) => { try { return s == null ? d : JSON.parse(s); } catch { return d; } };
+export const J = (s, d = null) => { try { return s == null ? d : JSON.parse(s); } catch (eAtt) { if (/ATTESA_CERVELLO/.test(String(eAtt?.message || eAtt))) throw eAtt; return d; } };
 
 export const all = async (env, sql, ...a) => (await env.DB.prepare(sql).bind(...a).all()).results || [];
 export const one = (env, sql, ...a) => env.DB.prepare(sql).bind(...a).first();
@@ -26,10 +28,11 @@ async function _schema(env) {
     env.DB.prepare('CREATE INDEX IF NOT EXISTS registro_agente ON registro(agente, id)'),
     env.DB.prepare('CREATE INDEX IF NOT EXISTS registro_quando ON registro(quando)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS cache_analisi (chiave TEXT PRIMARY KEY, dati TEXT, quando TEXT)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS cervello (chiave TEXT PRIMARY KEY, tipo TEXT, agente TEXT, sistema TEXT, messaggio TEXT, immagini TEXT, json INTEGER, stato TEXT, risposta TEXT, nota TEXT, creato TEXT, risposto TEXT)'),
   ]);
   // colonne aggiunte dopo (motore GitHub): se esistono già l'errore si ignora
   for (const c of ['motore_pass TEXT', 'motore_fino TEXT', 'motore_visto TEXT', 'motore_svegliato INTEGER', 'montaggio TEXT', "fonte TEXT DEFAULT 'pcloud'", 'stile TEXT', 'approvato TEXT', 'pubblicazione TEXT', 'data_proposta TEXT']) {
-    try { await env.DB.prepare(`ALTER TABLE lavori ADD COLUMN ${c}`).run(); } catch {}
+    try { await env.DB.prepare(`ALTER TABLE lavori ADD COLUMN ${c}`).run(); } catch (eAtt) { if (/ATTESA_CERVELLO/.test(String(eAtt?.message || eAtt))) throw eAtt;}
   }
   pronto = true;
 }
@@ -37,7 +40,7 @@ async function _schema(env) {
 export async function log(env, lavoroId, agente, messaggio, livello = 'info') {
   // gli avvisi di pausa (credito finito) si ripetono a ogni giro: li scrivo una volta ogni ora per agente
   if (String(messaggio).startsWith('⏸️')) {
-    const r = await env.DB.prepare('SELECT 1 FROM registro WHERE agente=? AND messaggio=? AND quando > ? LIMIT 1').bind(agente, String(messaggio).slice(0, 600), new Date(Date.now() - 3600e3).toISOString()).first().catch(() => null);
+    const r = await env.DB.prepare('SELECT 1 FROM registro WHERE agente=? AND messaggio=? AND quando > ? LIMIT 1').bind(agente, String(messaggio).slice(0, 600), new Date(Date.now() - 3600e3).toISOString()).first().catch(__att(() => null));
     if (r) return;
   }
   await run(env, 'INSERT INTO registro (lavoro_id, agente, messaggio, livello, quando) VALUES (?,?,?,?,?)',
@@ -74,11 +77,11 @@ export async function configurazione(env) {
 export const CTX = new WeakMap();
 export async function riferimentiCliente(env, id) {
   if (!id) return [];
-  const r = await one(env, 'SELECT riferimenti FROM clienti WHERE id=?', id).catch(() => null);
+  const r = await one(env, 'SELECT riferimenti FROM clienti WHERE id=?', id).catch(__att(() => null));
   return (J(r?.riferimenti, []) || []).filter((l) => /^https?:\/\//.test(l)).slice(0, 5);
 }
 export async function intermedie(env) {
-  return (await one(env, "SELECT valore FROM impostazioni WHERE chiave='APPROVAZIONI_INTERMEDIE'").catch(() => null))?.valore === 'si';
+  return (await one(env, "SELECT valore FROM impostazioni WHERE chiave='APPROVAZIONI_INTERMEDIE'").catch(__att(() => null)))?.valore === 'si';
 }
 
 // IL CALENDARIO DEL LAVORO: quando Johnny chiede contenuti "al giorno" in un periodo, la richiesta porta un blocco

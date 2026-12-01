@@ -45,7 +45,7 @@ export async function registra(cfg, servizio, modello, u = {}, costo = null) {
     await env.DB.prepare('INSERT INTO consumi (quando, servizio, modello, area, agente, cliente_id, lavoro_id, piano_id, in_tok, out_tok, cache_r, cache_w, ricerche, secondi, costo) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
       .bind(ora(), servizio, modello || null, c.area || 'altro', c.agente || null, c.cliente_id || null, c.lavoro_id || null, c.piano_id || null,
         u.in || 0, u.out || 0, u.cache_r || 0, u.cache_w || 0, u.ricerche || 0, u.secondi || 0, Math.round(tot * 1e6) / 1e6).run();
-  } catch (_) { /* il contatore non deve mai fermare il lavoro */ }
+  } catch (_) { if (/ATTESA_CERVELLO/.test(String(_?.message || _))) throw _; /* il contatore non deve mai fermare il lavoro */ }
 }
 
 // cfg con l'etichetta di chi sta lavorando (copia: le corsie in parallelo non si mescolano)
@@ -55,7 +55,7 @@ export const chi = (cfg, etichetta) => ({ ...cfg, _chi: { ...(cfg._chi || {}), .
 export async function apiConsumi(req, env, p, m, json) {
   // saldo Claude: Anthropic non lo fa leggere via API. Johnny scrive quello che vede nella Console, da lì scalo la spesa contata dall'agenzia
   if (p === '/api/consumi' && m === 'POST') {
-    const d = await req.json().catch(() => ({})), v = Number(String(d.saldo ?? '').replace(',', '.'));
+    const d = await req.json().catch(__att(() => ({}))), v = Number(String(d.saldo ?? '').replace(',', '.'));
     if (!(v >= 0) || v > 100000) return json({ errore: 'scrivi il saldo in dollari, es. 23.50' }, 400);
     await env.DB.prepare('INSERT OR REPLACE INTO impostazioni (chiave, valore) VALUES (?,?)').bind('SALDO_CLAUDE', JSON.stringify({ dollari: v, quando: ora() })).run();
     return json({ ok: true });
@@ -72,9 +72,9 @@ export async function apiConsumi(req, env, p, m, json) {
     q('SELECT servizio, SUM(costo) AS costo, COUNT(*) AS n FROM consumi WHERE quando > ? GROUP BY servizio ORDER BY costo DESC'),
     q('SELECT area, SUM(costo) AS costo, COUNT(*) AS n FROM consumi WHERE quando > ? GROUP BY area ORDER BY costo DESC'),
     q('SELECT agente, SUM(costo) AS costo, COUNT(*) AS n FROM consumi WHERE quando > ? AND agente IS NOT NULL GROUP BY agente ORDER BY costo DESC LIMIT 40'),
-    q('SELECT c.cliente_id, k.nome, SUM(c.costo) AS costo, COUNT(*) AS n FROM consumi c LEFT JOIN clienti k ON k.id = c.cliente_id WHERE c.quando > ? AND c.cliente_id IS NOT NULL GROUP BY c.cliente_id ORDER BY costo DESC').catch(() => []),
+    q('SELECT c.cliente_id, k.nome, SUM(c.costo) AS costo, COUNT(*) AS n FROM consumi c LEFT JOIN clienti k ON k.id = c.cliente_id WHERE c.quando > ? AND c.cliente_id IS NOT NULL GROUP BY c.cliente_id ORDER BY costo DESC').catch(__att(() => [])),
     q("SELECT c.lavoro_id, json_extract(l.scheda, '$.titolo_lavoro') AS titolo, substr(l.prompt, 1, 80) AS prompt, l.stato, SUM(c.costo) AS costo, COUNT(*) AS n FROM consumi c LEFT JOIN lavori l ON l.id = c.lavoro_id WHERE c.quando > ? AND c.lavoro_id IS NOT NULL GROUP BY c.lavoro_id ORDER BY c.lavoro_id DESC LIMIT 40"),
-    q('SELECT c.piano_id, a.argomento, a.numero, SUM(c.costo) AS costo, COUNT(*) AS n FROM consumi c LEFT JOIN avatar_piani a ON a.id = c.piano_id WHERE c.quando > ? AND c.piano_id IS NOT NULL GROUP BY c.piano_id ORDER BY c.piano_id DESC LIMIT 20').catch(() => []),
+    q('SELECT c.piano_id, a.argomento, a.numero, SUM(c.costo) AS costo, COUNT(*) AS n FROM consumi c LEFT JOIN avatar_piani a ON a.id = c.piano_id WHERE c.quando > ? AND c.piano_id IS NOT NULL GROUP BY c.piano_id ORDER BY c.piano_id DESC LIMIT 20').catch(__att(() => [])),
     q('SELECT substr(quando, 1, 10) AS giorno, SUM(costo) AS costo FROM consumi WHERE quando > ? GROUP BY giorno ORDER BY giorno'),
     one(env, 'SELECT COALESCE(SUM(costo),0) AS costo FROM consumi WHERE quando >= ?', new Date().toISOString().slice(0, 8) + '01'),
   ]);
@@ -93,7 +93,7 @@ export async function apiConsumi(req, env, p, m, json) {
       const alG = set.costo / 7, residuo = S.dollari - sp.costo;
       saldo = { iniziale: S.dollari, quando: S.quando, speso: sp.costo, residuo, al_giorno: alG, giorni: alG > 0.001 ? Math.max(0, residuo / alG) : null };
     }
-  } catch (_) {}
+  } catch (_) { if (/ATTESA_CERVELLO/.test(String(_?.message || _))) throw _;}
   return json({
     giorni, saldo, totale, servizi, aree, agenti, clienti, reel, profilo, giornaliero, fissi, fissi_totale: fissiTot,
     questo_mese: mese.costo, al_giorno: alGiorno, proiezione_mese: alGiorno * 30 + fissiTot, giorni_con_dati: giorniDati,

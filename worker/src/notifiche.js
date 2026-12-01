@@ -44,7 +44,7 @@ export async function inviaPush(env, titolo, testo, link = '#/approvazioni') {
       if (r.status === 404 || r.status === 410) await run(env, 'DELETE FROM push WHERE id=?', s.id); // telefono disiscritto
       else if (r.ok) ok++;
       else console.log('push', r.status, (await r.text()).slice(0, 200));
-    } catch (e) { console.log('push errore', e.message); }
+    } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; console.log('push errore', e.message); }
   }
   return ok;
 }
@@ -52,7 +52,7 @@ export async function inviaPush(env, titolo, testo, link = '#/approvazioni') {
 // a ogni giro del cron: cosa aspetta Johnny? quello che non è ancora stato notificato parte come notifica
 export async function controllaApprovazioni(env) {
   if (!env.VAPID_PRIVATA) return;
-  const q = (sql) => all(env, sql).catch(() => []);
+  const q = (sql) => all(env, sql).catch(__att(() => []));
   const [reel, avatar, post, piani, cont, riun, doc] = await Promise.all([
     q("SELECT id, COALESCE(json_extract(scheda, '$.titolo_lavoro'), substr(prompt, 1, 60)) AS t FROM lavori WHERE stato='pronto' AND approvato IS NULL AND COALESCE(json_extract(montaggio,'$.stato'),'') != 'senza_girato'"),
     q("SELECT id, argomento AS t FROM avatar_piani WHERE stato='da_approvare'"),
@@ -78,7 +78,7 @@ export async function controllaApprovazioni(env) {
 export async function apiNotifiche(req, env, p, m) {
   if (p === '/api/notifiche/chiave' && m === 'GET') return Response.json({ chiave: (await chiavi(env))?.pub || null });
   if (p === '/api/notifiche/iscrivi' && m === 'POST') {
-    const d = await req.json().catch(() => ({}));
+    const d = await req.json().catch(__att(() => ({})));
     const ep = String(d.endpoint || '');
     if (!/^https:\/\//.test(ep)) return Response.json({ errore: 'iscrizione non valida' }, { status: 400 });
     await run(env, 'INSERT OR REPLACE INTO push (endpoint, dispositivo, creato) VALUES (?,?,?)', ep, String(d.dispositivo || '').slice(0, 120), ora());

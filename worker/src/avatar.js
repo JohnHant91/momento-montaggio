@@ -23,7 +23,7 @@ async function linkPubblico(env, origine, id, file) { return `${origine}/pubblic
 export async function instagram(env, metodo, percorso, corpo) {
   if (!env.IG || !env.IG_INTERNO_KEY) throw new Error('modulo Instagram non collegato');
   const r = await env.IG.fetch(`https://momento-instagram${percorso}`, { method: metodo, headers: { 'x-admin-key': env.IG_INTERNO_KEY, 'content-type': 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined });
-  const d = await r.json().catch(() => ({}));
+  const d = await r.json().catch(__att(() => ({})));
   if (!r.ok) throw new Error(d.errore || `Instagram HTTP ${r.status}`);
   return d;
 }
@@ -70,7 +70,7 @@ async function _schemaAvatar(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS avatar_piani (id INTEGER PRIMARY KEY AUTOINCREMENT, argomento TEXT NOT NULL, numero INTEGER DEFAULT 5,
     note TEXT, fase TEXT NOT NULL DEFAULT 'ricerca', stato TEXT NOT NULL DEFAULT 'in_corso', ricerca TEXT, virali TEXT, copioni TEXT, video TEXT, lavori TEXT,
     errore TEXT, tentativi INTEGER DEFAULT 0, blocco_fino TEXT, riunione_id INTEGER, creato TEXT, aggiornato TEXT)`).run();
-  for (const c of ['idee TEXT', 'idea_scelta INTEGER', 'cartella TEXT']) await env.DB.prepare('ALTER TABLE avatar_piani ADD COLUMN ' + c).run().catch(() => {});
+  for (const c of ['idee TEXT', 'idea_scelta INTEGER', 'cartella TEXT']) await env.DB.prepare('ALTER TABLE avatar_piani ADD COLUMN ' + c).run().catch(__att(() => {}));
 }
 
 export async function nuovoPianoAvatar(env, argomento, numero = 1, note = '', riunione = null) {
@@ -100,7 +100,7 @@ export async function claudeWeb(cfg, sistema, domanda, maxUses = 5) { // 5 ricer
   const testo = (d.content || []).filter((b) => b.type === 'text').map((b) => b.text).join(''); // con le citazioni il testo arriva spezzato in più blocchi, anche a metà di una stringa
   // la ricerca è la voce più cara: se il JSON arriva rotto (virgolette dentro un testo, risposta troncata) NON si rifà la ricerca, si ripara il testo
   let out;
-  try { out = S.estraiJson(testo); } catch (e) {
+  try { out = S.estraiJson(testo); } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e;
     out = await S.claude(cfg, `Ricevi un testo che doveva essere un JSON ma non si riesce a leggere (virgolette non protette dentro i valori, oppure finisce a metà). Restituisci SOLO lo stesso contenuto come JSON valido: stesse chiavi, stessi valori, nessuna aggiunta. Dentro i valori usa apici singoli al posto delle virgolette doppie. Se il testo è troncato, chiudi all'ultimo elemento completo.`, testo.slice(0, 45000), { maxTokens: 12000 });
   }
   return { out, fonti };
@@ -149,7 +149,7 @@ async function faseVirali(env, cfg, A) {
       const g = await S.guardaYoutube(cfg, v.url, `Analizza questo reel come un esperto di contenuti virali. Rispondi SOLO JSON:
 {"gancio_testuale": "le prime parole dette o scritte, parola per parola", "struttura": "come è costruito secondo per secondo, in breve", "tensione": "come tiene lo spettatore fino alla fine", "soluzione": "cosa rivela alla fine", "perche_funziona": "...", "durata_sec": n}`, 1);
       guardati.push({ url: v.url, titolo: v.titolo, views: v.views, ...g });
-    } catch (e) { await log(env, null, 'ricerca', `non riesco a guardare ${v.url}: ${String(e.message).slice(0, 120)}`, 'warn'); }
+    } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; await log(env, null, 'ricerca', `non riesco a guardare ${v.url}: ${String(e.message).slice(0, 120)}`, 'warn'); }
   }
   const virali = { video: top.map((v) => ({ piattaforma: v.piattaforma, url: v.url, titolo: v.titolo, views: v.views })), guardati };
   await run(env, "UPDATE avatar_piani SET virali=?, fase='copioni', errore=NULL, tentativi=0, blocco_fino=NULL, aggiornato=? WHERE id=?", JSON.stringify(virali), ora(), A.id);
@@ -219,7 +219,7 @@ async function heygen(cfg, metodo, percorso, corpo) {
   if (S.zeroSpesa(cfg) && metodo !== 'GET') throw new Error('modalità zero spesa: HeyGen è spento (i video con avatar si pagano). Si riaccende con ZERO_SPESA = no in Impostazioni');
   const r = await S.richiesta('https://api.heygen.com' + percorso, { method: metodo, headers: { 'x-api-key': cfg.HEYGEN_API_KEY, 'content-type': 'application/json', accept: 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined }, 2);
   const t = await r.text();
-  let d; try { d = JSON.parse(t); } catch { d = {}; }
+  let d; try { d = JSON.parse(t); } catch (eAtt) { if (/ATTESA_CERVELLO/.test(String(eAtt?.message || eAtt))) throw eAtt; d = {}; }
   if (r.status >= 300 || d.error) throw new Error(`HeyGen ${r.status}: ${JSON.stringify(d.error || t).slice(0, 300)}`);
   return d.data || d;
 }
@@ -307,12 +307,12 @@ export async function avanzaAvatar(env) {
       else if (A.fase === 'montaggio') await faseMontaggio(env, cfg, A);
     } catch (e) {
       const msg = String(e?.message || e).slice(0, 400);
-      const credito = /credit balance|billing/i.test(msg);
+      const credito = /credit balance|billing|ATTESA_CERVELLO/i.test(msg);
       const stop = !credito && A.tentativi >= 3;
       await run(env, 'UPDATE avatar_piani SET stato=?, errore=?, tentativi=?, blocco_fino=?, aggiornato=? WHERE id=?', stop ? 'errore' : A.stato === 'attende_avatar' ? 'attende_avatar' : 'in_corso',
-        credito ? 'Credito Claude esaurito: riparto da solo quando lo ricarichi' : msg, credito ? 0 : A.tentativi, stop ? null : new Date(Date.now() + (credito ? 10 : 3) * 60e3).toISOString(), ora(), A.id);
+        /ATTESA_CERVELLO/.test(msg) ? 'In attesa del cervello (Claude in abbonamento)' : credito ? 'Credito Claude esaurito: riparto da solo quando lo ricarichi' : msg, credito ? 0 : A.tentativi, stop ? null : new Date(Date.now() + (/ATTESA_CERVELLO/.test(msg) ? 1 : credito ? 10 : 3) * 60e3).toISOString(), ora(), A.id);
       const ag = { ricerca: 'ricerca', virali: 'ricerca', copioni: 'idee', avatar: 'avatar', montaggio: 'regia' }[A.fase] || 'ricerca';
-      await log(env, null, ag, credito ? '⏸️ credito Claude esaurito: riparto quando lo ricarichi' : `${stop ? '❌' : '⚠️'} profilo IG #${A.id} (${A.fase}): ${msg}`, stop || credito ? 'errore' : 'warn');
+      if (!/ATTESA_CERVELLO/.test(msg)) await log(env, null, ag, credito ? '⏸️ credito Claude esaurito: riparto quando lo ricarichi' : `${stop ? '❌' : '⚠️'} profilo IG #${A.id} (${A.fase}): ${msg}`, stop || credito ? 'errore' : 'warn');
     }
   }
 }
@@ -320,7 +320,7 @@ export async function avanzaAvatar(env) {
 // ------------------------------------------------------------------ API
 export async function apiAvatar(req, env, p, m, json) {
   await schemaAvatar(env);
-  const corpo = () => req.json().catch(() => ({}));
+  const corpo = () => req.json().catch(__att(() => ({})));
   if (p === '/api/avatar' && m === 'GET') {
     const L = await all(env, 'SELECT id, argomento, numero, fase, stato, errore, creato, aggiornato FROM avatar_piani ORDER BY id DESC LIMIT 40');
     return json(L);
@@ -332,7 +332,7 @@ export async function apiAvatar(req, env, p, m, json) {
   }
   if (p === '/api/avatar/instagram' && m === 'GET') { // stato del profilo e coda di pubblicazione
     try { return json({ collegato: true, stato: await instagram(env, 'GET', '/stato'), coda: await instagram(env, 'GET', '/coda') }); }
-    catch (e) { return json({ collegato: false, errore: String(e.message || e) }); }
+    catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; return json({ collegato: false, errore: String(e.message || e) }); }
   }
   const mm = p.match(/^\/api\/avatar\/(\d+)(?:\/(approva|video|riprova|pubblica|idea|nora))?$/);
   if (!mm) return null;
@@ -341,7 +341,7 @@ export async function apiAvatar(req, env, p, m, json) {
   if (m === 'GET' && !mm[2]) {
     const lavori = J(A.lavori, []) || [];
     for (const l of lavori) l.stato = (await one(env, 'SELECT stato FROM lavori WHERE id=?', l.lavoro))?.stato || 'sparito';
-    if (lavori.some((l) => l.ig_id)) try { const coda = await instagram(env, 'GET', '/coda'); for (const l of lavori) { const q = coda.find((x) => x.id === l.ig_id); if (q) Object.assign(l, { ig_stato: q.stato, ig_link: q.permalink || null, ig_errore: q.errore || null }); } } catch (_) {}
+    if (lavori.some((l) => l.ig_id)) try { const coda = await instagram(env, 'GET', '/coda'); for (const l of lavori) { const q = coda.find((x) => x.id === l.ig_id); if (q) Object.assign(l, { ig_stato: q.stato, ig_link: q.permalink || null, ig_errore: q.errore || null }); } } catch (_) { if (/ATTESA_CERVELLO/.test(String(_?.message || _))) throw _;}
     return json({ ...A, ricerca: J(A.ricerca), virali: J(A.virali), idee: J(A.idee, []), copioni: J(A.copioni, []), video: J(A.video, []), lavori, orari: orariPubblicazione(lavori.filter((l) => !l.ig_id).length) });
   }
   if (m === 'POST' && mm[2] === 'nora') { // {n, nota}: Johnny dice a Nora cosa cambiare (aggiungere/togliere argomenti) in un copione
@@ -394,7 +394,7 @@ export async function apiAvatar(req, env, p, m, json) {
         const it = await instagram(env, 'POST', '/coda', { type: 'reel', media_url: await linkPubblico(env, origine, L.id, 'reel.mp4'), cover_url: await linkPubblico(env, origine, L.id, 'copertina.jpg'), caption, ai_generated: true, publish_at: quando });
         Object.assign(l, { ig_id: it.id, ig_quando: it.publish_at });
         fatti.push({ n: l.n, quando: it.publish_at });
-      } catch (e) { fatti.push({ n: l.n, errore: String(e.message || e) }); }
+      } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; fatti.push({ n: l.n, errore: String(e.message || e) }); }
     }
     await run(env, 'UPDATE avatar_piani SET lavori=?, aggiornato=? WHERE id=?', JSON.stringify(lavori), ora(), A.id);
     const ok = fatti.filter((f) => f.quando);

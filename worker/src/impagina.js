@@ -256,7 +256,7 @@ ${storia ? `html,body{height:1920px}.scorri,.piede,.capo{display:none}.centro,.p
 export async function incorporaIcone(html, memo = {}) {
   const U = [...new Set(html.match(/https:\/\/api\.iconify\.design\/[^"]+/g) || [])];
   for (const u of U) {
-    if (!(u in memo)) memo[u] = await fetch(u.replace(/&amp;/g, '&')).then(async (r) => r.ok ? 'data:image/svg+xml;base64,' + btoa(await r.text()) : null).catch(() => null);
+    if (!(u in memo)) memo[u] = await fetch(u.replace(/&amp;/g, '&')).then(async (r) => r.ok ? 'data:image/svg+xml;base64,' + btoa(await r.text()) : null).catch(__att(() => null));
     if (memo[u]) html = html.split(u).join(memo[u]);
   }
   return html;
@@ -267,14 +267,14 @@ export async function preparaImpaginazione(env, P) {
   const Ct = J(P.contenuti, {});
   const st = Ct.stile || {};
   const cart = P.pcloud && !/code=/.test(P.pcloud) ? P.pcloud : (P.cliente ? 'Clienti/' + P.cliente : '');
-  const logo = cart ? await logoCliente(env, cart).catch(() => null) : null;
+  const logo = cart ? await logoCliente(env, cart).catch(__att(() => null)) : null;
   const cfg = await configurazione(env);
   const mio = String(P.cliente_id || '') === String(cfg.IG_CLIENTE_ID) || /profilo instagram/i.test(P.cliente || ''); // il profilo personale di Johnny (Momento Produzione è un cliente a parte)
   let profilo = mio ? (cfg.IG_USERNAME || '') : '';
   let C = null;
   { // i colori sono del cliente (di marca, o fissati la prima volta dall'archivio), non inventati a ogni carosello. Vale anche per il profilo di Johnny
     await schemaChiara(env);
-    C = P.cliente_id ? await one(env, 'SELECT * FROM clienti WHERE id=?', P.cliente_id) : mio && cfg.IG_CLIENTE_ID ? await one(env, 'SELECT * FROM clienti WHERE id=?', cfg.IG_CLIENTE_ID) : await clientePerNome(env, P.cliente).catch(() => null);
+    C = P.cliente_id ? await one(env, 'SELECT * FROM clienti WHERE id=?', P.cliente_id) : mio && cfg.IG_CLIENTE_ID ? await one(env, 'SELECT * FROM clienti WHERE id=?', cfg.IG_CLIENTE_ID) : await clientePerNome(env, P.cliente).catch(__att(() => null));
     const K = await coloriCliente(env, C, { nicchia: P.nicchia || '', richiesta: (P.brief || '') + ' ' + (P.note || '') });
     st.palette = [K.chiaro, K.scuro, K.accento]; st.accento = K.accento;
     // la copertina caricata per QUESTO lavoro (blocco di stile nella richiesta) vince sui colori fissi del cliente
@@ -290,18 +290,18 @@ export async function preparaImpaginazione(env, P) {
       st.ricco = { img: !!idCop, id: idCop, sec: c('secondario') || null };
       const MORBIDI = ['cornice', 'linee', 'rivista', 'morbido', 'pulito'];
       st.temi_lavoro = (st.temi_lavoro || []).filter((k) => MORBIDI.includes(k)); if (st.temi_lavoro.length < 2) st.temi_lavoro = [...new Set([...st.temi_lavoro, 'cornice', 'linee', 'morbido'])]; }
-    if (K.origine === 'nuova') await log(env, null, 'caroselli', `🎨 ${P.cliente}: nessun colore di marca, fisso la palette "${K.nome}" per tutti i suoi contenuti (cambiala nella scheda cliente)`).catch(() => {});
+    if (K.origine === 'nuova') await log(env, null, 'caroselli', `🎨 ${P.cliente}: nessun colore di marca, fisso la palette "${K.nome}" per tutti i suoi contenuti (cambiala nella scheda cliente)`).catch(__att(() => {}));
   }
   if (!profilo && C?.ig_username) profilo = C.ig_username; // l'account Instagram collegato al cliente: firma e chiusura
   const firma = profilo ? '@' + profilo : C?.ig_username ? '@' + C.ig_username : mio ? 'Johnny' : String(P.cliente || '').slice(0, 34);
   // regola n.1: nessun carosello uguale. Temi già usati dagli ultimi lavori dello stesso cliente + quelli di questo lotto
-  const prima = await all(env, "SELECT contenuti FROM post_lavori WHERE cliente=? AND id<? ORDER BY id DESC LIMIT 4", P.cliente || '', P.id).catch(() => []);
+  const prima = await all(env, "SELECT contenuti FROM post_lavori WHERE cliente=? AND id<? ORDER BY id DESC LIMIT 4", P.cliente || '', P.id).catch(__att(() => []));
   const usati = prima.flatMap((r) => (J(r.contenuti, {}).post || []).map((y) => y.tema).filter(Boolean)).slice(0, 5);
   let cambiato = false;
   const fotoF = (J(P.foto, {})?.foto || []);
   const slide = [];
   for (const x of (Ct.post || []).filter((y) => y.stato === 'approvato')) {
-    const temaStile = (st.temi_lavoro?.length ? st.temi_lavoro[(Math.max(1, Number(x.n) || 1) - 1 + P.id) % st.temi_lavoro.length] : st.tema_lavoro) || (() => { try { return JSON.parse(C?.stile_post || 'null')?.tema || null; } catch { return null; } })(); // lo stile fissato da Johnny con un'immagine d'esempio vince sulla rotazione
+    const temaStile = (st.temi_lavoro?.length ? st.temi_lavoro[(Math.max(1, Number(x.n) || 1) - 1 + P.id) % st.temi_lavoro.length] : st.tema_lavoro) || (() => { try { return JSON.parse(C?.stile_post || 'null')?.tema || null; } catch (eAtt) { if (/ATTESA_CERVELLO/.test(String(eAtt?.message || eAtt))) throw eAtt; return null; } })(); // lo stile fissato da Johnny con un'immagine d'esempio vince sulla rotazione
     const tema = scegliTema(temaStile || x.tema, temaStile || x.tema_fisso ? [] : usati, { ...st, nicchia: P.nicchia }, P.id * 5 + Number(x.n || 0) * 3);
     if (x.tema !== tema || !x.tema_fisso) { x.tema = tema; x.tema_fisso = true; cambiato = true; }
     usati.push(tema);
@@ -376,7 +376,7 @@ export async function motoreImpagina(req, env, p, m, json, identitaGitHub, firma
     return json({ ok: true });
   }
   if (mm[2] === 'fine' && m === 'POST') {
-    const d = await req.json().catch(() => ({}));
+    const d = await req.json().catch(__att(() => ({})));
     const fatte = (d.fatte || []).filter((k) => new RegExp(`^post-${P.id}/\\d+-\\d+\\.png$`).test(k));
     const file = Object.fromEntries(fatte.map((k) => [k, true]));
     const perPost = {};

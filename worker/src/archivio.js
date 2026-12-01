@@ -115,7 +115,7 @@ export async function logoCliente(env, cartella) {
 export async function apiArchivio(req, env, p, m, json) {
   if (!p.startsWith('/api/archivio')) return null;
   const url = new URL(req.url);
-  const corpo = async () => req.json().catch(() => ({}));
+  const corpo = async () => req.json().catch(__att(() => ({})));
   await schemaArchivio(env);
 
   if (p === '/api/archivio' && m === 'GET') {
@@ -162,7 +162,7 @@ export async function apiArchivio(req, env, p, m, json) {
     const nome = pz[1];
     await run(env, 'INSERT OR REPLACE INTO impostazioni (chiave, valore) VALUES (?, ?)', 'COPERTINA:' + nome.toLowerCase(), JSON.stringify({ ...out, esempi: immagini.length, quando: ora() }));
     const { log } = await import('./db.js');
-    await log(env, null, 'caroselli', `🎨 Pietro ha studiato ${immagini.length} copertine di esempio di ${nome}: ${String(out.descrizione || '').slice(0, 160)}`).catch(() => {});
+    await log(env, null, 'caroselli', `🎨 Pietro ha studiato ${immagini.length} copertine di esempio di ${nome}: ${String(out.descrizione || '').slice(0, 160)}`).catch(__att(() => {}));
     return json({ ok: true, cliente: nome, ricetta: out });
   }
   if (p === '/api/archivio/cartelle' && m === 'GET') { // tutte le cartelle, per il menu a tendina dei reel
@@ -206,7 +206,7 @@ export async function apiArchivio(req, env, p, m, json) {
   }
   if (p === '/api/archivio/carica/annulla' && m === 'POST') {
     const d = await corpo();
-    try { await env.ARCHIVIO.resumeMultipartUpload(pulisci(d.percorso), d.upload).abort(); } catch (_) {}
+    try { await env.ARCHIVIO.resumeMultipartUpload(pulisci(d.percorso), d.upload).abort(); } catch (_) { if (/ATTESA_CERVELLO/.test(String(_?.message || _))) throw _;}
     return json({ ok: true });
   }
   if (p === '/api/archivio/file' && m === 'GET') return servi(env, req, pulisci(url.searchParams.get('p')));
@@ -238,7 +238,7 @@ export async function branoArchivio(env, scegli) {
   if (!brani.length) return null;
   const lista = brani.slice(0, 120).map((b, i) => ({ i, umore: b.cartella.split('/').slice(1).join(' / ') || 'varie', brano: b.nome.replace(/\.[^.]+$/, '') }));
   let k = null;
-  try { k = await scegli(lista); } catch (_) {}
+  try { k = await scegli(lista); } catch (_) { if (/ATTESA_CERVELLO/.test(String(_?.message || _))) throw _;}
   const b = brani[Number.isInteger(k) && brani[k] ? k : Math.floor(Math.random() * brani.length)];
   return { fileid: 'a:' + b.percorso, nome: b.nome, cartella: b.cartella, dimensione: b.dimensione, hash: String(b.etag || b.percorso), tipo: 'musica', tecnico: { tipo: 'musica' },
     sorgente: { tipo: 'archivio', percorso: b.percorso }, dalla_libreria: true };

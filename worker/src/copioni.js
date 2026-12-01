@@ -18,7 +18,7 @@ async function _schemaPiani(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS piani (
     id INTEGER PRIMARY KEY AUTOINCREMENT, cliente TEXT, dati TEXT, stato TEXT NOT NULL DEFAULT 'in_corso', fase TEXT NOT NULL DEFAULT 'strategia',
     strategia TEXT, reel TEXT, errore TEXT, tentativi INTEGER DEFAULT 0, blocco_fino TEXT, creato TEXT, aggiornato TEXT)`).run();
-  await env.DB.prepare('ALTER TABLE piani ADD COLUMN approvato TEXT').run().catch(() => {});
+  await env.DB.prepare('ALTER TABLE piani ADD COLUMN approvato TEXT').run().catch(__att(() => {}));
 }
 
 const SISTEMA_STRATEGIA = `Sei Nora, content strategist e sceneggiatrice di Momento Produzione, agenzia che gira e monta
@@ -65,8 +65,8 @@ async function faseStrategia(env, cfg, P) {
   const d = J(P.dati, {});
   // Chiara passa a Nora la linea editoriale del cliente (se il cliente è in agenzia)
   if (!d.linea_testo) {
-    const C = await clientePerNome(env, d.cliente).catch(() => null);
-    const L = C ? await lineaCliente(env, cfg, C).catch(() => null) : null;
+    const C = await clientePerNome(env, d.cliente).catch(__att(() => null));
+    const L = C ? await lineaCliente(env, cfg, C).catch(__att(() => null)) : null;
     if (L) { d.linea_testo = testoLinea(L); await run(env, 'UPDATE piani SET dati=? WHERE id=?', JSON.stringify(d), P.id); await log(env, null, 'smm', `📣 Chiara passa a Nora la linea editoriale di ${C.nome} per i copioni`); }
   }
   await log(env, null, 'idee', `💡 piano "${d.cliente}": studio gli argomenti e distribuisco ${d.numero} reel in ${d.mesi} mesi`);
@@ -175,11 +175,11 @@ export async function avanzaPiani(env) {
     await run(env, 'UPDATE piani SET blocco_fino=NULL, tentativi=0, errore=NULL WHERE id=?', P.id);
   } catch (e) {
     const msg = String(e?.message || e).slice(0, 400);
-    const credito = /credit balance|billing/i.test(msg);
+    const credito = /credit balance|billing|ATTESA_CERVELLO/i.test(msg);
     const stop = !credito && (P.tentativi >= 3 || /manca la chiave/.test(msg));
-    await run(env, 'UPDATE piani SET stato=?, errore=?, blocco_fino=?, tentativi=?, aggiornato=? WHERE id=?', stop ? 'errore' : 'in_corso', credito ? 'Credito Claude esaurito: riparto da solo quando lo ricarichi' : msg,
-      stop ? null : new Date(Date.now() + (credito ? 10 : 2) * 60e3).toISOString(), credito ? 0 : P.tentativi, ora(), P.id);
-    await log(env, null, 'idee', credito ? '⏸️ credito Claude esaurito: riparto quando lo ricarichi' : `${stop ? '❌ fermo' : '⚠️ riprovo tra 2 minuti'} (piano #${P.id}): ${msg}`, stop || credito ? 'errore' : 'warn');
+    await run(env, 'UPDATE piani SET stato=?, errore=?, blocco_fino=?, tentativi=?, aggiornato=? WHERE id=?', stop ? 'errore' : 'in_corso', /ATTESA_CERVELLO/.test(msg) ? 'In attesa del cervello (Claude in abbonamento)' : credito ? 'Credito Claude esaurito: riparto da solo quando lo ricarichi' : msg,
+      stop ? null : new Date(Date.now() + (/ATTESA_CERVELLO/.test(msg) ? 1 : credito ? 10 : 2) * 60e3).toISOString(), credito ? 0 : P.tentativi, ora(), P.id);
+    if (!/ATTESA_CERVELLO/.test(msg)) await log(env, null, 'idee', credito ? '⏸️ credito Claude esaurito: riparto quando lo ricarichi' : `${stop ? '❌ fermo' : '⚠️ riprovo tra 2 minuti'} (piano #${P.id}): ${msg}`, stop || credito ? 'errore' : 'warn');
   }
 }
 
@@ -189,7 +189,7 @@ export async function apiPiani(req, env, p, m, json) {
     return json(await all(env, "SELECT id, cliente, stato, fase, errore, creato, approvato, json_extract(strategia, '$.titolo_piano') AS titolo, json_extract(dati, '$.numero') AS numero, json_extract(dati, '$.mesi') AS mesi, (SELECT COUNT(*) FROM json_each(piani.reel) WHERE json_extract(value, '$.stato')='fatto') AS scritti FROM piani ORDER BY id DESC LIMIT 60"));
   }
   if (p === '/api/piani' && m === 'POST') {
-    const d = await req.json().catch(() => ({}));
+    const d = await req.json().catch(__att(() => ({})));
     const cfg = await configurazione(env);
     if (!cfg.ANTHROPIC_API_KEY) return json({ errore: 'Prima inserisci la chiave Claude in ⚙︎ Impostazioni' }, 400);
     const cliente = String(d.cliente || '').trim();
@@ -231,7 +231,7 @@ export async function apiPiani(req, env, p, m, json) {
   // rifà un solo copione, con le indicazioni di Johnny
   const rr = p.match(/^\/api\/piani\/(\d+)\/reel\/(\d+)\/rifai$/);
   if (rr && m === 'POST') {
-    const d = await req.json().catch(() => ({}));
+    const d = await req.json().catch(__att(() => ({})));
     const P = await one(env, 'SELECT * FROM piani WHERE id=?', rr[1]);
     if (!P) return json({ errore: 'piano non trovato' }, 404);
     const reel = J(P.reel, []);

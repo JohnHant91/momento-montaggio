@@ -37,7 +37,7 @@ async function _schemaRiunioni(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS riunioni (id INTEGER PRIMARY KEY AUTOINCREMENT, tipo TEXT NOT NULL, stato TEXT NOT NULL DEFAULT 'in_corso',
     richiesta TEXT, cliente_id INTEGER, partecipanti TEXT, titolo TEXT, verbale TEXT, proposte TEXT, consigliata INTEGER, messaggio TEXT, report TEXT,
     scelta INTEGER, modifica TEXT, esito TEXT, errore TEXT, tentativi INTEGER DEFAULT 0, blocco_fino TEXT, fine_visiva TEXT, creato TEXT, aggiornato TEXT)`).run();
-  await env.DB.prepare('ALTER TABLE riunioni ADD COLUMN ricerca TEXT').run().catch(() => {}); // lo studio di Sofia prima delle proposte
+  await env.DB.prepare('ALTER TABLE riunioni ADD COLUMN ricerca TEXT').run().catch(__att(() => {})); // lo studio di Sofia prima delle proposte
 }
 
 const squadraTesto = () => CAPI.map(([u, id, n, r]) => {
@@ -111,9 +111,9 @@ export async function chiediDirettrice(env, testo, clienteId) {
 
 // idee già proposte o fatte (tutti i clienti): REGOLA N.1 di Johnny, ogni contenuto è diverso dagli altri
 async function giaFatte(env) {
-  const r = await all(env, "SELECT proposte, scelta FROM riunioni WHERE tipo='richiesta' AND stato='decisa' ORDER BY id DESC LIMIT 40").catch(() => []);
+  const r = await all(env, "SELECT proposte, scelta FROM riunioni WHERE tipo='richiesta' AND stato='decisa' ORDER BY id DESC LIMIT 40").catch(__att(() => []));
   const t = r.map((x) => { const P = J(x.proposte, [])[x.scelta ?? 0]; return P ? `${P.titolo}${P.gancio ? ' — ' + P.gancio : ''}` : null; }).filter(Boolean);
-  const l = await all(env, "SELECT substr(prompt,1,110) AS p FROM lavori ORDER BY id DESC LIMIT 20").catch(() => []);
+  const l = await all(env, "SELECT substr(prompt,1,110) AS p FROM lavori ORDER BY id DESC LIMIT 20").catch(__att(() => []));
   return [...t, ...l.map((x) => x.p)].slice(0, 50);
 }
 const SCHEMA_PIANO = `{"cliente_id": numero o null, "nuovo_cliente": {"nome": "...", "nicchia": "..."} o null,
@@ -160,7 +160,7 @@ async function svolgiRichiesta(env, cfg, R) {
     const tema = (t) => { const s = String(t || '').replace(/\[[^\]]*\]/g, ' ').replace(/DATI DELL.EVENTO[^\n]*/g, ' '); const a = (s.match(/ su ([^\n]+)/) || [])[1] || s.split('\n')[0];
       return new Set((a.toLowerCase().match(/[a-zàèéìòù]{5,}/g) || []).filter((w) => !['cliente', 'profilo', 'caroselli', 'carosello', 'storie', 'giorno', 'dobbiamo', 'contenuti', 'obiettivo', 'dicembre', 'gennaio'].includes(w))); };
     const mio = tema(R.richiesta);
-    const prec = await all(env, 'SELECT id, richiesta, ricerca, creato FROM riunioni WHERE id<>? AND ricerca IS NOT NULL AND cliente_id IS ? AND creato > ? ORDER BY id DESC LIMIT 12', R.id, R.cliente_id || null, new Date(Date.now() - 30 * 86400e3).toISOString()).catch(() => []);
+    const prec = await all(env, 'SELECT id, richiesta, ricerca, creato FROM riunioni WHERE id<>? AND ricerca IS NOT NULL AND cliente_id IS ? AND creato > ? ORDER BY id DESC LIMIT 12', R.id, R.cliente_id || null, new Date(Date.now() - 30 * 86400e3).toISOString()).catch(__att(() => []));
     const simile = mio.size >= 3 && !/CAMPIONE BOCCIATO/.test(R.richiesta || '') ? prec.find((x) => { const b = tema(x.richiesta), comuni = [...mio].filter((w) => b.has(w)).length; return comuni >= 3 && comuni / Math.min(mio.size, b.size || 1) >= 0.6; }) : null;
     if (simile) {
       await run(env, 'UPDATE riunioni SET ricerca=?, blocco_fino=NULL, tentativi=0, aggiornato=? WHERE id=?', simile.ricerca, ora(), R.id);
@@ -172,7 +172,7 @@ async function svolgiRichiesta(env, cfg, R) {
   if (!/dal gestionale di Johnny/.test(R.richiesta || '')) {
     const { eventiGestionale, eventoPerTesto, rigaEvento } = await import('./agenzia.js');
     const idE = (String(R.richiesta || '').match(/\[EVENTO DAL GESTIONALE: ([\w-]+)\]/) || [])[1];
-    const E = idE ? (await eventiGestionale(env, { tutti: true, id: idE }).catch(() => []))[0] : !/DATI DELL.EVENTO/.test(R.richiesta || '') ? await eventoPerTesto(env, R.richiesta).catch(() => null) : null;
+    const E = idE ? (await eventiGestionale(env, { tutti: true, id: idE }).catch(__att(() => [])))[0] : !/DATI DELL.EVENTO/.test(R.richiesta || '') ? await eventoPerTesto(env, R.richiesta).catch(__att(() => null)) : null;
     if (E) { const k = String(R.richiesta).indexOf('\n['), riga = '\n' + rigaEvento(E) + (idE ? '' : `\n[EVENTO DAL GESTIONALE: ${E.id}]`);
       R.richiesta = k >= 0 ? R.richiesta.slice(0, k) + riga + R.richiesta.slice(k) : R.richiesta + riga;
       await run(env, 'UPDATE riunioni SET richiesta=? WHERE id=?', R.richiesta, R.id); }
@@ -186,7 +186,7 @@ async function svolgiRichiesta(env, cfg, R) {
       const parole = testa.split(/[^\p{L}\d]+/u).filter((w) => w.length > 3 && !/^(campagna|promuovere|contenuti|post|reel|caroselli|storie|ogni|deve|sulla|sulle|della|delle|degli|nella|nelle|questo|questa|anche|tutto)$/i.test(w));
       const q = [parole.slice(0, 3).join(' '), parole.slice(1, 4).join(' ')].filter(Boolean);
       if (q.length && cfg.YOUTUBE_API_KEY) shorts = ((await S2.youtube(cfg, q, 10)).video || []).sort((a, b) => b.views - a.views).slice(0, 12);
-    } catch (_) {}
+    } catch (_) { if (/ATTESA_CERVELLO/.test(String(_?.message || _))) throw _;}
     const { out: st, fonti } = await claudeWeb(cfg, `Sei Sofia, ricercatrice di AGENZIA MOMENTO AI. Prima della riunione studi l'argomento che Johnny ha dato, per contenuti social che devono FAR CRESCERE I FOLLOWER della pagina.
 Studia l'argomento A TUTTO CAMPO, non solo i problemi: novità e notizie recenti, tendenze, studi e report di settore, dati, come funziona davvero, strumenti e tecniche, confronti, errori comuni, miti da smontare, curiosità che pochi conoscono, casi ed esempi reali, e anche i problemi e le domande che le persone hanno (forum, domande frequenti, ricerche più comuni).
 Se la richiesta ha un obiettivo preciso (far prenotare, vendere, promuovere un evento o un servizio), l'obiettivo dello studio è QUELLO, non solo i follower.
@@ -248,7 +248,7 @@ Rispondi SOLO JSON:
   if (scelto) await log(env, null, 'capo', `🧭 riunione #${R.id}: stile scelto «${scelto.tipologia}». ${scelto.perche.slice(0, 180)}`);
   // lo stile che vince resta al cliente: i prossimi lavori di routine partono da lì
   const cidS = Number(out.cliente_id) || R.cliente_id || null;
-  if (scelto && cidS) await run(env, 'UPDATE clienti SET stile_vincente=? WHERE id=?', JSON.stringify({ ...scelto, quando: ora(), riunione: R.id }), cidS).catch(() => {});
+  if (scelto && cidS) await run(env, 'UPDATE clienti SET stile_vincente=? WHERE id=?', JSON.stringify({ ...scelto, quando: ora(), riunione: R.id }), cidS).catch(__att(() => {}));
   const proposte = (out.proposte || []).slice(0, 10).map((x, k) => ({ ...x, ...(scelto && k === (Number(out.consigliata) || 0) ? { stile_scelto: scelto } : {}), tempi: x.formato || undefined, sintesi: `${x.tipologia ? 'Tipologia: ' + x.tipologia + '. ' : ''}${x.spunto ? 'Nasce da: ' + x.spunto + '. ' : ''}${x.gancio ? 'Gancio: “' + x.gancio + '”. ' : ''}${x.sintesi || ''}${x.fonte ? ' Fonte: ' + x.fonte : ''}` }));
   if (!proposte.length || (!auto && proposte.length < 2)) throw new Error('la riunione non ha prodotto abbastanza proposte');
   await run(env, `UPDATE riunioni SET stato='proposte', titolo=?, verbale=?, proposte=?, consigliata=?, messaggio=?, cliente_id=COALESCE(cliente_id, ?), errore=NULL, blocco_fino=NULL, fine_visiva=?, aggiornato=? WHERE id=?`,
@@ -257,21 +257,21 @@ Rispondi SOLO JSON:
   // Se la partenza non riesce, le proposte restano lì e sceglie lui (come prima). Con APPROVAZIONI_INTERMEDIE = si torna la scelta a mano.
   // REGOLA DI JOHNNY: la proposta la approva lui (eventualmente scrivendo cosa vuole) prima che parta la produzione.
   // Alba parte da sola solo se Johnny lo imposta (PROPOSTA_AUTO = si).
-  if (!(await intermedie(env)) && (await one(env, "SELECT valore FROM impostazioni WHERE chiave='PROPOSTA_AUTO'").catch(() => null))?.valore === 'si') {
+  if (!(await intermedie(env)) && (await one(env, "SELECT valore FROM impostazioni WHERE chiave='PROPOSTA_AUTO'").catch(__att(() => null)))?.valore === 'si') {
     const k = proposte[Number(out.consigliata) || 0] ? Number(out.consigliata) || 0 : 0;
     try {
       await run(env, "UPDATE riunioni SET stato='avvio' WHERE id=?", R.id);
       const Rn = await one(env, 'SELECT * FROM riunioni WHERE id=?', R.id);
       await scegli(env, Rn, k, '');
       await log(env, null, 'capo', `🚀 riunione #${R.id} finita: Alba è partita da sola con "${String(proposte[k].titolo || '').slice(0, 80)}". Johnny approva solo il risultato finale`);
-      await inviaPush(env, '🚀 Lavoro partito', `"${String(proposte[k].titolo || out.titolo || R.richiesta).slice(0, 70)}": ti avviso quando è pronto da approvare`, `#/riunione/${R.id}`).catch(() => {});
+      await inviaPush(env, '🚀 Lavoro partito', `"${String(proposte[k].titolo || out.titolo || R.richiesta).slice(0, 70)}": ti avviso quando è pronto da approvare`, `#/riunione/${R.id}`).catch(__att(() => {}));
       return;
-    } catch (e) { await run(env, "UPDATE riunioni SET stato='proposte' WHERE id=? AND stato='avvio'", R.id); await log(env, null, 'capo', `⚠️ riunione #${R.id}: non sono riuscita a partire da sola (${String(e?.message || e).slice(0, 160)}): scegli tu la proposta`, 'warn'); }
+    } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; await run(env, "UPDATE riunioni SET stato='proposte' WHERE id=? AND stato='avvio'", R.id); await log(env, null, 'capo', `⚠️ riunione #${R.id}: non sono riuscita a partire da sola (${String(e?.message || e).slice(0, 160)}): scegli tu la proposta`, 'warn'); }
   }
   await run(env, 'INSERT INTO chat (canale, ruolo, testo, quando) VALUES (?,?,?,?)', 'capo', 'assistant', `${out.messaggio || 'Riunione finita.'} Le ${proposte.length} proposte sono qui: #/riunione/${R.id}`, ora());
   await log(env, null, 'capo', `📋 riunione #${R.id} finita: ${proposte.length} proposte, approva tu quella da produrre (puoi scrivere cosa cambiare)`);
-  await inviaPush(env, '📋 Proposte pronte', `"${String(out.titolo || R.titolo || R.richiesta).slice(0, 70)}": approva la proposta e parte la produzione`, `#/riunione/${R.id}`).catch(() => {});
-  await inviaPush(env, '📋 Proposte pronte', `${proposte.length} idee per "${String(out.titolo || R.richiesta).slice(0, 60)}": scegline una`, `#/riunione/${R.id}`).catch(() => {});
+  await inviaPush(env, '📋 Proposte pronte', `"${String(out.titolo || R.titolo || R.richiesta).slice(0, 70)}": approva la proposta e parte la produzione`, `#/riunione/${R.id}`).catch(__att(() => {}));
+  await inviaPush(env, '📋 Proposte pronte', `${proposte.length} idee per "${String(out.titolo || R.richiesta).slice(0, 60)}": scegline una`, `#/riunione/${R.id}`).catch(__att(() => {}));
 }
 
 // PASSO 2: Johnny ha scelto. Alba scrive il piano di produzione SOLO per quell'idea.
@@ -300,7 +300,7 @@ Rispondi SOLO JSON: {"piano": ${SCHEMA_PIANO}, "messaggio": "1 frase: cosa parte
 // ------------------------------------------------------------------ riunione operativa settimanale
 async function numeri(env) {
   const da = new Date(Date.now() - 7 * 864e5).toISOString();
-  const q = (sql, ...a) => all(env, sql, ...a).catch(() => []);
+  const q = (sql, ...a) => all(env, sql, ...a).catch(__att(() => []));
   const [inc, perAg, cont, reel, piani, nuovi, errori, attesa, riu] = await Promise.all([
     q('SELECT stato, COUNT(*) AS n FROM incarichi WHERE aggiornato > ? GROUP BY stato', da),
     q("SELECT agente, COUNT(*) AS n FROM incarichi WHERE aggiornato > ? AND stato IN ('fatto','da_approvare','approvato') GROUP BY agente", da),
@@ -357,19 +357,19 @@ export async function avanzaRiunioni(env) {
   await schemaRiunioni(env);
   const adesso = ora();
   // una partenza automatica interrotta a metà (worker fermato) non lascia la riunione bloccata: torna alle proposte da scegliere
-  await run(env, "UPDATE riunioni SET stato='proposte' WHERE stato='avvio' AND aggiornato < ?", new Date(Date.now() - 10 * 60e3).toISOString()).catch(() => {});
+  await run(env, "UPDATE riunioni SET stato='proposte' WHERE stato='avvio' AND aggiornato < ?", new Date(Date.now() - 10 * 60e3).toISOString()).catch(__att(() => {}));
   // proposte approvate da Johnny: si producono qui, una alla volta, fuori dal clic
   // partenza interrotta (worker fermato a metà): se la serie dei post esiste già è partita, altrimenti si riprova
-  for (const D of await all(env, "SELECT id FROM riunioni WHERE stato='produco' AND aggiornato < ?", new Date(Date.now() - 15 * 60e3).toISOString()).catch(() => [])) {
-    const fatto = await one(env, 'SELECT id FROM post_lavori WHERE riunione_id=? LIMIT 1', D.id).catch(() => null);
+  for (const D of await all(env, "SELECT id FROM riunioni WHERE stato='produco' AND aggiornato < ?", new Date(Date.now() - 15 * 60e3).toISOString()).catch(__att(() => []))) {
+    const fatto = await one(env, 'SELECT id FROM post_lavori WHERE riunione_id=? LIMIT 1', D.id).catch(__att(() => null));
     await run(env, "UPDATE riunioni SET stato=?, aggiornato=? WHERE id=? AND stato='produco'", fatto ? 'decisa' : 'da_avviare', ora(), D.id);
   }
-  for (const D of await all(env, "SELECT * FROM riunioni WHERE stato='da_avviare' ORDER BY id LIMIT 2").catch(() => [])) {
+  for (const D of await all(env, "SELECT * FROM riunioni WHERE stato='da_avviare' ORDER BY id LIMIT 2").catch(__att(() => []))) {
     // stato 'produco' mentre parte: le proposte NON ricompaiono in Approvazioni e un secondo clic non fa partire niente
     const Rd = await one(env, "UPDATE riunioni SET stato='produco', aggiornato=? WHERE id=? AND stato='da_avviare' RETURNING *", ora(), D.id);
     if (!Rd) continue;
     try { await scegli(env, Rd, Number(Rd.scelta) || 0, Rd.modifica || ''); }
-    catch (e) { await run(env, "UPDATE riunioni SET stato='da_avviare', errore=?, aggiornato=? WHERE id=?", String(e.message || e).slice(0, 300), ora(), D.id); await log(env, null, 'capo', `⚠️ produzione della richiesta #${D.id} non partita: ${String(e.message || e).slice(0, 200)} (riprovo)`, 'warn'); }
+    catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; await run(env, "UPDATE riunioni SET stato='da_avviare', errore=?, aggiornato=? WHERE id=?", String(e.message || e).slice(0, 300), ora(), D.id); await log(env, null, 'capo', `⚠️ produzione della richiesta #${D.id} non partita: ${String(e.message || e).slice(0, 200)} (riprovo)`, 'warn'); }
   }
   const aperte = await all(env, "SELECT * FROM riunioni WHERE stato='in_corso' AND (blocco_fino IS NULL OR blocco_fino < ?) ORDER BY id LIMIT 2", adesso);
   if (!aperte.length) return;
@@ -382,12 +382,12 @@ export async function avanzaRiunioni(env) {
     try { if (R.tipo === 'settimanale') await svolgiSettimanale(env, cfgR, R); else await svolgiRichiesta(env, cfgR, R); }
     catch (e) {
       const msg = String(e?.message || e).slice(0, 400);
-      const credito = /credit balance|billing/i.test(msg);
+      const credito = /credit balance|billing|ATTESA_CERVELLO/i.test(msg);
       const stop = !credito && (R.tentativi >= 3 || /manca la chiave/.test(msg));
       await run(env, 'UPDATE riunioni SET stato=?, errore=?, blocco_fino=?, tentativi=?, aggiornato=? WHERE id=?', stop ? 'errore' : 'in_corso',
-        credito ? 'Credito Claude esaurito: la riunione riparte da sola quando lo ricarichi' : msg,
-        stop ? null : new Date(Date.now() + (credito ? 10 : 2) * 60e3).toISOString(), credito ? 0 : R.tentativi, ora(), R.id);
-      await log(env, null, 'capo', credito ? '⏸️ riunione in pausa: credito Claude esaurito' : `${stop ? '❌' : '⚠️'} riunione #${R.id}: ${msg}`, stop || credito ? 'errore' : 'warn');
+        /ATTESA_CERVELLO/.test(msg) ? 'In attesa del cervello (Claude in abbonamento)' : credito ? 'Credito Claude esaurito: la riunione riparte da sola quando lo ricarichi' : msg,
+        stop ? null : new Date(Date.now() + (/ATTESA_CERVELLO/.test(msg) ? 1 : credito ? 10 : 2) * 60e3).toISOString(), credito ? 0 : R.tentativi, ora(), R.id);
+      if (!/ATTESA_CERVELLO/.test(msg)) await log(env, null, 'capo', credito ? '⏸️ riunione in pausa: credito Claude esaurito' : `${stop ? '❌' : '⚠️'} riunione #${R.id}: ${msg}`, stop || credito ? 'errore' : 'warn');
     }
   }));
 }
@@ -416,7 +416,7 @@ async function scegli(env, R, indice, modifica) {
 // ------------------------------------------------------------------ API
 export async function apiRiunioni(req, env, p, m, json) {
   await schemaRiunioni(env);
-  const corpo = () => req.json().catch(() => ({}));
+  const corpo = () => req.json().catch(__att(() => ({})));
   if (p === '/api/capo' && m === 'POST') {
     const d = await corpo();
     if (String(d.testo || '').trim().length < 3) return json({ errore: 'scrivi la richiesta' }, 400);
@@ -440,13 +440,13 @@ export async function apiRiunioni(req, env, p, m, json) {
     if (R.stato === 'decisa') {
       if (idx === R.scelta && !String(d.modifica || '').trim()) return json({ messaggio: 'È già questa la proposta partita.' });
       const es = J(R.esito, {}) || {};
-      if (es.reel) { const L = await one(env, 'SELECT stato, fase FROM lavori WHERE id=?', es.reel).catch(() => null); if (L && !['errore', 'annullato'].includes(L.stato)) return json({ errore: 'Il reel di questa scelta è già in montaggio: annullalo da In lavorazione, poi scegli l’altra proposta' }, 400); }
-      const P0 = await all(env, 'SELECT id, stato, contenuti FROM post_lavori WHERE riunione_id=?', R.id).catch(() => []);
+      if (es.reel) { const L = await one(env, 'SELECT stato, fase FROM lavori WHERE id=?', es.reel).catch(__att(() => null)); if (L && !['errore', 'annullato'].includes(L.stato)) return json({ errore: 'Il reel di questa scelta è già in montaggio: annullalo da In lavorazione, poi scegli l’altra proposta' }, 400); }
+      const P0 = await all(env, 'SELECT id, stato, contenuti FROM post_lavori WHERE riunione_id=?', R.id).catch(__att(() => []));
       const tocca = P0.filter((x) => !(J(x.contenuti, {})?.post || []).some((y) => y.finale === 'approvato' || y.ig_id));
       if (P0.length && tocca.length < P0.length) return json({ errore: 'Hai già approvato contenuti di questa scelta: per cambiare strada rilancia la richiesta da Nuovo' }, 400);
       for (const x of tocca) await run(env, 'DELETE FROM post_lavori WHERE id=?', x.id);
-      if (es.piano) await run(env, "DELETE FROM avatar_piani WHERE id=? AND (video IS NULL OR video='[]' OR video='null')", es.piano).catch(() => {});
-      for (const i of es.incarichi || []) await run(env, "UPDATE incarichi SET stato='annullato', aggiornato=? WHERE id=? AND stato<>'fatto'", ora(), i).catch(() => {});
+      if (es.piano) await run(env, "DELETE FROM avatar_piani WHERE id=? AND (video IS NULL OR video='[]' OR video='null')", es.piano).catch(__att(() => {}));
+      for (const i of es.incarichi || []) await run(env, "UPDATE incarichi SET stato='annullato', aggiornato=? WHERE id=? AND stato<>'fatto'", ora(), i).catch(__att(() => {}));
       await run(env, "UPDATE riunioni SET stato='da_avviare', scelta=?, modifica=?, aggiornato=? WHERE id=?", idx, String(d.modifica || '').trim().slice(0, 3000) || null, ora(), R.id);
       await log(env, null, 'capo', `🔁 riunione #${R.id}: Johnny cambia proposta (da ${Number(R.scelta) + 1} a ${idx + 1}): fermati ${tocca.length} lavori della scelta precedente, parte la nuova`);
       return json({ ok: true, messaggio: 'Cambiata: la nuova produzione parte entro un minuto.' });
@@ -474,13 +474,13 @@ export async function apiRiunioni(req, env, p, m, json) {
 // CAMPIONE BOCCIATO → SI RIPARTE DA SOLI. Johnny ha scartato tutti i contenuti di prova: nuova ricerca (stili diversi), nuova riunione, nuovo campione.
 // Lui non deve rilanciare niente. Dopo 3 stili bocciati di fila ci si ferma e gli si chiede cosa non va: oltre sarebbe solo spesa.
 export async function ripartiDaCampioneBocciato(env, P, Ct) {
-  const Rv = P.riunione_id ? await one(env, 'SELECT * FROM riunioni WHERE id=?', P.riunione_id).catch(() => null) : null;
+  const Rv = P.riunione_id ? await one(env, 'SELECT * FROM riunioni WHERE id=?', P.riunione_id).catch(__att(() => null)) : null;
   const base = String(Rv?.richiesta || String(P.brief || '').replace(/^CAMPIONE DI STILE:[^.]*\.[^.]*\.[^.]*\.\s*/, '')).trim();
   const giri = (base.match(/CAMPIONE BOCCIATO DA JOHNNY/g) || []).length + 1;
-  const attesa = await all(env, "SELECT id FROM post_lavori WHERE campione_di=? AND stato='attesa'", P.id).catch(() => []);
+  const attesa = await all(env, "SELECT id FROM post_lavori WHERE campione_di=? AND stato='attesa'", P.id).catch(__att(() => []));
   if (giri > 3) {
     await log(env, null, 'capo', `🛑 campione #${P.id}: terzo stile bocciato di fila. Mi fermo: serve una tua indicazione su cosa non va (scrivila in Nuovo insieme alla richiesta)`, 'warn');
-    await inviaPush(env, '🛑 Tre stili bocciati', 'Mi fermo qui: dimmi cosa non va e riparto con le tue indicazioni', '#/lavorazione').catch(() => {});
+    await inviaPush(env, '🛑 Tre stili bocciati', 'Mi fermo qui: dimmi cosa non va e riparto con le tue indicazioni', '#/lavorazione').catch(__att(() => {}));
     return null;
   }
   const C = P.cliente_id ? await cliente(env, P.cliente_id) : null, sv = J(C?.stile_vincente, null);
@@ -493,8 +493,8 @@ export async function ripartiDaCampioneBocciato(env, P, Ct) {
     richiesta, P.cliente_id || Rv?.cliente_id || null, JSON.stringify(PER_RICHIESTA), ('Nuovo tentativo: ' + String(Rv?.titolo || base.split('\n')[0])).slice(0, 80), ora(), ora());
   // i blocchi fermi del vecchio tentativo non servono più: la nuova riunione ricrea campione e resto della serie
   for (const a of attesa) await run(env, 'DELETE FROM post_lavori WHERE id=? AND stato=\'attesa\' AND contenuti IS NULL', a.id);
-  if (C?.id) await run(env, 'UPDATE clienti SET stile_vincente=NULL WHERE id=?', C.id).catch(() => {});
+  if (C?.id) await run(env, 'UPDATE clienti SET stile_vincente=NULL WHERE id=?', C.id).catch(__att(() => {}));
   await log(env, null, 'capo', `🔁 campione #${P.id} bocciato: riparto da sola con una nuova ricerca e un altro stile (riunione #${r.id}, tentativo ${giri} di 3)`);
-  await inviaPush(env, '🔁 Riparto da capo', 'Campione scartato: nuova ricerca e nuovo stile, ti porto altri 3 contenuti di prova', '#/lavorazione').catch(() => {});
+  await inviaPush(env, '🔁 Riparto da capo', 'Campione scartato: nuova ricerca e nuovo stile, ti porto altri 3 contenuti di prova', '#/lavorazione').catch(__att(() => {}));
   return r.id;
 }
