@@ -1284,6 +1284,9 @@ almeno metà dei pezzi da clip diverse o da momenti diversi delle stesse clip (l
   const versione = (prima?.versione || 0) + 1;
   // regola 4 anche al montaggio: se il montatore toglie o accorcia pezzi (mossi, tagli sul gesto) deve riallungare fino a 40 s
   if (!eAvatar && formato === 'montaggio') piano.durata_minima = /^\s*[AC]/i.test(String(piano.profilo_bibbia || '')) ? 12 : DURATA_MIN_REEL;
+  // clip d'archivio (ognuna una volta sola): la durata segue il numero di clip, circa 3,4 s l'una. Con 8 clip un reel da 40 s voleva dire
+  // immagini ferme per 5-7 secondi (reel di Natale, 1 dic 2026). Per arrivare a 40 s servono 12 clip, e lo storyboard ora ne chiede 14.
+  if (piano.clip_una_volta && piano.durata_minima) piano.durata_minima = Math.min(piano.durata_minima, Math.max(12, Math.round((piano.segmenti || []).length * 3.4)));
   // Chiara ripassa titoli, copertina e caption prima del montaggio: la sua nota arriva a Johnny con il reel
   const notaChiara = await ripassoChiara(env, cfg, Ccl, 'reel', { titoli: (piano.titoli || []).map((t) => t.testo || t), copertina: piano.copertina?.testo, caption: piano.caption || p.caption, chiusura: piano.chiusura?.testo || p.chiusura }).catch(__att(() => null));
   // il verso che Johnny ha dato a una clip ("girala") vale anche per i montaggi dopo: non deve ridirlo

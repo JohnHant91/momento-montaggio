@@ -1397,6 +1397,12 @@ class MontatoreCompleto(TalkingHead):
         permette; 2) i pezzi si allungano un poco ciascuno (massimo 6,5 s); 3) si aggiungono pezzi nuovi da momenti DIVERSI delle
         clip (riserve, poi altri tratti delle stesse clip, mai a meno di 2 s da un tratto già usato), prima della chiusura."""
         minimo = float(self.p.get("durata_minima") or 0)
+        if self.p.get("clip_una_volta") and segmenti:
+            # clip d'archivio, ognuna una volta sola: la durata la decide il numero di clip (circa 3,4 s l'una), non il minimo di 40 s
+            minimo = min(minimo, max(12.0, round(len(segmenti) * 3.4, 1))) if minimo else 0
+            for x in segmenti:  # e nessun pezzo resta più lungo di 4,2 s anche se il regista lo aveva chiesto
+                if float(x["durata"]) > 4.2 and not x.get("in_bloccato"):
+                    x["durata"] = 4.2
         if not minimo or not segmenti or all(x.get("in_bloccato") for x in segmenti):
             return
         tot = lambda: sum(float(x["durata"]) for x in segmenti)
@@ -1430,6 +1436,8 @@ class MontatoreCompleto(TalkingHead):
             if tot() >= minimo:
                 break
             tetto = 6.5 if giro < 6 else 8.0
+            if self.p.get("clip_una_volta"):
+                tetto = 3.8  # clip d'archivio: un'immagine ferma oltre 4 s annoia (reel 30: pezzi da 5-7 s). Meglio un reel più corto
             mossi = False
             for x in segmenti:
                 d = min(spazio(x), tetto - float(x["durata"]), 1.0, minimo - tot())
@@ -1593,6 +1601,18 @@ class MontatoreCompleto(TalkingHead):
         if chiusura.get("testo"):
             titoli.append({"da": round(max(0, totale - 2.4), 3), "a": round(totale - 0.05, 3), "testo": chiusura["testo"][:60], "stile": "impatto", "posizione": "centro" if not volti[-1] else "alto",
                            "sotto": chiusura.get("sottotesto") or None})
+        # OGNI SCRITTA SULLA SUA IMMAGINE (reel 30, seconda versione: "Le risate." partiva sulla pallina e finiva sul papà, "Le mani." era
+        # sulla nonna). Nei reel d'archivio un titolo vive dentro la clip in cui comincia: esce prima del taglio. Il gancio (da 0) resta libero.
+        if P.get("clip_una_volta"):
+            _fine = [inizi[k] + clip[k]["durata"] for k in range(len(clip))]
+            for t in titoli:
+                if t["da"] < 0.3:
+                    continue
+                k = max([j for j in range(len(inizi)) if inizi[j] <= t["da"] + 0.25] or [0])
+                if _fine[k] - t["da"] < 1.3 and k + 1 < len(inizi):  # comincia a fine clip: passa alla clip dopo
+                    k += 1
+                t["da"] = round(max(t["da"], inizi[k] + 0.15), 3)
+                t["a"] = round(max(t["da"] + 1.2, min(t["a"], _fine[k] - 0.12)), 3)
         # UNA SCRITTA ALLA VOLTA (revisione di Claude sui reel 29 e 30, 1 dic 2026): i titoli arrivano da tre posti (titoli del regista,
         # testo legato alla clip, chiusura) e finivano uno sopra l'altro: lo stesso gancio scritto due volte, la chiusura sopra l'ultima frase.
         # Stessa frase due volte = se ne tiene una; due frasi insieme = la prima esce prima che entri la seconda.
