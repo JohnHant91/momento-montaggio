@@ -473,6 +473,19 @@ async function faseClip(env, cfg, L) {
     // nuove disposizioni: la musica la mette Johnny in approvazione; dall'archivio solo se la chiede nel prompt
     // dic 2026 (Bibbia di montaggio): senza parlato la musica detta i tagli, quindi il brano si prende SEMPRE dalla cartella Musica
     // dell'archivio quando c'è (non serve più chiederlo nel prompt). Si salta solo se Johnny scrive "senza musica".
+    // dic 2026: prima i brani di Coverr (catalogo grande, licenza commerciale), scelti sull'umore del reel; se non ce ne sono, l'archivio
+    if (!lista.some((c) => c.tipo === 'musica') && !/senza musica|niente musica/i.test(L.prompt || '')) {
+      const { braniCoverr } = await import('./agenzia.js');
+      const brani = await braniCoverr(env, cfg, L.id, L.prompt).catch(__att(() => []));
+      if (brani.length) {
+        const st = J(L.stile, null);
+        const r = await S.claude({ ...cfg, CLAUDE_MODEL: cfg.CLAUDE_MODEL_LIGHT || cfg.CLAUDE_MODEL }, 'Scegli la musica per un reel. Rispondi solo JSON {"i": numero}.',
+          `REEL: ${L.prompt}\nSTILE: ${st?.nome || st?.genere || '-'} ${(st?.mood || []).join(', ')}\nBRANI:\n${JSON.stringify(brani.map((b, i) => ({ i, titolo: b.titolo, umore: b.umore, tempo: b.tempo, durata_sec: b.durata })))}\nScegli il brano più adatto all'umore e al ritmo del reel (deve durare almeno quanto il reel).`, { maxTokens: 60 }).catch(__att(() => null));
+        const b = brani[Number.isInteger(Number(r?.i)) && brani[Number(r?.i)] ? Number(r.i) : 0];
+        lista.push({ fileid: 'coverr_m_' + b.id, nome: `coverr_${b.id}.mp3`, hash: 'coverr' + b.id, dimensione: 0, tipo: 'musica', tecnico: { tipo: 'musica', durata_sec: b.durata }, sorgente: { tipo: 'url', url: b.url }, dalla_libreria: true });
+        await log(env, L.id, 'regista', `🎵 musica da Coverr: ${b.titolo} (${b.umore || 'senza etichette'}, ${b.durata} s)`);
+      }
+    }
     if (env.ARCHIVIO && !lista.some((c) => c.tipo === 'musica') && !/senza musica|niente musica/i.test(L.prompt || '')) {
       const st = J(L.stile, null);
       const b = await A.branoArchivio(env, async (brani) => {

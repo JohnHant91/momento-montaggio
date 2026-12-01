@@ -834,7 +834,7 @@ export async function eventoPerTesto(env, testo) {
 // soggetti tutti diversi); 2) una ricerca PER SCENA; 3) l'occhio vota ogni anteprima sulla SUA scena; 4) una clip per scena, mai due
 // con lo stesso soggetto, solo clip nitide in verticale (verticali o almeno 1440 px di altezza). Ogni clip porta la sua scena al regista.
 export async function clipLibere(env, cfg, prompt, quante = 14, usate = new Set(), lavoroId = null, giaPrese = []) {
-  const key = env.PIXABAY_API_KEY || cfg.PIXABAY_API_KEY; if (!key) return [];
+  const key = env.PIXABAY_API_KEY || cfg.PIXABAY_API_KEY; if (!key && !(env.COVERR_API_KEY || cfg.COVERR_API_KEY)) return [];
   if (giaPrese.length) prompt = String(prompt).slice(0, 3000) + '\n\nSCENE GIÀ TROVATE (NON ripeterle, scrivi scene e soggetti NUOVI che completano il racconto): ' + giaPrese.map((x) => x.scena).join(' | ');
   const q = await S.claude(cfg, 'Sei il regista e direttore della fotografia di AGENZIA MOMENTO AI. Scrivi lo storyboard di un reel da montare con clip video d\'archivio libere.',
     `REEL DA FARE:\n${String(prompt).slice(0, 3500)}\n\nScrivi 10 SCENE nell'ordine del racconto: la 1 è il gancio della proposta approvata, l'ultima la chiusura. Ogni scena mostra un SOGGETTO DIVERSO dalle altre (mai due scene con lo stesso oggetto: al massimo UNA con candele o luci). Devono raccontare PERSONE e VITA, non solo oggetti: mani che fanno qualcosa, persone di spalle o da lontano, tavola apparecchiata, cucina, abbracci, bambini di spalle, animali, casa, strada; le persone si possono vedere anche in volto (famiglie, nonni, coppie, amici), meglio in momenti naturali e non in posa. Solo cose che esistono davvero negli archivi video gratuiti.
@@ -845,12 +845,16 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
   // Pixabay limita le richieste ravvicinate (429): una ricerca alla volta, distanziate, fino a 3 tentativi
   const prendi = async (u, h) => { for (const att of [0, 2500, 6000]) { if (att) await pausa(att); const x = await fetch(u, h ? { headers: h } : undefined); if (x.status !== 429) return x; } return { ok: false, status: 429 }; };
   const pxKey = env.PEXELS_API_KEY || cfg.PEXELS_API_KEY;
+  // COVERR (dic 2026): Pexels non rilascia più chiavi nuove. Coverr ha un accesso ufficiale gratuito (50 richieste l'ora) a video
+  // HD e 4K con licenza per uso commerciale. Per stare nel limite: UNA ricerca per scena, e solo le clip scelte vengono segnalate.
+  const cvKey = env.COVERR_API_KEY || cfg.COVERR_API_KEY;
   // SOLO 4K O VERTICALE NATIVO (regola di Johnny, dic 2026): il verticale si ritaglia dal centro, un orizzontale Full HD perde due terzi
   // dell'immagine e diventa sgranato. Verticale: almeno 1080x1920. Orizzontale: almeno 2160 di altezza (4K).
   const nitida = (w, h) => h > w ? w >= 1080 : h >= 2160;
+  let coverrFermo = false;
   const cerca = async (r, k) => {
     let n = 0;
-    try {
+    if (key) try {
       const x0 = await prendi('https://pixabay.com/api/videos/?' + new URLSearchParams({ key, q: String(r).slice(0, 80), safesearch: 'true', per_page: '20', video_type: 'film' }));
       if (!x0.ok) errori.push('Pixabay ' + x0.status);
       else for (const v of (await x0.json()).hits || []) {
@@ -861,6 +865,20 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
         cand.push({ fonte: 'pixabay', id: v.id, url: f.url, durata: v.duration, morbida: !nitida(f.width, f.height), anteprima: v.videos?.medium?.thumbnail || v.videos?.small?.thumbnail, scena: k });
       }
     } catch (_) { if (/ATTESA_CERVELLO/.test(String(_?.message || _))) throw _; /* ricerca saltata */ }
+    if (cvKey && !coverrFermo) try {
+      const chiedi = (filtro) => prendi('https://api.coverr.co/videos?' + new URLSearchParams({ query: String(r).slice(0, 80), page_size: '20', urls: 'true', ...(filtro ? { filter: filtro } : {}) }), { 'x-api-key': cvKey });
+      let x2 = await chiedi('-is_ai_generated:true');
+      if (!x2.ok && ![401, 403, 429].includes(x2.status)) x2 = await chiedi(''); // filtro non accettato: senza filtro
+      if (!x2.ok) { errori.push('Coverr ' + x2.status); if ([401, 403, 429].includes(x2.status)) coverrFermo = true; } // chiave non valida o limite orario: basta richieste in questo giro
+      else for (const v of (await x2.json()).hits || []) {
+        const dur = Number(v.duration) > 1000 ? Number(v.duration) / 1000 : Number(v.duration) || 0;
+        const u = v.urls?.mp4_download || v.urls?.mp4, w = Number(v.max_width) || 0, h = Number(v.max_height) || 0;
+        if (!v.id || !u || visti.has('coverr:' + v.id) || usate.has(v.id) || dur < 5 || dur > 60) continue;
+        const ok = nitida(w, h), riserva = !ok && w > h && h >= 1440; if (!ok && !riserva) continue;
+        visti.add('coverr:' + v.id); n++;
+        cand.push({ fonte: 'coverr', id: v.id, url: u, durata: dur, morbida: !ok, anteprima: v.thumbnail || v.poster, scena: k, lato: Math.max(w, h) });
+      }
+    } catch (_) { if (/ATTESA_CERVELLO/.test(String(_?.message || _))) throw _; errori.push('Coverr non raggiungibile'); }
     if (pxKey) try { // PEXELS, seconda fonte gratuita (se c'è la chiave): video verticali, licenza libera
       const x1 = await prendi('https://api.pexels.com/videos/search?' + new URLSearchParams({ query: String(r).slice(0, 80), orientation: 'portrait', per_page: '8', size: 'medium' }), { Authorization: pxKey });
       if (!x1.ok) errori.push('Pexels ' + x1.status);
@@ -873,9 +891,17 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
     } catch (_) { if (/ATTESA_CERVELLO/.test(String(_?.message || _))) throw _; /* ricerca saltata */ }
     return n;
   };
-  for (const [k, sc] of scene.entries()) {
-    if (k) await pausa(600);
-    if ((await cerca(sc.ricerche[0], k)) < 3 && sc.ricerche[1]) { await pausa(600); await cerca(sc.ricerche[1], k); }
+  // le ricerche si fanno UNA volta per reel: mentre si aspetta il cervello questa funzione riparte ogni minuto, e rifarle
+  // consumerebbe il limite orario di Coverr (50 richieste) e cambierebbe le anteprime già mandate all'occhio
+  const memCand = lavoroId && scene.length ? `cand-${lavoroId}-${String(prompt).length}-${scene.length}` : null;
+  const salvati = memCand ? J(await env.VIDEO.get(memCand), null) : null;
+  if (salvati?.length) cand.push(...salvati.filter((c) => !usate.has(c.id)));
+  else {
+    for (const [k, sc] of scene.entries()) {
+      if (k) await pausa(600);
+      if ((await cerca(sc.ricerche[0], k)) < 3 && sc.ricerche[1]) { await pausa(600); await cerca(sc.ricerche[1], k); }
+    }
+    if (memCand && cand.length) await env.VIDEO.put(memCand, JSON.stringify(cand), { expirationTtl: 6 * 3600 });
   }
   // l'occhio guarda fino a 5 anteprime per scena e le vota sulla scena a cui servono
   const daGuardare = scene.flatMap((_, k) => cand.filter((c) => c.scena === k).sort((a, b) => (a.morbida ? 1 : 0) - (b.morbida ? 1 : 0)).slice(0, 6));
@@ -913,8 +939,10 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
     }
   }
   scelte.sort((a, b) => a.scena - b.scena);
+  // Coverr chiede di segnalare ogni clip scaricata (conta nel limite orario): solo quelle scelte, senza fermare il lavoro
+  for (const c of scelte.filter((x) => x.fonte === 'coverr')) await fetch(`https://api.coverr.co/videos/${encodeURIComponent(c.id)}/stats/downloads`, { method: 'PATCH', headers: { 'x-api-key': cvKey } }).catch(() => null);
   let fatte = scelte.map((c) => ({ nome: `${c.fonte}_${c.id}.mp4`, url: c.url, durata: c.durata, scena: `${c.scena + 1}. ${scene[c.scena].titolo}: ${scene[c.scena].vedo}`.slice(0, 160) }));
-  await log(env, lavoroId, 'regia', `🎞 clip d'archivio (Pixabay${pxKey ? ' + Pexels' : ''}): ${scene.length} scene, ${cand.length} clip trovate, ${guardate} guardate, ${[...voti.values()].filter((x) => x.non_vista).length} non giudicate, ${[...voti.values()].filter((x) => x.tieni).length} promosse (${[...voti.values()].filter((x) => x.tieni && x.voto >= 5).length} con voto da 5 in su), ${scelte.length} tenute (${scelte.map((c) => scene[c.scena].titolo).join(' · ').slice(0, 260)})${errori.length ? ' · errori: ' + [...new Set(errori)].join(', ') : ''}`, scelte.length >= 6 ? 'info' : 'warn');
+  await log(env, lavoroId, 'regia', `🎞 clip d'archivio (Pixabay${pxKey ? ' + Pexels' : ''}${cvKey ? ' + Coverr' : ''}): ${cvKey ? `da Coverr ${cand.filter((c) => c.fonte === 'coverr').length} trovate e ${scelte.filter((c) => c.fonte === 'coverr').length} tenute (lato lungo fino a ${Math.max(0, ...cand.filter((c) => c.fonte === 'coverr').map((c) => c.lato || 0))} px) · ` : ''}${scene.length} scene, ${cand.length} clip trovate, ${guardate} guardate, ${[...voti.values()].filter((x) => x.non_vista).length} non giudicate, ${[...voti.values()].filter((x) => x.tieni).length} promosse (${[...voti.values()].filter((x) => x.tieni && x.voto >= 5).length} con voto da 5 in su), ${scelte.length} tenute (${scelte.map((c) => scene[c.scena].titolo).join(' · ').slice(0, 260)})${errori.length ? ' · errori: ' + [...new Set(errori)].join(', ') : ''}`, scelte.length >= 6 ? 'info' : 'warn');
   // meno di 9 clip non fanno un reel di 40 s senza ripetizioni: secondo giro con scene nuove (una volta sola)
   if (!giaPrese.length && fatte.length && fatte.length < Math.min(9, quante)) {
     const altre = await clipLibere(env, cfg, prompt, quante - fatte.length, usate, lavoroId, fatte).catch(__att(() => []));
@@ -985,4 +1013,28 @@ export async function ritiraHeygen(env, cfg, L) {
   const pronte = lista.filter((v) => v?.url).length, falliti = lista.filter((v) => v?.fallito).length;
   if (cambiato) await log(env, L.id, 'regia', `🤖 HeyGen: ${pronte} scene pronte${falliti ? `, ${falliti} non riuscite` : ''}`, falliti && !pronte ? 'warn' : 'info');
   return true;
+}
+
+// MUSICA DA COVERR (dic 2026): brani con licenza per uso commerciale presi dall'accesso ufficiale. Una richiesta sola per reel,
+// l'elenco resta in memoria un giorno (così la domanda al cervello non cambia tra un tentativo e l'altro).
+export async function braniCoverr(env, cfg, lavoroId, testo) {
+  const k = env.COVERR_API_KEY || cfg.COVERR_API_KEY; if (!k) return [];
+  const mem = 'musica-coverr-' + lavoroId, gia = await env.VIDEO.get(mem); if (gia) return J(gia, []);
+  const t = String(testo || '').toLowerCase();
+  const q = /natal|christmas|xmas/.test(t) ? 'christmas' : /ristorant|pizz|cibo|food|cucina|chef|aperitiv|bar /.test(t) ? 'upbeat' : /b&b|bnb|hotel|relax|spa|vacanz|casa vacanz/.test(t) ? 'calm' : /matrimon|wedding|famigl|ricord|emozion|shooting|ritratt/.test(t) ? 'emotional' : /palestra|sport|fitness|energia/.test(t) ? 'energetic' : 'cinematic';
+  const out = [];
+  try {
+    const r = await fetch('https://api.coverr.co/audios?' + new URLSearchParams({ query: q, page_size: '30' }), { headers: { 'x-api-key': k } });
+    if (!r.ok) { await log(env, lavoroId, 'regista', `⚠️ musica da Coverr non disponibile (${r.status})`, 'warn'); return []; }
+    const hits = (await r.json()).hits || [];
+    for (const a of hits) {
+      const tipo = ['masterDownload', 'previewDownload', 'preview'].find((z) => /^https:\/\//.test(a.urls?.[z] || '')), dur = Number(a.duration) || 0;
+      if (!a.id || !tipo || dur < 30 || dur > 400) continue;
+      out.push({ id: String(a.id), titolo: String(a.title || a.name || '').slice(0, 60), umore: [...(a.moods || []), ...(a.genres || [])].map((x) => x?.name || x?.title || x).filter((x) => typeof x === 'string').slice(0, 5).join(', '), tempo: String(a.tempo || ''), durata: Math.round(dur), url: a.urls[tipo], file: tipo });
+    }
+    await log(env, lavoroId, 'regista', `🎵 Coverr, ricerca "${q}": ${hits.length} brani, ${out.length} scaricabili${hits.length && !out.length ? ' (questa chiave non riceve i link dei brani)' : ''}`, out.length ? 'info' : 'warn');
+  } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; return []; }
+  out.sort((a, b) => a.id.localeCompare(b.id));
+  if (out.length) await env.VIDEO.put(mem, JSON.stringify(out), { expirationTtl: 86400 });
+  return out;
 }
