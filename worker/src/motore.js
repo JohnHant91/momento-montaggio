@@ -168,6 +168,9 @@ export async function motoreApi(req, env, url) {
         ORDER BY CASE WHEN fase='montaggio' THEN 0 ELSE 1 END, id LIMIT 1)
       RETURNING id, fase, pcloud, riferimenti, clip, montaggio`, pass, new Date(Date.now() + 55 * 60e3).toISOString(), adesso, adesso, solo, solo);
     if (!L) return new Response(null, { status: 204 });
+    // il Mac ha preso questo lavoro: è acceso, quindi anche la fase dopo (es. il montaggio dopo le misure) va chiesta a lui e non
+    // alle macchine di GitHub, molto più lente (1 dic 2026: misure 2 minuti sul Mac contro 16 su GitHub)
+    if (chiE.runner_environment === 'self-hosted') await run(env, 'DELETE FROM impostazioni WHERE chiave=?', 'MAC_PROVATO_' + L.id).catch(() => {});
     const tipo = L.fase;
     if (tipo === 'montaggio') {
       const m = J(L.montaggio, {});
