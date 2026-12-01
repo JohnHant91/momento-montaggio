@@ -310,7 +310,7 @@ export async function avanzaAvatar(env) {
       const credito = /credit balance|billing|ATTESA_CERVELLO/i.test(msg);
       const stop = !credito && A.tentativi >= 3;
       await run(env, 'UPDATE avatar_piani SET stato=?, errore=?, tentativi=?, blocco_fino=?, aggiornato=? WHERE id=?', stop ? 'errore' : A.stato === 'attende_avatar' ? 'attende_avatar' : 'in_corso',
-        /ATTESA_CERVELLO/.test(msg) ? 'In attesa del cervello (Claude in abbonamento)' : credito ? 'Credito Claude esaurito: riparto da solo quando lo ricarichi' : msg, credito ? 0 : A.tentativi, stop ? null : new Date(Date.now() + (/ATTESA_CERVELLO/.test(msg) ? 1 : credito ? 10 : 3) * 60e3).toISOString(), ora(), A.id);
+        /ATTESA_CERVELLO/.test(msg) ? 'In attesa del cervello (Claude in abbonamento)' : credito ? 'Credito Claude esaurito: riparto da solo quando lo ricarichi' : msg, credito ? 0 : A.tentativi, stop ? null : new Date(Date.now() + (/ATTESA_CERVELLO/.test(msg) ? 0.6 : credito ? 10 : 3) * 60e3).toISOString(), ora(), A.id);
       const ag = { ricerca: 'ricerca', virali: 'ricerca', copioni: 'idee', avatar: 'avatar', montaggio: 'regia' }[A.fase] || 'ricerca';
       if (!/ATTESA_CERVELLO/.test(msg)) await log(env, null, ag, credito ? '⏸️ credito Claude esaurito: riparto quando lo ricarichi' : `${stop ? '❌' : '⚠️'} profilo IG #${A.id} (${A.fase}): ${msg}`, stop || credito ? 'errore' : 'warn');
     }

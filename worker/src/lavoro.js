@@ -1411,7 +1411,7 @@ export async function avanza(env) {
         const credito = /credit balance|billing|ATTESA_CERVELLO/i.test(msg); // credito Claude finito: pausa senza bruciare i tentativi
         const stop = !credito && (L.tentativi >= 3 || /manca la chiave/.test(msg)); // senza chiave è inutile riprovare
         // pausa prima del nuovo tentativo (prima ripartiva subito e bruciava i 3 tentativi in un secondo)
-        const pausa = new Date(Date.now() + (/ATTESA_CERVELLO/.test(msg) ? 1 : credito ? 10 : 2) * 60e3).toISOString();
+        const pausa = new Date(Date.now() + (/ATTESA_CERVELLO/.test(msg) ? 0.6 : credito ? 10 : 2) * 60e3).toISOString();
         await run(env, 'UPDATE lavori SET stato=?, errore=?, blocco_fino=?, tentativi=?, aggiornato=? WHERE id=?', stop ? 'errore' : 'in_corso', /ATTESA_CERVELLO/.test(msg) ? 'In attesa del cervello (Claude in abbonamento)' : credito ? 'Credito Claude esaurito: riparto da solo quando lo ricarichi' : msg, stop ? null : pausa, credito ? 0 : L.tentativi, ora(), L.id);
         const ancora = await one(env, 'SELECT fase FROM lavori WHERE id=?', L.id);
         if (!ancora) continue; // lavoro cancellato nel frattempo

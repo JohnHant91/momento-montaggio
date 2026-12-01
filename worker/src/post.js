@@ -450,7 +450,7 @@ export async function avanzaPost(env) {
       const credito = /credit balance|billing|ATTESA_CERVELLO/i.test(msg);
       const stop = !credito && P.tentativi >= 3;
       await run(env, 'UPDATE post_lavori SET stato=?, errore=?, tentativi=?, blocco_fino=?, aggiornato=? WHERE id=?', stop ? 'errore' : 'in_corso',
-        /ATTESA_CERVELLO/.test(msg) ? 'In attesa del cervello (Claude in abbonamento)' : credito ? 'Credito Claude esaurito: riparto da solo quando lo ricarichi' : msg, credito ? 0 : P.tentativi, stop ? null : new Date(Date.now() + (/ATTESA_CERVELLO/.test(msg) ? 1 : credito ? 10 : 3) * 60e3).toISOString(), ora(), P.id);
+        /ATTESA_CERVELLO/.test(msg) ? 'In attesa del cervello (Claude in abbonamento)' : credito ? 'Credito Claude esaurito: riparto da solo quando lo ricarichi' : msg, credito ? 0 : P.tentativi, stop ? null : new Date(Date.now() + (/ATTESA_CERVELLO/.test(msg) ? 0.6 : credito ? 10 : 3) * 60e3).toISOString(), ora(), P.id);
       if (!/ATTESA_CERVELLO/.test(msg)) await log(env, null, AGENTE_FASE[P.fase] || 'caroselli', credito ? '⏸️ credito Claude esaurito: riparto quando lo ricarichi' : `${stop ? '❌' : '⚠️'} post #${P.id} (${P.fase}): ${msg}`, stop || credito ? 'errore' : 'warn');
     }
   }

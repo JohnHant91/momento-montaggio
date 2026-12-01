@@ -176,7 +176,7 @@ export async function avanzaUffici(env) {
     try { await eseguiIncarico(env, chi(cfg, { area: 'uffici', agente: I.agente, cliente_id: I.cliente_id }), I); } catch (e) {
       const msg = String(e?.message || e).slice(0, 400);
       if (/ATTESA_CERVELLO/.test(msg)) { // decisione in coda per Claude in abbonamento: si aspetta senza bruciare tentativi
-        await run(env, "UPDATE incarichi SET stato='in_coda', errore=?, tentativi=0, blocco_fino=?, aggiornato=? WHERE id=?", 'In attesa del cervello (Claude in abbonamento)', new Date(Date.now() + 60e3).toISOString(), ora(), I.id);
+        await run(env, "UPDATE incarichi SET stato='in_coda', errore=?, tentativi=0, blocco_fino=?, aggiornato=? WHERE id=?", 'In attesa del cervello (Claude in abbonamento)', new Date(Date.now() + 36e3).toISOString(), ora(), I.id);
         return;
       }
       if (/credit balance|billing/i.test(msg)) { // credito Claude finito: metto in pausa senza bruciare i tentativi
@@ -977,7 +977,7 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
   let fatte = scelte.map((c) => ({ nome: `${c.fonte}_${c.id}.mp4`, url: c.url, durata: c.durata, scena: `${c.scena + 1}. ${String(voti.get(nome(c))?.vedo || '').trim() || scene[c.scena].titolo + ': ' + scene[c.scena].vedo}`.slice(0, 180) })); // la descrizione è ciò che l'occhio ha VISTO, non la scena chiesta: il testo del pezzo deve parlare di quello che c'è
   await log(env, lavoroId, 'regia', `🎞 clip d'archivio (Pixabay${pxKey ? ' + Pexels' : ''}${cvKey ? ' + Coverr' : ''}): ${cvKey ? `da Coverr ${cand.filter((c) => c.fonte === 'coverr').length} trovate e ${scelte.filter((c) => c.fonte === 'coverr').length} tenute (verticali, file a ${Math.max(0, ...cand.filter((c) => c.fonte === 'coverr').map((c) => c.lato || 0))} px di altezza) · ` : ''}${scene.length} scene, ${cand.length} clip trovate, ${guardate} guardate, ${[...voti.values()].filter((x) => x.non_vista).length} non giudicate, ${[...voti.values()].filter((x) => x.tieni).length} promosse (${[...voti.values()].filter((x) => x.tieni && x.voto >= 5).length} con voto da 5 in su), ${scelte.length} tenute (${scelte.map((c) => scene[c.scena].titolo).join(' · ').slice(0, 260)})${errori.length ? ' · errori: ' + [...new Set(errori)].join(', ') : ''}`, scelte.length >= 6 ? 'info' : 'warn');
   // meno di 9 clip non fanno un reel di 40 s senza ripetizioni: secondo giro con scene nuove (una volta sola)
-  if (!giaPrese.length && fatte.length && fatte.length < Math.min(9, quante)) {
+  if (!giaPrese.length && fatte.length && fatte.length < Math.min(8, quante)) { // con 14 scene il primo giro di solito basta: il secondo (altri 7 minuti) solo se le clip sono davvero poche
     const altre = await clipLibere(env, cfg, prompt, quante - fatte.length, usate, lavoroId, fatte).catch(__att(() => []));
     fatte = [...fatte, ...altre.map((x, i) => ({ ...x, scena: x.scena.replace(/^\d+\./, (fatte.length + i + 1) + '.') }))];
   }

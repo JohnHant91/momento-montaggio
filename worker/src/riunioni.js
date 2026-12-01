@@ -386,7 +386,7 @@ export async function avanzaRiunioni(env) {
       const stop = !credito && (R.tentativi >= 3 || /manca la chiave/.test(msg));
       await run(env, 'UPDATE riunioni SET stato=?, errore=?, blocco_fino=?, tentativi=?, aggiornato=? WHERE id=?', stop ? 'errore' : 'in_corso',
         /ATTESA_CERVELLO/.test(msg) ? 'In attesa del cervello (Claude in abbonamento)' : credito ? 'Credito Claude esaurito: la riunione riparte da sola quando lo ricarichi' : msg,
-        stop ? null : new Date(Date.now() + (/ATTESA_CERVELLO/.test(msg) ? 1 : credito ? 10 : 2) * 60e3).toISOString(), credito ? 0 : R.tentativi, ora(), R.id);
+        stop ? null : new Date(Date.now() + (/ATTESA_CERVELLO/.test(msg) ? 0.6 : credito ? 10 : 2) * 60e3).toISOString(), credito ? 0 : R.tentativi, ora(), R.id);
       if (!/ATTESA_CERVELLO/.test(msg)) await log(env, null, 'capo', credito ? '⏸️ riunione in pausa: credito Claude esaurito' : `${stop ? '❌' : '⚠️'} riunione #${R.id}: ${msg}`, stop || credito ? 'errore' : 'warn');
     }
   }));

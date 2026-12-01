@@ -178,7 +178,7 @@ export async function avanzaPiani(env) {
     const credito = /credit balance|billing|ATTESA_CERVELLO/i.test(msg);
     const stop = !credito && (P.tentativi >= 3 || /manca la chiave/.test(msg));
     await run(env, 'UPDATE piani SET stato=?, errore=?, blocco_fino=?, tentativi=?, aggiornato=? WHERE id=?', stop ? 'errore' : 'in_corso', /ATTESA_CERVELLO/.test(msg) ? 'In attesa del cervello (Claude in abbonamento)' : credito ? 'Credito Claude esaurito: riparto da solo quando lo ricarichi' : msg,
-      stop ? null : new Date(Date.now() + (/ATTESA_CERVELLO/.test(msg) ? 1 : credito ? 10 : 2) * 60e3).toISOString(), credito ? 0 : P.tentativi, ora(), P.id);
+      stop ? null : new Date(Date.now() + (/ATTESA_CERVELLO/.test(msg) ? 0.6 : credito ? 10 : 2) * 60e3).toISOString(), credito ? 0 : P.tentativi, ora(), P.id);
     if (!/ATTESA_CERVELLO/.test(msg)) await log(env, null, 'idee', credito ? '⏸️ credito Claude esaurito: riparto quando lo ricarichi' : `${stop ? '❌ fermo' : '⚠️ riprovo tra 2 minuti'} (piano #${P.id}): ${msg}`, stop || credito ? 'errore' : 'warn');
   }
 }
