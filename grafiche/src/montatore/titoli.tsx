@@ -45,12 +45,13 @@ export const Titolo: React.FC<TitoloProps> = (T) => {
   const parole = String(T.testo || "").split(/\s+/).filter(Boolean);
   const chiavi = new Set((T.chiave || []).map(norm));
   const lungo = T.testo.length;
-  const fs = T.dimensione || (lato ? (lungo < 12 ? 76 : lungo < 24 ? 60 : 46) : (lungo < 14 ? 112 : lungo < 28 ? 88 : lungo < 46 ? 74 : 64));
+  const fs = T.dimensione || (lato ? (lungo < 12 ? 76 : lungo < 24 ? 60 : 46) : (lungo < 14 ? 90 : lungo < 28 ? 84 : lungo < 46 ? 78 : 75)); // Bibbia, punto 11: titolo 75-90 px
   // uscita comune a tutti gli stili: veloce, verso l'alto con sfocatura (mai uno sparire secco)
-  const uscita = interpolate(f, [n - 8, n], [0, 1], { ...clamp, easing: Easing.in(Easing.cubic) });
+  // Bibbia, punto 11: uscita in dissolvenza rapida, 4 fotogrammi
+  const uscita = interpolate(f, [n - 4, n], [0, 1], clamp);
   // maxWidth: senza, il testo in colonna centrata si allargava oltre lo schermo e la frase usciva dai bordi
   const base: React.CSSProperties = {
-    fontFamily: T.font, fontWeight: 900, fontSize: fs, lineHeight: 1.08, color: "#fff", letterSpacing: -1, maxWidth: "100%", boxSizing: "border-box",
+    fontFamily: T.font, fontWeight: 900, fontSize: fs, lineHeight: 0.98, color: "#fff", letterSpacing: -1, maxWidth: "100%", boxSizing: "border-box",
     textShadow: "0 0 18px rgba(0,0,0,.75), 0 4px 28px rgba(0,0,0,.7), 0 2px 4px rgba(0,0,0,.6)", textTransform: T.stile === "macchina" || T.stile === "etichetta" ? "none" : "uppercase",
   };
   const col = (w: string) => (chiavi.has(norm(w)) ? T.accento : undefined);
@@ -61,7 +62,8 @@ export const Titolo: React.FC<TitoloProps> = (T) => {
       const un = T.unita || "parole", passo = un === "lettere" ? 1.4 : un === "parole" ? 3.5 : 0;
       let k = 0;
       corpo = <div style={{ ...base, display: "flex", flexWrap: "wrap", gap: "0 0.25em", justifyContent: lato ? (T.posizione === "sx" ? "flex-start" : "flex-end") : "center" }}>
-        {un === "riga" ? <span style={{ ...animaStile(T.animazione || "dissolvi_su", f, 18), whiteSpace: "normal", maxWidth: "100%" }}>{parole.map((w, i) => <span key={i} style={{ color: col(w) }}>{w + (i < parole.length - 1 ? " " : "")}</span>)}</span>
+        {un === "riga" ? <span style={{ display: "inline-block", whiteSpace: "normal", maxWidth: "100%", opacity: interpolate(f, [0, 6], [0, 1], clamp),
+            transform: `translateY(${(1 - interpolate(f, [0, 6], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) })) * 20}px)` }}>{parole.map((w, i) => <span key={i} style={{ color: col(w) }}>{w + (i < parole.length - 1 ? " " : "")}</span>)}</span>
           : parole.map((w, i) => un === "parole"
             ? <span key={i} style={{ ...animaStile(T.animazione || "dissolvi_su", f - (k++) * passo, 16), color: col(w) }}>{w}</span>
             : <span key={i} style={{ display: "inline-block", color: col(w) }}>{w.split("").map((ch, j) => <span key={j} style={animaStile(T.animazione || "dissolvi_su", f - (k++) * passo, 14)}>{ch}</span>)}</span>)}
@@ -150,7 +152,10 @@ export const Titolo: React.FC<TitoloProps> = (T) => {
   return (
     <AbsoluteFill style={{ pointerEvents: "none" }}>
       <div style={{ position: "absolute", display: "flex", flexDirection: "column", justifyContent: "center", ...box(T.posizione),
-        opacity: 1 - uscita, transform: `translateY(${-uscita * 30}px)`, filter: `blur(${uscita * 8}px)` }}>{corpo}</div>
+        opacity: 1 - uscita }}>
+        {/* Bibbia, punto 11: sfumatura scura leggera dietro il testo, così non si perde sul soggetto */}
+        <div style={{ position: "absolute", inset: "-60px -80px", background: "radial-gradient(ellipse at center, rgba(0,0,0,.42) 0%, rgba(0,0,0,.26) 45%, rgba(0,0,0,0) 72%)", zIndex: 0 }} />
+        <div style={{ position: "relative", zIndex: 1, maxWidth: "100%" }}>{corpo}</div></div>
     </AbsoluteFill>
   );
 };

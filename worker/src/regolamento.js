@@ -7,7 +7,7 @@ export const REGOLAMENTO = `REGOLAMENTO DI JOHNNY (vale sempre, prima di ogni al
 1. NUMERI E FORMATI li decide Johnny: quanti post, caroselli, reel e storie, il periodo, e il formato (post singolo = UNA sola immagine; carosello = più slide). L'agenzia decide solo il COME. Mai cambiare numeri o formati.
 2. TUTTO RUOTA INTORNO ALLA RICHIESTA di Johnny: contenuti dritti al punto, mai generici, mai fuori tema.
 3. CONTENUTI DIVERSI TRA LORO: ogni contenuto ha idea, gancio, leva, grafica, foto o clip e stile di montaggio suoi. Due contenuti che si somigliano sono un errore.
-4. I REEL DURANO ALMENO ${DURATA_MIN_REEL} SECONDI.
+4. DURATA DEI REEL (Bibbia di montaggio): racconto, emozionale e luxury ${DURATA_MIN_REEL}-45 secondi; spot dinamici e commerciali 12-28 secondi; mai oltre 58 secondi.
 5. RICERCA di riferimenti, stili e tendenze video: YouTube Shorts (API ufficiale, gratis). Niente Instagram o TikTok.
 6. MATERIALE. POST, CAROSELLI E STORIE: prima le foto di Johnny o del cliente; se mancano, foto LIBERE e GRATUITE sul tema (Pixabay, Pexels, Wikimedia). REEL: si montano SOLO con girato vero di Johnny o del cliente; niente reel inventati con clip d'archivio o scene AI. Se il girato manca, il reel aspetta le clip. Niente servizi a pagamento.
 7. L'AVATAR di Johnny solo sul suo profilo personale, mai per i clienti.

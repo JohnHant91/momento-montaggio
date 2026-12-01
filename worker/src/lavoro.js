@@ -813,7 +813,10 @@ COME SI APPLICA LA BIBBIA QUI (vincolante):
 - Nessun pezzo fermo al 100%: sempre un movimento lento (100-108%) o un punch-in al 115% sui tagli forti; rallenty solo sui dettagli sensoriali.
 - Transizioni: taglio netto quasi sempre; flash o light leak di 4-6 fotogrammi solo sul cambio di scena o sul drop; vietate tendine, cubi e simili.
 - Con una musica i tagli cadono sul battito; senza musica segui la durata dei pezzi del profilo scelto.
-- I reel durano almeno 40 secondi (regola di Johnny), al massimo 1'30".
+- DURATA (Bibbia, punto 13): profili A e C (spot dinamici e commerciali) 12-28 secondi; profili B e D (luxury, emozionale, racconto) 40-45 secondi; mai oltre 58 secondi. Scrivi nel piano il campo "profilo_bibbia": "A" | "B" | "C" | "D".
+- Continuità (punto 9): stessa direzione del movimento tra due pezzi di fila, mai due inquadrature simili dello stesso soggetto, occhi sul terzo alto (Y = 640 px) quando si ritaglia in verticale.
+- Testi (punto 11): mai sopra il soggetto, nello spazio vuoto dell'inquadratura; titolo e al massimo un sottotitolo; chiusura con end-card negli ultimi 1,5-2 secondi.
+- Loop (punto 12): se non c'è un logo fisso in chiusura, l'ultima inquadratura richiama la prima.
 
 REGOLE PRATICHE CHE RESTANO:
 - Vale per QUALSIASI cliente e prodotto (cibo, moda, locali, servizi, oggetti): lo stile è questo, il soggetto cambia.
@@ -932,7 +935,9 @@ almeno metà dei pezzi da clip diverse o da momenti diversi delle stesse clip (l
   let p = await chiediPiano();
   { // regola 4: il reel dura almeno DURATA_MIN_REEL secondi (i reel con l'avatar durano quanto il parlato)
     const durata = (x) => (x.segmenti || []).reduce((s, g) => s + (Number(g.durata) || 0), 0) || Number(x.durata_target) || 0;
-    if (!eAvatar && (p.formato || 'montaggio') === 'montaggio' && durata(p) < DURATA_MIN_REEL) {
+    // Bibbia, punto 13: gli spot dinamici e commerciali (profili A e C) durano 12-28 s; racconto e luxury (B e D) tengono i 40 s di Johnny
+    const minD = (x) => (/^\s*[AC]/i.test(String(x?.profilo_bibbia || '')) ? 12 : DURATA_MIN_REEL);
+    if (!eAvatar && (p.formato || 'montaggio') === 'montaggio' && durata(p) < minD(p)) {
       await log(env, L.id, 'regista', `⏱ piano di ${Math.round(durata(p))} s: troppo corto, lo allungo ad almeno ${DURATA_MIN_REEL} s`);
       const p2 = await chiediPiano(`\n\nPIANO PRECEDENTE TROPPO CORTO (${Math.round(durata(p))} s). REGOLA 4: il reel deve durare ALMENO ${DURATA_MIN_REEL} secondi (durata_target >= ${DURATA_MIN_REEL} e somma dei segmenti >= ${DURATA_MIN_REEL}). Usa tutte le clip, più tratti diversi di ognuna e pezzi più lunghi, e racconta tutta la storia della scheda.`).catch(__att(() => null));
       if (p2 && durata(p2) > durata(p)) p = p2;
@@ -1250,7 +1255,7 @@ almeno metà dei pezzi da clip diverse o da momenti diversi delle stesse clip (l
   }
   const versione = (prima?.versione || 0) + 1;
   // regola 4 anche al montaggio: se il montatore toglie o accorcia pezzi (mossi, tagli sul gesto) deve riallungare fino a 40 s
-  if (!eAvatar && formato === 'montaggio') piano.durata_minima = DURATA_MIN_REEL;
+  if (!eAvatar && formato === 'montaggio') piano.durata_minima = /^\s*[AC]/i.test(String(piano.profilo_bibbia || '')) ? 12 : DURATA_MIN_REEL;
   // Chiara ripassa titoli, copertina e caption prima del montaggio: la sua nota arriva a Johnny con il reel
   const notaChiara = await ripassoChiara(env, cfg, Ccl, 'reel', { titoli: (piano.titoli || []).map((t) => t.testo || t), copertina: piano.copertina?.testo, caption: piano.caption || p.caption, chiusura: piano.chiusura?.testo || p.chiusura }).catch(__att(() => null));
   // il verso che Johnny ha dato a una clip ("girala") vale anche per i montaggi dopo: non deve ridirlo

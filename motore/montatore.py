@@ -901,19 +901,21 @@ class Montatore:
     def finale(self, video, ass, mixwav, totale, out, normalizza=True):
         """Volume a −14 LUFS (loudnorm a due passaggi: il passaggio singolo sbaglia sui mix con molte pause), testi bruciati, encode finale."""
         norm = "anull"
-        p = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", mixwav, "-af", "loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json", "-f", "null", "-"],
+        p = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", mixwav, "-af", "loudnorm=I=-14:TP=-1.0:LRA=11:print_format=json", "-f", "null", "-"],
                            capture_output=True, text=True)
         m = re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", p.stderr)
         if m and normalizza:
             mis = json.loads(m.group(0))
             if mis.get("input_i") not in ("-inf", None) and float(mis["input_i"]) > -60:
-                norm = (f"loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={mis['input_i']}:measured_TP={mis['input_tp']}:measured_LRA={mis['input_lra']}:"
+                norm = (f"loudnorm=I=-14:TP=-1.0:LRA=11:measured_I={mis['input_i']}:measured_TP={mis['input_tp']}:measured_LRA={mis['input_lra']}:"
                         f"measured_thresh={mis['input_thresh']}:offset={mis['target_offset']}:linear=true,aresample=48000")
-        rate = max(8.0, min(16.0, 560 / max(totale, 1)))  # Mbit/s: master di qualità (IG ricomprime: più parte pulito, meglio esce); resta sotto ~75 MB
+        rate = max(10.0, min(20.0, 560 / max(totale, 1)))  # Mbit/s: master di qualità (IG ricomprime: più parte pulito, meglio esce); resta sotto ~75 MB
         self.ff(["-i", video, "-i", mixwav, "-filter_complex", f"[0:v]ass='{ass}':fontsdir='{self.fontdir}'[vout];[1:a]{norm}" + (f",afade=t=out:st={totale - getattr(self, 'fine_nero', 0) - 0.3:.3f}:d={getattr(self, 'fine_nero', 0) + 0.3:.3f}" if getattr(self, "fine_nero", 0) else "") + "[aout]",
                  "-map", "[vout]", "-map", "[aout]", "-t", f"{totale:.3f}",
-                        "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-tune", "film", "-x264-params", "aq-mode=3", "-profile:v", "high", "-maxrate", f"{rate:.1f}M", "-bufsize", f"{rate * 4:.1f}M",
-                        "-pix_fmt", "yuv420p", "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out], "mix finale")
+                        # Bibbia, punto 14: H.264 High 4.2, CRF 18, 30 fps costanti, bt709, yuv420p, AAC 320 kbps 48 kHz (oltre i 20 Mbit/s Instagram ricomprime)
+                        "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-tune", "film", "-x264-params", "aq-mode=3", "-profile:v", "high", "-level:v", "4.2", "-maxrate", f"{rate:.1f}M", "-bufsize", f"{rate * 2:.1f}M",
+                        "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-r", str(FPS), "-vsync", "cfr",
+                        "-c:a", "aac", "-b:a", "320k", "-ar", "48000", "-ac", "2", "-movflags", "+faststart", out], "mix finale")
 
     # -------------------------------------------------------------- revisore
     def revisiona(self, out):

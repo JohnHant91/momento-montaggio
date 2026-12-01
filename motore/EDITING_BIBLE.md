@@ -84,3 +84,61 @@ Analizza il contenuto delle clip e applica uno di questi 4 profili predefiniti:
 | **B. LUXURY / EDITORIAL** | Moda, Gioielli, Real Estate di lusso, Design, Hotel, Fine Dining | **2.2s – 3.8s** | Ritmo lento e ipnotico. Tagli morbidi sui downbeat. | Slow-motion (50%), Push-in lentissimi (100%->105%), 98% Hard Cut. | Toni caldi o desaturati, neri profondi. Font Serif elegante o Sans sottile spaziato. |
 | **C. DIRECT RESPONSE / COMMERCIAL** | E-commerce, Tech, App, Servizi B2B, Corsi, Prodotti risolutivi | **1.5s – 2.5s** | Ritmo incalzante guidato dalla voce (Voiceover o parlato). | Zoom-in ogni 3s, B-roll dimostrativi ogni 4s, testi esplicativi a schermo. | Colori naturali e luminosi. Font Sans-Serif ultra-leggibile (Inter/Montserrat) con box evidenziati. |
 | **D. EMOTIONAL / STORYTELLING** | Wedding, Lifestyle, Turismo, Artigianato, Brand Values | **1.8s – 3.0s** | Crescendo graduale: parte lento, accelera nel mezzo, rallenta nel finale. | J-Cut audio, sovrapposizioni ambientali, transizioni morbide, luce calda. | Look cinematografico morbido. Font pulito minimalista senza bordi pesanti. |
+
+---
+
+# MODULO AVANZATO: CONTINUITÀ, COLOR, GRAFICA E RENDERING (LIVELLO PRO)
+
+## 9. REGOLE DI CONTINUITÀ VISIVA (EVITARE ERRORI DA PRINCIPIANTE)
+Quando metti due clip una accanto all'altra, rispetta queste leggi cinematografiche:
+1. **Regola dei 180° e Direzione del Movimento:** Se un soggetto si muove da sinistra verso destra nella Clip 1, nella Clip 2 deve continuare da sinistra verso destra (mai farlo tornare indietro di colpo, a meno che non ci sia un'inquadratura frontale/di stacco nel mezzo).
+2. **Linea dello Sguardo (Eyeline Match):** Se un attore guarda fuori campo a destra, la clip successiva deve mostrare l'oggetto/prodotto verso cui sta guardando.
+3. **Salto di Inquadratura (30° Rule):** Non tagliare mai tra due inquadrature simili della stessa persona o dello stesso oggetto se l'angolo di ripresa non cambia di almeno **30 gradi** o se lo zoom non cambia di almeno il **15%**. Altrimenti sembra un errore di taglio (jump cut involontario).
+4. **Priorità al Volto e agli Occhi:** Quando ritagli un video orizzontale (16:9) in verticale (9:16), usa il face-tracking per mantenere gli occhi del soggetto sempre sull'asse superiore della regola dei terzi (**Y = 640 px**), mai tagliati a metà o troppo in basso.
+
+---
+
+## 10. COLOR CORRECTION & MATCHING AUTOMATICO
+Il girato grezzo arriva spesso con luci o profili colore (Log/Rec.709) diversi. Prima di montare:
+1. **Conversione Log -> Rec.709:** Se i metadati della clip indicano profili piatti (S-Log, C-Log, D-Log, Apple Log), applica subito una LUT di conversione base Rec.709.
+2. **Color Matching tra clip:** Analizza l'istogramma di luminanza e temperatura colore delle clip selezionate. Uniforma l'esposizione (bianchi non bruciati sopra 95 IRE, neri non schiacciati sotto 5 IRE) e bilancia il punto di bianco (White Balance) affinché la pelle e il prodotto abbiano lo stesso tono in tutto lo spot.
+3. **Coerenza del Look:** Applica un leggero *Film Grain* (grana cinematografica al 3-5%) e una vignettatura impercettibile (-10% ai bordi) sugli stili *Luxury* ed *Emotional* per amalgamare tutte le clip.
+
+---
+
+## 11. TYPOGRAPHY, GRAFICA & GESTIONE DELLO SPAZIO NEGATIVO
+I testi negli spot non devono mai coprire il soggetto:
+1. **Ricerca dello Spazio Negativo:** Analizza il frame per trovare aree uniformi (cielo, muro, sfondo sfocato) e posiziona lì eventuali callout o etichette prodotto. Se non c'è spazio libero, crea un gradiente scuro leggero (opacità 35-45%) dietro il testo.
+2. **Gerarchia Tipografica (Max 2 livelli):**
+   - *Titolo / Hook:* Maiuscolo o Bold, dimensione **75-90 px**, interlinea stretta (**0.95x**).
+   - *Sottotitolo / Dettaglio:* Regular o Medium, dimensione **45-55 px**, tracciamento (letter-spacing) leggermente aperto (**+2% / +4%**).
+3. **Animazione Testi (Motion Design):** Mai far apparire un testo di colpo (cut) a meno che non sia un sottotitolo sincronizzato alla voce. Usa sempre:
+   - *Entrata:* Slide-up da basso verso l'alto di **20 px** con dissolvenza (durata **6 frame / 0.2s**, curva *Cubic Bezier ease-out*).
+   - *Uscita:* Dissolvenza rapida (durata **4 frame / 0.13s**).
+4. **End-Card / Packshot Finale:** Negli ultimi **1.5 - 2.0 secondi**, sfoca leggermente lo sfondo (Gaussian Blur 8-12 px) o scuriscilo del 30%, e fai entrare il **Logo del brand** al centro (scala da 95% a 100%) con eventuale sito/CTA sotto.
+
+---
+
+## 12. INGEGNERIA DEL LOOP (PER AUMENTARE IL WATCH TIME)
+Se lo spot non ha una chiusura rigida con logo fisso:
+1. **Loop Visivo:** Scegli come prima clip la seconda metà di un movimento e come ultima clip la prima metà dello stesso movimento (oppure due inquadrature con composizione identica), in modo che quando Instagram ricomincia il video lo spettatore non percepisca lo stacco.
+2. **Loop Musicale:** Taglia la traccia musicale su un multiplo esatto di 4 battute (es. 8, 16 o 32 beat) tagliando esattamente sul *Downbeat* (battito 1 della battuta successiva) con un micro-fade di **20ms** per evitare il "click" audio tra fine e inizio.
+
+---
+
+## 13. REGOLE DI CONTROLLO QUALITÀ PRE-EXPORT (QUALITY ASSURANCE)
+Prima di generare il file finale, esegui automaticamente questa checklist di controllo:
+- [ ] **Zero Frame Neri:** Verifica che non ci sia nemmeno 1 singolo frame vuoto/nero tra due clip tagliate.
+- [ ] **Zero Audio Clipping:** Verifica che il livello di picco reale (True Peak) dell'intero mix non superi mai **-1.0 dBTP**.
+- [ ] **Sync Check:** Verifica che i sottotitoli non sbordino mai fuori dai margini laterali (minimo **60 px** dal bordo destro e sinistro).
+- [ ] **Durata Ideale Spot:** Mantieni la durata totale tra **12 e 28 secondi** per gli spot dinamici/commercial, e **25 - 45 secondi** per lo storytelling (mai superare i 58 secondi per evitare compressioni aggiuntive).
+
+---
+
+## 14. IMPOSTAZIONI DI EXPORT ANTI-COMPRESSIONE (SOCIAL READY)
+Esporta sempre con questi parametri FFmpeg per evitare che Instagram o TikTok rovinino la nitidezza:
+- **Container & Codec:** `.mp4`, **H.264 (libx264)**, Profilo **High**, Livello **4.2**.
+- **Risoluzione & FPS:** **1080x1920**, framerate costante (**CFR**) a **30fps** (o **60fps** se lo spot ha molta azione veloce).
+- **Bitrate:** **15 - 20 Mbps** (VBR 2-pass o CRF 18) — oltre i 20 Mbps Instagram ricomprime aggressivamente degradando il video.
+- **Spazio Colore:** **bt709**, Pixel Format **yuv420p**.
+- **Audio Export:** **AAC-LC**, **320 kbps**, **48 kHz**, Stereo.
