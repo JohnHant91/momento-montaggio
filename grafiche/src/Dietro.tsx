@@ -221,6 +221,79 @@ const Capitolo: React.FC<{ d: any; pal: Palette; serif: string }> = ({ d, pal, s
   );
 };
 
+// Dato vero: scheda scura in alto con il numero che sale (contatore) o che entra di colpo (numero) e la sua etichetta.
+const Dato: React.FC<{ d: any; conta: boolean; pal: Palette }> = ({ d, conta, pal }) => {
+  const f = useCurrentFrame();
+  const { fps, durationInFrames: dur } = useVideoConfig();
+  const s = spring({ frame: f, fps, config: molle.snappy });
+  const usc = interpolate(f, [dur - 8, dur], [0, 1], clamp);
+  const p = interpolate(f, [6, Math.min(dur - 12, fps * 1.6)], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
+  const da = Number(d.da) || 0, a = Number(d.a);
+  const testo = conta && Number.isFinite(a) ? (d.prefisso || "") + Math.round(da + (a - da) * p).toLocaleString("it-IT") + (d.suffisso || "") : String(d.valore ?? d.a ?? "");
+  return (
+    <div style={{ position: "absolute", left: 50, right: 50, top: 190, borderRadius: 34, background: "rgba(8,12,28,.93)", border: `2px solid color-mix(in srgb, ${pal.accento} 60%, transparent)`, padding: "30px 44px 38px",
+      transform: `translateY(${(1 - s) * -260}px) scale(${1 - usc * 0.08})`, opacity: s * (1 - usc), boxShadow: "0 30px 60px -20px rgba(0,0,0,.6)" }}>
+      <div style={{ fontFamily: SANS, fontWeight: 800, fontSize: 26, letterSpacing: 4, textTransform: "uppercase", color: "rgba(255,255,255,.7)" }}>{String(d.etichetta || d.titolo || "").slice(0, 40)}</div>
+      <div style={{ fontFamily: COND, fontSize: testo.length > 8 ? 150 : 200, lineHeight: 1, color: "#fff", fontVariantNumeric: "tabular-nums", transform: conta ? "none" : `scale(${1.5 - 0.5 * s})`, transformOrigin: "0 50%" }}>{testo}</div>
+      <div style={{ height: 10, borderRadius: 5, background: pal.accento, width: `${(conta ? p : s) * 100}%`, marginTop: 12 }} />
+    </div>
+  );
+};
+
+// Finestra del codice in alto: il comando e le righe si scrivono da sole.
+const Codice: React.FC<{ d: any; pal: Palette }> = ({ d, pal }) => {
+  const f = useCurrentFrame();
+  const { fps, durationInFrames: dur } = useVideoConfig();
+  const s = spring({ frame: f, fps, config: molle.snappy });
+  const usc = interpolate(f, [dur - 8, dur], [0, 1], clamp);
+  const righe: string[] = [d.comando, ...(d.righe || [])].filter(Boolean).map((x: any) => String(x).slice(0, 46)).slice(0, 6);
+  const tot = righe.join("").length, scritti = Math.floor(interpolate(f, [6, Math.max(20, Math.min(dur - 14, tot * 1.1))], [0, tot], clamp));
+  let resto = scritti;
+  return (
+    <div style={{ position: "absolute", left: 0, right: 0, top: 150, background: "rgba(10,12,22,.96)", padding: "26px 40px 34px", transform: `translateY(${(1 - s) * -420}px)`, opacity: 1 - usc, borderBottom: `4px solid ${pal.accento}` }}>
+      <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>{["#FF5F57", "#FEBC2E", "#28C840"].map((c) => <i key={c} style={{ width: 18, height: 18, borderRadius: 9, background: c }} />)}</div>
+      {righe.map((r, i) => { const n = Math.max(0, Math.min(r.length, resto)); resto -= n; return (
+        <div key={i} style={{ fontFamily: "ui-monospace, Menlo, monospace", fontSize: 32, lineHeight: 1.5, color: i === 0 ? pal.accento : "#E8ECF4", whiteSpace: "pre", minHeight: 48 }}>{r.slice(0, n)}{n > 0 && n < r.length ? "▍" : ""}</div>); })}
+    </div>
+  );
+};
+
+// Scheda finale a tutto schermo: domanda in grande, voci numerate che entrano una dopo l'altra, invito a seguire.
+const Chiusura: React.FC<{ d: any; pal: Palette }> = ({ d, pal }) => {
+  const f = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const ent = interpolate(f, [0, 10], [0, 1], clamp);
+  const voci: string[] = (d.voci || []).map((x: any) => String(x).slice(0, 26)).slice(0, 5);
+  const parti = String(d.titolo || d.testo || "").split(/\s+/), meta = Math.ceil(parti.length / 2);
+  const t1 = spring({ frame: f - 4, fps, config: molle.snappy });
+  return (
+    <AbsoluteFill style={{ background: `radial-gradient(circle at 50% 22%, color-mix(in srgb, ${pal.accento} 38%, #0A1024) 0%, #0A1024 62%)`, opacity: ent, alignItems: "center", paddingTop: 250 }}>
+      <div style={{ fontFamily: COND, fontSize: 118, lineHeight: 1.02, textAlign: "center", textTransform: "uppercase", padding: "0 70px", transform: `scale(${0.8 + 0.2 * t1})`, opacity: t1 }}>
+        <div style={{ color: "#fff" }}>{parti.slice(0, meta).join(" ")}</div><div style={{ color: pal.accento }}>{parti.slice(meta).join(" ")}</div></div>
+      <div style={{ marginTop: 70, width: 760, display: "flex", flexDirection: "column", gap: 20 }}>
+        {voci.map((v, i) => { const sv = spring({ frame: f - 14 - i * 7, fps, config: molle.snappy }); return (
+          <div key={i} style={{ display: "flex", alignItems: "center", gap: 30, background: "rgba(255,255,255,.07)", border: "2px solid rgba(255,255,255,.22)", borderRadius: 18, padding: "16px 30px", opacity: sv, transform: `translateX(${(1 - sv) * 120}px)` }}>
+            <span style={{ fontFamily: COND, fontSize: 58, color: pal.accento, width: 50 }}>{i + 1}</span><span style={{ fontFamily: SANS, fontWeight: 800, fontSize: 48, color: "#fff" }}>{v}</span></div>); })}
+      </div>
+      {d.sotto || d.invito ? <div style={{ marginTop: 60, fontFamily: SANS, fontWeight: 900, fontSize: 46, color: "#fff", background: pal.accento, borderRadius: 60, padding: "18px 50px",
+        opacity: spring({ frame: f - 20 - voci.length * 7, fps, config: molle.snappy }) }}>{String(d.sotto || d.invito).slice(0, 34)}</div> : null}
+    </AbsoluteFill>
+  );
+};
+
+// Pulsante "Segui" negli ultimi secondi: si preme da solo e diventa "Seguito".
+const Segui: React.FC<{ pal: Palette }> = ({ pal }) => {
+  const f = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const s = spring({ frame: f, fps, config: molle.bouncy });
+  const premuto = f > fps * 1.1, colpo = spring({ frame: f - Math.round(fps * 1.1), fps, config: { damping: 8, stiffness: 240, mass: 0.5 } });
+  return (
+    <div style={{ position: "absolute", left: 0, right: 0, top: 330, display: "flex", justifyContent: "center", transform: `scale(${s * (premuto ? 0.9 + 0.1 * colpo : 1)})` }}>
+      <div style={{ fontFamily: SANS, fontWeight: 900, fontSize: 64, borderRadius: 80, padding: "22px 64px", background: premuto ? "#fff" : pal.accento, color: premuto ? "#0A1024" : "#fff", boxShadow: "0 20px 40px -10px rgba(0,0,0,.55)" }}>{premuto ? "Seguito ✓" : "+ Segui"}</div>
+    </div>
+  );
+};
+
 // ------------------------------------------------------------------ composizione
 export const Dietro: React.FC<DietroProps> = (P) => {
   const f = useCurrentFrame();
@@ -233,9 +306,13 @@ export const Dietro: React.FC<DietroProps> = (P) => {
   const punch = rk ? 1 + 0.04 * spring({ frame: Math.round((t - rk.da) * fps), fps, config: molle.snappy }) : 1;
   const stileV: React.CSSProperties = { position: "absolute", inset: 0, width: 1080, height: 1920, objectFit: "cover" };
   const cin = P.stile !== "classico";
-  const capitoli = P.scene.filter((s) => s.pieno);
+  const capitoli = P.scene.filter((s) => s.pieno && (P.stile === "classico" || s.tipo !== "riepilogo"));
   const inCapitolo = !cin && capitoli.some((s) => t >= s.da && t < s.a);
   const orbite = cin ? P.scene.filter((s) => !s.pieno && s.tipo === "lista" && (s.dati?.voci || []).length >= 2) : [];
+  const dati = cin ? P.scene.filter((s) => !s.pieno && (s.tipo === "contatore" || s.tipo === "numero" || s.tipo === "terminale")) : [];
+  const chiusure = cin ? P.scene.filter((s) => s.tipo === "riepilogo") : [];
+  const seguiDa = cin && !chiusure.some((s) => s.a > P.durata - 4) ? Math.max(0, P.durata - 3.6) : null;
+  const occupato = (q: number) => dati.some((s) => q >= s.da - 0.2 && q < s.a) || chiusure.some((s) => q >= s.da - 0.2 && q < s.a) || (seguiDa !== null && q >= seguiDa - 0.3);
   const capOra = cin ? capitoli.map((s, i) => ({ s, i })).filter(({ s }) => t >= s.da).pop() : null;
   // Le parole giganti devono LEGGERSI: se la testa arriva in alto, la persona (video + ritaglio) scende e la fascia
   // sopra la testa resta libera per le frasi; la testa ne copre solo il bordo basso ("dietro", non "coperte").
@@ -258,7 +335,7 @@ export const Dietro: React.FC<DietroProps> = (P) => {
       {/* frasi giganti: dietro la persona */}
       {P.righe.map((r, i) => (
         <Sequence key={"r" + i} from={Math.round(r.da * fps) - 2} durationInFrames={Math.max(6, Math.round((r.a - r.da) * fps) + 6)} layout="none">
-          {cin ? <TitoloCinetico parole={P.parole} idx={r.p} t0={r.da} t1={r.a + 0.15} pal={P.palette} y={yFrase} maxH={hFrase} />
+          {cin ? occupato(r.da) ? null : <TitoloCinetico parole={P.parole} idx={r.p} t0={r.da} t1={r.a + 0.15} pal={P.palette} y={yFrase} maxH={hFrase} />
             : <FraseDietro parole={P.parole} idx={r.p} t0={r.da} t1={r.a + 0.15} pal={P.palette} serif={serif} y={yFrase} n={i} maxH={hFrase} />}
         </Sequence>
       ))}
@@ -277,10 +354,16 @@ export const Dietro: React.FC<DietroProps> = (P) => {
             <Orbita voci={o.dati.voci} pal={P.palette} cx={540} cy={cy * 1920 + giu + 300} davanti />
           </Sequence>
         ))}
-        <ParoleBox parole={P.parole} righe={P.righe} t={t} pal={P.palette} top={Math.min(1400, cy * 1920 + giu + 640)} />
+        {chiusure.some((c) => t >= c.da && t < c.a) ? null : <ParoleBox parole={P.parole} righe={P.righe} t={t} pal={P.palette} top={Math.min(1400, cy * 1920 + giu + 640)} />}
         {capOra ? <Sequence key={"et" + capOra.i} from={Math.round(capOra.s.da * fps)} layout="none">
           <EtichettaCapitolo n={capOra.i + 1} testo={String(capOra.s.dati?.etichetta || capOra.s.dati?.titolo || capOra.s.dati?.testo || "").slice(0, 22)} pal={P.palette} top={Math.min(1290, cy * 1920 + giu + 530)} />
         </Sequence> : null}
+        {dati.map((d, i) => (
+          <Sequence key={"dt" + i} from={Math.round(d.da * fps)} durationInFrames={Math.max(12, Math.round((d.a - d.da) * fps))} layout="none">
+            {d.tipo === "terminale" ? <Codice d={d.dati || {}} pal={P.palette} /> : <Dato d={d.dati || {}} conta={d.tipo === "contatore"} pal={P.palette} />}
+          </Sequence>
+        ))}
+        {seguiDa !== null ? <Sequence from={Math.round(seguiDa * fps)} layout="none"><Segui pal={P.palette} /></Sequence> : null}
         {capitoli.map((c, i) => <Sequence key={"lp" + i} from={Math.round(c.da * fps)} durationInFrames={Math.round(fps * 0.5)} layout="none"><Lampo pal={P.palette} /></Sequence>)}
       </> : null}
       {!cin && parolaOra && !inCapitolo ? <div style={{ position: "absolute", left: 0, right: 0, top: Math.min(1500, cy * 1920 + 520 + giu), textAlign: "center", fontFamily: SANS, fontWeight: 800,
@@ -297,6 +380,9 @@ export const Dietro: React.FC<DietroProps> = (P) => {
           <Capitolo d={s.dati || {}} pal={P.palette} serif={serif} />
           <Lampo pal={P.palette} />
         </Sequence>
+      ))}
+      {chiusure.map((c, i) => (
+        <Sequence key={"ch" + i} from={Math.round(c.da * fps)} durationInFrames={Math.max(12, Math.round((c.a - c.da) * fps))} layout="none"><Chiusura d={c.dati || {}} pal={P.palette} /></Sequence>
       ))}
       {/* coriandoli sulle scene che li chiedono */}
       {P.scene.filter((s) => (s.effetti || []).includes("coriandoli")).map((s, i) => (
