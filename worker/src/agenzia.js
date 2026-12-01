@@ -851,7 +851,7 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
   // SOLO 4K O VERTICALE NATIVO (regola di Johnny, dic 2026): il verticale si ritaglia dal centro, un orizzontale Full HD perde due terzi
   // dell'immagine e diventa sgranato. Verticale: almeno 1080x1920. Orizzontale: almeno 2160 di altezza (4K).
   const nitida = (w, h) => h > w ? w >= 1080 : h >= 2160;
-  let coverrFermo = false, coverrVisto = false;
+  let coverrFermo = false, coverrVisto = false, coverrForma = 0; const sceneCv = new Set();
   const cerca = async (r, k) => {
     let n = 0;
     if (key) try {
@@ -865,16 +865,26 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
         cand.push({ fonte: 'pixabay', id: v.id, url: f.url, durata: v.duration, morbida: !nitida(f.width, f.height), anteprima: v.videos?.medium?.thumbnail || v.videos?.small?.thumbnail, scena: k });
       }
     } catch (_) { if (/ATTESA_CERVELLO/.test(String(_?.message || _))) throw _; /* ricerca saltata */ }
-    if (cvKey && !coverrFermo) try {
-      const chiedi = (filtro) => prendi('https://api.coverr.co/videos?' + new URLSearchParams({ query: String(r).slice(0, 80), page_size: '20', urls: 'true', ...(filtro ? { filter: filtro } : {}) }), { 'x-api-key': cvKey });
-      let x2 = await chiedi('-is_ai_generated:true');
-      if (!x2.ok && ![401, 403, 429].includes(x2.status)) x2 = await chiedi(''); // filtro non accettato: senza filtro
-      if (!x2.ok) { errori.push('Coverr ' + x2.status); if ([401, 403, 429].includes(x2.status)) coverrFermo = true; } // chiave non valida o limite orario: basta richieste in questo giro
-      else { const dati = await x2.json().catch(() => ({})); var hitsCv = dati.hits || dati.videos || dati.data || []; }
+    if (cvKey && !coverrFermo && !sceneCv.has(k)) try {
+      sceneCv.add(k);
+      // Coverr ha un catalogo più piccolo e una ricerca più stretta di Pixabay: una frase di 4 parole spesso non trova niente.
+      // Si prova dalla più precisa alla più larga e ci si ferma alla prima che dà risultati; la forma che funziona vale per le scene dopo.
+      const gen = String(scene[k]?.ricerche?.[1] || r).trim().split(/\s+/);
+      const forme = [[String(r), '-is_ai_generated:true'], [String(r), ''], [gen.slice(-2).join(' '), ''], [gen.slice(-1)[0], '']];
+      const prove = []; let hitsCv = [], x2 = null;
+      for (let f = Math.min(coverrForma, forme.length - 1); f < forme.length; f++) {
+        if (f > coverrForma && forme[f][0] === forme[f - 1][0] && forme[f][1] === forme[f - 1][1]) continue;
+        x2 = await prendi('https://api.coverr.co/videos?' + new URLSearchParams({ query: forme[f][0].slice(0, 80), page_size: '20', urls: 'true', ...(forme[f][1] ? { filter: forme[f][1] } : {}) }), { 'x-api-key': cvKey });
+        if ([401, 403, 429].includes(x2.status)) { errori.push('Coverr ' + x2.status); coverrFermo = true; prove.push(`${f}:stato ${x2.status}`); break; } // chiave non valida o limite orario
+        const dati = x2.ok ? await x2.json().catch(() => ({})) : {}; hitsCv = dati.hits || [];
+        prove.push(`${f} "${forme[f][0].slice(0, 30)}"${forme[f][1] ? '+filtro' : ''}: stato ${x2.status}, ${hitsCv.length} di ${dati.total ?? '?'}`);
+        if (hitsCv.length) { if (f < 2) coverrForma = f; break; }
+        if (f === 1) coverrForma = 1; // il filtro non cambia niente: non lo riprovo
+      }
       // la prima risposta di Coverr di ogni reel finisce nel registro (solo numeri e nomi dei campi): serve a capire cosa consegna la chiave
-      if (!coverrVisto) { coverrVisto = true; const v = (hitsCv || [])[0] || {};
-        await log(env, lavoroId, 'regia', `🔎 Coverr, prima ricerca "${String(r).slice(0, 40)}": stato ${x2.status}, ${(hitsCv || []).length} risultati; primo: ${v.max_width || '?'}x${v.max_height || '?'}, durata ${v.duration ?? '?'}, verticale ${v.is_vertical ?? '?'}, link: ${Object.keys(v.urls || {}).join(',') || 'nessuno'}; campi: ${Object.keys(v).slice(0, 24).join(',')}`.slice(0, 590)); }
-      if (x2.ok) for (const v of hitsCv || []) {
+      if (!coverrVisto) { coverrVisto = true; const v = hitsCv[0] || {};
+        await log(env, lavoroId, 'regia', `🔎 Coverr, prima scena: ${prove.join(' | ')}; primo: ${v.max_width || '?'}x${v.max_height || '?'}, durata ${v.duration ?? '?'}, verticale ${v.is_vertical ?? '?'}, link: ${Object.keys(v.urls || {}).join(',') || 'nessuno'}; campi: ${Object.keys(v).slice(0, 20).join(',')}`.slice(0, 590)); }
+      for (const v of hitsCv) {
         const dur = Number(v.duration) > 1000 ? Number(v.duration) / 1000 : Number(v.duration) || 0;
         const u = v.urls?.mp4_download || v.urls?.mp4, w = Number(v.max_width) || 0, h = Number(v.max_height) || 0;
         if (!v.id || !u || visti.has('coverr:' + v.id) || usate.has(v.id) || dur < 5 || dur > 60) continue;
