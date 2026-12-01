@@ -1,6 +1,7 @@
 // La catena di lavoro: piano → ricerca → riferimenti (Gemini guarda) → clip (Analista) → scheda tecnica.
 // Ogni minuto il cron fa avanzare i lavori aperti, una fase alla volta, ripartendo da dove si era fermato.
 import { BIBBIA_MONTAGGIO } from './bibbia.js';
+import { stileLibreria, REGOLE_TECNICHE_KIT } from './stili20.js';
 import { J, all, log, one, ora, run, configurazione } from './db.js';
 import { REGOLAMENTO, DURATA_MIN_REEL, regoleSettore } from './regolamento.js';
 import { testoStileRubato, aggiungiAnalisi, chiaveSettore } from './stili_rubati.js';
@@ -805,7 +806,10 @@ Rispondi SOLO JSON: {"correzioni": [{"id": n, "testo": "testo corretto, oppure \
 // regole fisse di Johnny per tutti i reel (modificabili in Impostazioni): Rocco le legge in ogni piano
 export const REGOLE_REEL_BASE = `${BIBBIA_MONTAGGIO}
 
+${REGOLE_TECNICHE_KIT}
+
 COME SI APPLICA LA BIBBIA QUI (vincolante):
+- Le REGOLE TECNICHE INDEROGABILI qui sopra sono la versione più recente: dove un numero è diverso dalla Bibbia vale il loro (zona sicura anche 60 px a sinistra, arco fino al 75%, push-in 100-107%).
 - La Bibbia qui sopra vince su ogni regola più vecchia quando dicono cose diverse (zona sicura: 220 px in alto, 420 px in basso, 140 px a destra).
 - Scegli UNO dei 4 profili della matrice (A, B, C, D) guardando settore e clip, scrivilo in "note" e rispetta durata dei pezzi, ritmo, movimenti, colore e font di quel profilo.
 - Arco dello spot: gancio visivo 0-2,5 s con la clip più forte, sviluppo fino al 70%, climax 70-90%, chiusura pulita con spazio per logo e testo.
@@ -931,7 +935,7 @@ almeno metà dei pezzi da clip diverse o da momenti diversi delle stesse clip (l
   const stileSettore = eAvatar ? '' : await testoStileRubato(env, J(L.piano, {})?.settore, String(L.prompt || '').slice(0, 1500)).catch(__att(() => ''));
   const chiediPiano = (agg = '') => eAvatar
     ? S.claude(cfg, sistema, pianoMontaggio(scheda, clip) + extraLinea + extraA + extraRegole + agg, { maxTokens: 8000 })
-    : S.claude(cfg, sistema, pianoMontaggio(scheda, clip) + '\n\n' + regoleSettore(L.prompt.slice(0, 1500)) + stileSettore + extraMusica + extraStile + extraLinea + extra + extraScarti + extraArchivio + extraRegole + extraDisposizioni + agg, { maxTokens: 12000 });
+    : S.claude(cfg, sistema, pianoMontaggio(scheda, clip) + '\n\n' + regoleSettore(L.prompt.slice(0, 1500)) + stileSettore + stileLibreria(L.prompt.slice(0, 2500), scheda?.settore, scheda?.titolo_lavoro) + extraMusica + extraStile + extraLinea + extra + extraScarti + extraArchivio + extraRegole + extraDisposizioni + agg, { maxTokens: 12000 });
   let p = await chiediPiano();
   { // regola 4: il reel dura almeno DURATA_MIN_REEL secondi (i reel con l'avatar durano quanto il parlato)
     const durata = (x) => (x.segmenti || []).reduce((s, g) => s + (Number(g.durata) || 0), 0) || Number(x.durata_target) || 0;
