@@ -84,6 +84,24 @@ export function modelloPer(slide, i, totale) {
   return 'testo';
 }
 
+// MARCHI: se la slide parla di una piattaforma o di un prodotto noto, accanto all'etichetta va il SUO logo (e in copertina la fila di
+// tutti i loghi del carosello), come nel riferimento di Johnny. Si riconosce da solo dal testo; "marchio" lo forza.
+const MARCHI = { facebook: 'logos:facebook', instagram: 'skill-icons:instagram', tiktok: 'logos:tiktok-icon', youtube: 'logos:youtube-icon', snapchat: 'fa6-brands:snapchat', whatsapp: 'logos:whatsapp-icon',
+  linkedin: 'logos:linkedin-icon', threads: 'ri:threads-fill', telegram: 'logos:telegram', pinterest: 'logos:pinterest', twitch: 'logos:twitch', spotify: 'logos:spotify-icon', google: 'logos:google-icon',
+  meta: 'logos:meta-icon', apple: 'ri:apple-fill', android: 'logos:android-icon', chatgpt: 'logos:openai-icon', openai: 'logos:openai-icon', claude: 'logos:claude-icon', gemini: 'logos:google-gemini',
+  canva: 'devicon:canva', photoshop: 'logos:adobe-photoshop', lightroom: 'logos:adobe-lightroom', premiere: 'logos:adobe-premiere', 'after effects': 'logos:adobe-after-effects',
+  davinci: 'simple-icons:davinciresolve', dji: 'simple-icons:dji', sony: 'simple-icons:sony', nikon: 'simple-icons:nikon', fujifilm: 'simple-icons:fujifilm',
+  amazon: 'simple-icons:amazon', alexa: 'simple-icons:amazonalexa', 'home assistant': 'simple-icons:homeassistant', shelly: 'simple-icons:shelly', netflix: 'logos:netflix-icon', shopify: 'logos:shopify',
+  wordpress: 'logos:wordpress-icon', booking: 'simple-icons:bookingdotcom', airbnb: 'logos:airbnb-icon', tripadvisor: 'simple-icons:tripadvisor', paypal: 'logos:paypal', windows: 'logos:microsoft-windows-icon', x: 'ri:twitter-x-fill' };
+export function marchiDi(slide) {
+  const voluti = [slide?.marchio, ...(Array.isArray(slide?.marchi) ? slide.marchi : [])].filter(Boolean).map((x) => String(x).toLowerCase().trim());
+  const testo = ' ' + [slide?.occhiello, slide?.titolo].filter(Boolean).join(' ').toLowerCase() + ' ';
+  const trovati = Object.keys(MARCHI).filter((k) => k !== 'x' && new RegExp('[^\\p{L}\\p{N}]' + k + '[^\\p{L}\\p{N}]', 'u').test(testo));
+  return [...new Set([...voluti.filter((k) => MARCHI[k]), ...(voluti.length ? [] : trovati)])].slice(0, 6);
+}
+const logoMarchio = (k, lato, ink) => { const id = MARCHI[k], [set, nome] = id.split(':'), mono = /^(simple-icons|ri|fa6-brands)$/.test(set);
+  return `<img class="mk" style="width:${lato}px;height:${lato}px" onerror="this.style.display='none'" src="https://api.iconify.design/${set}/${nome}.svg${mono ? '?color=' + encodeURIComponent(ink) : ''}">`; };
+
 // TEMA "NOTIZIE": una pagina intera, uguale per struttura in tutto il carosello (vedi TEMI.notizie)
 function slideNotizie({ slide, i, totale, T, logo, firma, alto }) {
   const due = (n) => String(n).padStart(2, '0'), su = suColore(T.accento);
@@ -102,22 +120,24 @@ function slideNotizie({ slide, i, totale, T, logo, firma, alto }) {
   }
   const angoli = ['right:-170px;top:-150px', 'left:-190px;bottom:-140px', 'right:-190px;bottom:-120px', 'left:-170px;top:-150px'];
   const macchia = `<div class="mc" style="${cop ? 'right:-220px;bottom:150px' : angoli[i % 4]}"></div>` + (!cop && i % 2 ? `<div class="mc pic" style="${angoli[(i + 2) % 4]}"></div>` : '');
+  const fondo = cop ? T.scuro : T.chiaro, ink = cop ? '#FFFFFF' : T.scuro;
+  const mk = marchiDi(slide);
+  const filaMarchi = cop && mk.length ? `<div class="fila">${mk.map((k) => `<span>${logoMarchio(k, 74, T.scuro)}</span>`).join('')}</div>` : '';
   const piede = `<div class="pd"><span>${firma ? esc(firma) : ''}</span><span>${totale > 1 ? due(i + 1) + ' / ' + due(totale) : ''}</span></div>`;
   const fs = cop ? (lungo > 60 ? 84 : lungo > 40 ? 100 : 118) : (lungo > 70 ? 62 : lungo > 44 ? 72 : 84);
   let dentro;
   if (cop) {
     dentro = `<div class="oc">${occ || (logo ? '' : '&nbsp;')}</div>${logo && !occ ? '<img class="lg" src="{{LOGO}}">' : ''}<h1 style="font-size:${fs}px">${titolo}</h1>
       ${slide.nota ? `<div class="mano">${esc(String(slide.nota).slice(0, 60))} <svg viewBox="0 0 90 24" width="90" height="24"><path d="M2 14c22-8 48-9 82-3m-12-8 13 8-13 9" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>` : ''}
-      ${corpoTesto}${foto ? `<div class="im" style="background-image:url('${foto}')"></div>` : ''}`;
+      ${corpoTesto}${filaMarchi}${foto ? `<div class="im" style="background-image:url('${foto}')"></div>` : ''}`;
   } else if (fine) {
     dentro = `<div class="oc">${occ}</div><h2 style="font-size:${Math.round(fs * 1.12)}px">${titolo}</h2>${corpoTesto}
       <div class="striscia">${esc(String(slide.invito || 'Salva il post per ritrovarlo.').slice(0, 70))}</div>${slide.nota ? `<div class="nt">${esc(String(slide.nota).slice(0, 160))}</div>` : ''}${logo ? '<img class="lg fine" src="{{LOGO}}">' : ''}`;
   } else {
-    dentro = `<div class="oc"><b></b>${occ || due(i) + ' · ' + due(totale - 2 > 0 ? totale - 2 : totale)}</div><h2 style="font-size:${fs}px">${titolo}</h2>${corpoTesto}
+    dentro = `<div class="oc">${mk.length ? logoMarchio(mk[0], 46, T.scuro) : '<b></b>'}${occ || due(i) + ' · ' + due(totale - 2 > 0 ? totale - 2 : totale)}</div><h2 style="font-size:${fs}px">${titolo}</h2>${corpoTesto}
       ${foto ? `<div class="im" style="background-image:url('${foto}')"></div>` : ''}
       ${slide.nota ? `<div class="nt forte">${esc(String(slide.nota).slice(0, 110))}</div>` : ''}${slide.fonte ? `<div class="ft">Fonte: ${esc(String(slide.fonte).slice(0, 90))}</div>` : ''}`;
   }
-  const fondo = cop ? T.scuro : T.chiaro, ink = cop ? '#FFFFFF' : T.scuro;
   const senza = !cop && !foto; // pagina senza immagine: il testo cresce e si centra, niente mezzo foglio vuoto
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=${FONT['Fraunces']}&family=${FONT['Space Grotesk']}&family=${FONT['Caveat']}&display=block" rel="stylesheet"><style>
 *{box-sizing:border-box;margin:0}html,body{width:1080px;height:1350px;overflow:hidden}${alto === 1440 ? `html{height:1440px;background:${fondo}}body{margin-top:45px}` : ''}
@@ -137,6 +157,7 @@ ul{list-style:none;padding:0;margin-top:32px;display:flex;flex-direction:column;
 .striscia{font-family:'Caveat',cursive;font-weight:700;font-size:54px;line-height:1.1;background:${T.accento};color:${su};padding:18px 30px 22px;margin-top:56px;align-self:stretch}
 .lg{height:74px;max-width:280px;object-fit:contain;object-position:left;margin-bottom:54px}.lg.fine{margin:60px 0 0}
 .pg.senza{justify-content:center}.pg.senza .oc{position:absolute;left:92px;top:104px}.pg.senza h2{font-size:${Math.round(fs * 1.28)}px!important}.pg.senza p{font-size:54px;margin-top:40px}.pg.senza li{font-size:50px}.pg.senza li i{margin-top:25px}.pg.senza ul{gap:30px;margin-top:44px}.pg.senza .nt{font-size:34px}
+.mk{flex:0 0 auto;object-fit:contain}.fila{display:flex;gap:26px;margin-top:64px;flex-wrap:wrap}.fila span{width:104px;height:104px;border-radius:20px;background:#fff;display:flex;align-items:center;justify-content:center}
 .pd{position:absolute;left:92px;right:92px;bottom:64px;display:flex;justify-content:space-between;font-size:25px;font-weight:600}
 </style></head><body>${macchia}<div class="pg${senza ? ' senza' : ''}">${dentro}</div>${piede}</body></html>`;
 }
@@ -375,6 +396,7 @@ export async function preparaImpaginazione(env, P) {
     }
     // formato del feed: 4:5 (1080×1350) oppure 3:4 (1080×1440, il nuovo formato alto di Instagram) dall'impostazione FORMATO_FEED
     const altoFeed = cfg.FORMATO_FEED === '3:4' ? 1440 : 1350;
+    if (S.length > 1 && !marchiDi(S[0]).length) { const tutti = [...new Set(S.slice(1).flatMap((q) => marchiDi(q)))]; if (tutti.length) S[0].marchi = tutti; } // copertina: la fila dei loghi di cui parla il carosello
     S.forEach((s, k) => slide.push({ n: x.n, k: k + 1, chiave: `post-${P.id}/${x.n}-${k + 1}.png`, alto: altoFeed, html: slideHTML({ slide: s, i: k, totale: S.length, stile: st, logo, profilo, tema, firma, alto: altoFeed }),
       foto: [...[s.foto, ...(s.altre_foto || [])].filter(Boolean).map((nome) => { const f = fotoF.find((z) => z.nome === nome); return f ? { nome, ...(f.percorso ? { archivio: f.percorso } : f.web ? { web: f.web, ...(f.kv ? { kv: true } : {}) } : { fileid: f.fileid }) } : null; }).filter(Boolean), ...(st.ricco?.img ? [{ nome: '__copertina__', copertina: st.ricco.id }] : [])] }));
     // STORIE che accompagnano il contenuto nel giorno d'uscita: verticali 1080×1920, stessa grafica, solo tipografia.
