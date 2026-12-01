@@ -482,8 +482,9 @@ async function faseClip(env, cfg, L) {
         const r = await S.claude({ ...cfg, CLAUDE_MODEL: cfg.CLAUDE_MODEL_LIGHT || cfg.CLAUDE_MODEL }, 'Scegli la musica per un reel. Rispondi solo JSON {"i": numero}.',
           `REEL: ${L.prompt}\nSTILE: ${st?.nome || st?.genere || '-'} ${(st?.mood || []).join(', ')}\nBRANI:\n${JSON.stringify(brani.map((b, i) => ({ i, titolo: b.titolo, umore: b.umore, tempo: b.tempo, durata_sec: b.durata })))}\nScegli il brano più adatto all'umore e al ritmo del reel (deve durare almeno quanto il reel).`, { maxTokens: 60 }).catch(__att(() => null));
         const b = brani[Number.isInteger(Number(r?.i)) && brani[Number(r?.i)] ? Number(r.i) : 0];
-        lista.push({ fileid: 'coverr_m_' + b.id, nome: `coverr_${b.id}.mp3`, hash: 'coverr' + b.id, dimensione: 0, tipo: 'musica', tecnico: { tipo: 'musica', durata_sec: b.durata }, sorgente: { tipo: 'url', url: b.url }, dalla_libreria: true });
-        await log(env, L.id, 'regista', `🎵 musica da Coverr: ${b.titolo} (${b.umore || 'senza etichette'}, ${b.durata} s)`);
+        const libera = b.file === 'openverse', idm = String(b.id).replace(/[^a-z0-9]/gi, '').slice(0, 24);
+        lista.push({ fileid: 'musica_' + idm, nome: `${libera ? 'musica' : 'coverr'}_${idm}.${libera ? b.est || 'mp3' : 'mp3'}`, hash: 'musica' + idm, dimensione: 0, tipo: 'musica', tecnico: { tipo: 'musica', durata_sec: b.durata }, sorgente: { tipo: 'url', url: b.url }, dalla_libreria: true });
+        await log(env, L.id, 'regista', `🎵 musica ${libera ? 'libera (CC0)' : 'da Coverr'}: ${b.titolo}${b.autore ? ' di ' + b.autore : ''} (${b.umore || 'senza etichette'}, ${b.durata} s)`);
       }
     }
     if (env.ARCHIVIO && !lista.some((c) => c.tipo === 'musica') && !/senza musica|niente musica/i.test(L.prompt || '')) {

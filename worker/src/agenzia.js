@@ -1072,7 +1072,22 @@ export async function braniCoverr(env, cfg, lavoroId, testo) {
     }
     await log(env, lavoroId, 'regista', `🎵 Coverr, ricerca "${q}": ${hits.length} brani, ${out.length} scaricabili${hits.length && !out.length ? ` (questa chiave non riceve i link dei brani; link presenti: ${Object.entries(primo.urls || {}).filter(([, u]) => u).map(([n]) => n).join(',') || 'nessuno'}, durata ${primo.duration ?? '?'})` : ''}`, out.length ? 'info' : 'warn');
   } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; return []; }
+  // MUSICA LIBERA DA OPENVERSE (1 dic 2026): la cartella Musica dell'archivio è vuota e Coverr non consegna brani con la chiave gratuita.
+  // Openverse cerca tra i brani di pubblico dominio (licenza CC0: uso commerciale libero, senza obbligo di citare l'autore). Nessuna chiave.
+  if (!out.length) try {
+    const r = await fetch('https://api.openverse.org/v1/audio/?' + new URLSearchParams({ q, license: 'cc0,pdm', category: 'music', page_size: '20' }), { headers: { 'user-agent': 'MomentoAgencyAI/1.0 (agenzia social; musica per reel)', accept: 'application/json' } });
+    if (!r.ok) await log(env, lavoroId, 'regista', `⚠️ musica libera (Openverse) non disponibile (${r.status})`, 'warn');
+    else {
+      const ris = (await r.json()).results || [];
+      for (const a of ris) {
+        const dur = (Number(a.duration) || 0) / 1000, est = String(a.filetype || '').toLowerCase();
+        if (!a.id || !/^https:\/\//.test(a.url || '') || dur < 40 || dur > 420 || (est && !/^(mp3|ogg|wav|flac|m4a|aac)$/.test(est))) continue;
+        out.push({ id: String(a.id), titolo: String(a.title || '').slice(0, 60), umore: [...(a.genres || []), ...(a.tags || []).map((t) => t?.name)].filter((x) => typeof x === 'string').slice(0, 6).join(', '), tempo: '', durata: Math.round(dur), url: a.url, file: 'openverse', est: est || 'mp3', autore: String(a.creator || '').slice(0, 40) });
+      }
+      await log(env, lavoroId, 'regista', `🎵 musica libera (Openverse, licenza CC0), ricerca "${q}": ${ris.length} brani, ${out.length} adatti per durata`, out.length ? 'info' : 'warn');
+    }
+  } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; }
   out.sort((a, b) => a.id.localeCompare(b.id));
-  if (out.length) await env.VIDEO.put(mem, JSON.stringify(out), { expirationTtl: 86400 });
-  return out;
+  if (out.length) await env.VIDEO.put(mem, JSON.stringify(out.slice(0, 20)), { expirationTtl: 86400 });
+  return out.slice(0, 20);
 }
