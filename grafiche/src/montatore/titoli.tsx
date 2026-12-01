@@ -45,12 +45,13 @@ export const Titolo: React.FC<TitoloProps> = (T) => {
   const parole = String(T.testo || "").split(/\s+/).filter(Boolean);
   const chiavi = new Set((T.chiave || []).map(norm));
   const lungo = T.testo.length;
-  const fs = T.dimensione || (lato ? (lungo < 12 ? 76 : lungo < 24 ? 60 : 46) : (lungo < 14 ? 112 : lungo < 28 ? 88 : lungo < 46 ? 68 : 56));
+  const fs = T.dimensione || (lato ? (lungo < 12 ? 76 : lungo < 24 ? 60 : 46) : (lungo < 14 ? 112 : lungo < 28 ? 88 : lungo < 46 ? 74 : 64));
   // uscita comune a tutti gli stili: veloce, verso l'alto con sfocatura (mai uno sparire secco)
   const uscita = interpolate(f, [n - 8, n], [0, 1], { ...clamp, easing: Easing.in(Easing.cubic) });
+  // maxWidth: senza, il testo in colonna centrata si allargava oltre lo schermo e la frase usciva dai bordi
   const base: React.CSSProperties = {
-    fontFamily: T.font, fontWeight: 900, fontSize: fs, lineHeight: 1.02, color: "#fff", letterSpacing: -1,
-    textShadow: "0 6px 30px rgba(0,0,0,.55), 0 2px 4px rgba(0,0,0,.4)", textTransform: T.stile === "macchina" || T.stile === "etichetta" ? "none" : "uppercase",
+    fontFamily: T.font, fontWeight: 900, fontSize: fs, lineHeight: 1.08, color: "#fff", letterSpacing: -1, maxWidth: "100%", boxSizing: "border-box",
+    textShadow: "0 0 18px rgba(0,0,0,.75), 0 4px 28px rgba(0,0,0,.7), 0 2px 4px rgba(0,0,0,.6)", textTransform: T.stile === "macchina" || T.stile === "etichetta" ? "none" : "uppercase",
   };
   const col = (w: string) => (chiavi.has(norm(w)) ? T.accento : undefined);
   let corpo: React.ReactNode = null;

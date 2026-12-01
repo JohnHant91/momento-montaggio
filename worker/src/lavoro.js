@@ -815,11 +815,16 @@ async function faseRegia(env, cfg, L) {
   const eMus = (c) => c?.tipo === 'musica' || c?.tecnico?.tipo === 'musica';
   const brani = tutteC.map((c, i) => ({ c, i })).filter(({ c }) => c.stato === 'fatto' && eMus(c));
   const brano = brani.length ? brani[brani.length - 1] : null; // l'ultimo brano messo nella cartella
+  // clip d'archivio o AI cercate dall'agenzia (non girato di Johnny): ognuna è stata scelta per UNA scena del racconto
+  const fontiC = J(L.pcloud, null), scenaDi = {};
+  const archivioLibero = Array.isArray(fontiC) && fontiC.length > 0 && fontiC.every((v) => /^(pixabay|pexels|heygen)_/.test(v?.nome || ''));
+  if (archivioLibero) for (const v of fontiC) if (v.scena) scenaDi[v.nome] = v.scena;
   const clip = tutteC.map((c, i) => ({ c, i })).filter(({ c }) => c.stato === 'fatto' && !eMus(c)).map(({ c, i }) => ({
     indice: i, file: c.nome, tipo: c.tipo === 'immagine' || c.tecnico?.tipo === 'immagine' ? 'immagine' : 'video', tecnico: c.tecnico,
     descrizione: c.analisi?.descrizione, momenti: (c.analisi?.momenti || []).slice(0, 8), problemi: c.analisi?.problemi, parlato: c.analisi?.parlato,
     trascrizione: (c.analisi?.misure?.parlato?.trascrizione || []).slice(0, 40), testo_nell_immagine: c.analisi?.testo_nell_immagine || undefined,
     verticale: c.analisi?.adatta_al_verticale, occhio: c.analisi?.misure?.occhio || c.occhio || undefined,
+    scena_del_racconto: scenaDi[c.nome] || undefined,
   }));
   const prima = J(L.montaggio, null);
   if (!clip.length) {
@@ -865,6 +870,7 @@ ${descriviLut(lutPerStile(J(L.stile, null)))}` : '';
   if (lineaCl) await log(env, L.id, 'smm', `📣 Chiara passa a Rocco la linea editoriale di ${Ccl.nome}`);
   const regole = (await one(env, "SELECT valore FROM impostazioni WHERE chiave='REGOLE_REEL'"))?.valore || REGOLE_REEL_BASE;
   const extraRegole = `\n\nREGOLE FISSE DI JOHNNY PER TUTTI I REEL (vincolanti, valgono più di ogni altra indicazione):\n${regole}`;
+  const extraArchivio = archivioLibero ? `\n\nCLIP D'ARCHIVIO SCELTE PER SCENA (vincolante, vale più delle altre disposizioni): ogni clip ha "scena_del_racconto" (numero e cosa mostra). Monta le clip NELL'ORDINE delle scene; ogni clip si usa UNA SOLA VOLTA in tutto il reel (mai due pezzi dalla stessa clip); pezzi da 3,5-5 s. Il testo di un pezzo parla di QUELLO CHE SI VEDE in quel pezzo (mai "il rumore della cucina" sopra una candela): se una frase della proposta non ha la sua immagine, mettila sul pezzo più vicino per significato o toglila. Testi su non più di metà dei pezzi.` : '';
   // NUOVE DISPOSIZIONI DI JOHNNY (nov 2026): le clip le sceglie lui, lo stile lo detta lui nel prompt, la musica la mette lui
   const extraDisposizioni = `\n\nCOME LAVORIAMO ORA (vincolante):
 - REGOLE DEL MONTATORE PROFESSIONISTA (un controllo automatico corregge chi non le rispetta):
@@ -899,7 +905,7 @@ almeno metà dei pezzi da clip diverse o da momenti diversi delle stesse clip (l
   const stileSettore = eAvatar ? '' : await testoStileRubato(env, J(L.piano, {})?.settore, String(L.prompt || '').slice(0, 1500)).catch(() => '');
   const chiediPiano = (agg = '') => eAvatar
     ? S.claude(cfg, sistema, pianoMontaggio(scheda, clip) + extraLinea + extraA + extraRegole + agg, { maxTokens: 8000 })
-    : S.claude(cfg, sistema, pianoMontaggio(scheda, clip) + '\n\n' + regoleSettore(L.prompt.slice(0, 1500)) + stileSettore + extraMusica + extraStile + extraLinea + extra + extraScarti + extraRegole + extraDisposizioni + agg, { maxTokens: 12000 });
+    : S.claude(cfg, sistema, pianoMontaggio(scheda, clip) + '\n\n' + regoleSettore(L.prompt.slice(0, 1500)) + stileSettore + extraMusica + extraStile + extraLinea + extra + extraScarti + extraArchivio + extraRegole + extraDisposizioni + agg, { maxTokens: 12000 });
   let p = await chiediPiano();
   { // regola 4: il reel dura almeno DURATA_MIN_REEL secondi (i reel con l'avatar durano quanto il parlato)
     const durata = (x) => (x.segmenti || []).reduce((s, g) => s + (Number(g.durata) || 0), 0) || Number(x.durata_target) || 0;
@@ -1126,6 +1132,13 @@ almeno metà dei pezzi da clip diverse o da momenti diversi delle stesse clip (l
     }
     // 0) NIENTE DOPPIONI: mai due pezzi di fila dalla stessa clip (è la stessa inquadratura) e i primi 4 pezzi tutti da clip diverse:
     //    l'apertura deve cambiare immagine a ogni taglio. Il pezzo ripetuto scambia posto con il primo più avanti che non crea doppioni.
+    if (archivioLibero) { // una clip d'archivio = un pezzo solo: i doppioni si tolgono (nel reel del 30/11 ogni candela tornava due volte)
+      const viste = new Set(); let via2 = 0;
+      for (let i = 0; i < S2.length; i++) { if (viste.has(S2[i].clip) && !S2[i].in_bloccato && S2.length > 4) { S2.splice(i--, 1); via2++; } else viste.add(S2[i].clip); }
+      if (via2) note.push(`${via2} pezzi tolti: ogni clip d'archivio si usa una volta sola`);
+      if (Number(piano.intensita_look ?? 1) > 0.35) piano.intensita_look = 0.35; // le clip d'archivio sono già colorate: look leggero
+      piano.clip_una_volta = true;
+    }
     let scambi = 0;
     const male0 = (A, i) => i > 0 && i < A.length && (A[i].clip === A[i - 1].clip || (i < 4 && A.slice(0, i).some((y) => y.clip === A[i].clip)));
     for (let i = 1; i < S2.length - 1; i++) {

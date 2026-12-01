@@ -1441,7 +1441,7 @@ class MontatoreCompleto(TalkingHead):
         # 3) pezzi nuovi da momenti diversi (prima le riserve, poi altri tratti delle clip già montate)
         aggiunti = 0
         fonti = [(r["file"], r["_info"], r.get("nome"), r.get("clip")) for r in riserve] + \
-                [(x["file"], x["_info"], x.get("nome"), x.get("clip")) for x in segmenti if float(x["_info"]["dur"]) >= 15]  # una clip corta (scena AI da 8 s) è un'inquadratura sola: un altro tratto sarebbe un doppione
+                ([] if self.p.get("clip_una_volta") else [(x["file"], x["_info"], x.get("nome"), x.get("clip")) for x in segmenti if float(x["_info"]["dur"]) >= 15])  # una clip corta (scena AI da 8 s) è un'inquadratura sola: un altro tratto sarebbe un doppione
         visti = set()
         modello = {k: v for k, v in segmenti[max(0, len(segmenti) - 2)].items() if not k.startswith("_") and k not in (
             "testo", "effetto", "rallenty", "velocita", "zoom_fisso", "fuoco", "correzione", "ruota_extra", "specchia", "in_bloccato",

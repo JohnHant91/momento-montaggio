@@ -824,60 +824,83 @@ export async function eventoPerTesto(env, testo) {
 // CLIP LIBERE DA PIXABAY: un reel di un cliente senza girato (niente cartella in Archivio, niente pCloud) non si ferma più.
 // Si cercano clip con licenza Pixabay (uso commerciale libero, senza attribuzione), l'occhio dell'agenzia guarda le anteprime
 // e scarta volti riconoscibili e contesti fuori luogo; poi il montatore le monta come le clip di Johnny.
+// CLIP D'ARCHIVIO PER SCENE (dic 2026). Prima si cercavano 8 parole generiche e si teneva quel che passava: usciva un reel di
+// sole candele, con le stesse clip ripetute e i testi che non c'entravano con l'immagine. Ora: 1) lo storyboard (10 scene in ordine,
+// soggetti tutti diversi); 2) una ricerca PER SCENA; 3) l'occhio vota ogni anteprima sulla SUA scena; 4) una clip per scena, mai due
+// con lo stesso soggetto, solo clip nitide in verticale (verticali o almeno 1440 px di altezza). Ogni clip porta la sua scena al regista.
 export async function clipLibere(env, cfg, prompt, quante = 14, usate = new Set(), lavoroId = null) {
   const key = env.PIXABAY_API_KEY || cfg.PIXABAY_API_KEY; if (!key) return [];
-  const q = await S.claude(cfg, 'Sei il direttore della fotografia di AGENZIA MOMENTO AI. Scegli le parole per cercare clip video d\'archivio libere per un reel.',
-    `REEL DA FARE:\n${String(prompt).slice(0, 3000)}\n\nRispondi SOLO JSON: {"ricerche": ["8 ricerche in INGLESE, 1-3 parole, concrete e filmabili che servono a QUESTO reel (al suo gancio, alla sua storia, alla sua chiusura); niente marchi; tutte diverse tra loro. Almeno 5 su 8 SENZA persone in primo piano (oggetti, luci, mani, ambienti, dettagli, natura), perché le clip con volti riconoscibili vengono scartate"]}`, { maxTokens: 300 }).catch(() => ({ ricerche: [] }));
+  const q = await S.claude(cfg, 'Sei il regista e direttore della fotografia di AGENZIA MOMENTO AI. Scrivi lo storyboard di un reel da montare con clip video d\'archivio libere.',
+    `REEL DA FARE:\n${String(prompt).slice(0, 3500)}\n\nScrivi 10 SCENE nell'ordine del racconto: la 1 è il gancio della proposta approvata, l'ultima la chiusura. Ogni scena mostra un SOGGETTO DIVERSO dalle altre (mai due scene con lo stesso oggetto: al massimo UNA con candele o luci). Devono raccontare PERSONE e VITA, non solo oggetti: mani che fanno qualcosa, persone di spalle o da lontano, tavola apparecchiata, cucina, abbracci, bambini di spalle, animali, casa, strada; i volti riconoscibili in primo piano vengono scartati, quindi scrivi inquadrature che non li richiedono. Solo cose che esistono davvero negli archivi video gratuiti.
+Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve vedere, una riga", "soggetto": "una parola", "ricerche": ["2 ricerche in INGLESE di 2-3 parole, la seconda più generica"]}]}`, { maxTokens: 1200 }).catch(() => ({ scene: [] }));
+  const scene = (q.scene || []).filter((x) => x?.ricerche?.length).slice(0, 10);
   const cand = [], visti = new Set(), errori = [];
   const pausa = (ms) => new Promise((z) => setTimeout(z, ms));
   // Pixabay limita le richieste ravvicinate (429): una ricerca alla volta, distanziate, fino a 3 tentativi
   const prendi = async (u, h) => { for (const att of [0, 2500, 6000]) { if (att) await pausa(att); const x = await fetch(u, h ? { headers: h } : undefined); if (x.status !== 429) return x; } return { ok: false, status: 429 }; };
   const pxKey = env.PEXELS_API_KEY || cfg.PEXELS_API_KEY;
-  for (const [i, r] of (q.ricerche || []).slice(0, 8).entries()) {
-    if (i) await pausa(700);
+  const nitida = (w, h) => h > w ? w >= 720 : h >= 1440; // il verticale si ritaglia dal centro: un orizzontale Full HD diventa sgranato
+  const cerca = async (r, k) => {
+    let n = 0;
     try {
-      const uV = 'https://pixabay.com/api/videos/?' + new URLSearchParams({ key, q: String(r).slice(0, 80), safesearch: 'true', per_page: '12', video_type: 'film' });
-      const x0 = await prendi(uV);
+      const x0 = await prendi('https://pixabay.com/api/videos/?' + new URLSearchParams({ key, q: String(r).slice(0, 80), safesearch: 'true', per_page: '15', video_type: 'film' }));
       if (!x0.ok) errori.push('Pixabay ' + x0.status);
       else for (const v of (await x0.json()).hits || []) {
-        if (visti.has('pixabay:' + v.id) || usate.has(v.id) || !v.duration || v.duration > 40) continue; visti.add('pixabay:' + v.id);
-        const f = ['large', 'medium'].map((k) => v.videos?.[k]).find((x) => x?.url && x.width >= 1080) || v.videos?.medium; if (!f?.url) continue;
-        cand.push({ fonte: 'pixabay', id: v.id, url: f.url, durata: v.duration, anteprima: v.videos?.medium?.thumbnail || v.videos?.small?.thumbnail, ricerca: r });
+        if (visti.has('pixabay:' + v.id) || usate.has(v.id) || !v.duration || v.duration < 5 || v.duration > 45) continue;
+        const f = ['large', 'medium'].map((z) => v.videos?.[z]).find((x) => x?.url && nitida(x.width, x.height)); if (!f) continue;
+        visti.add('pixabay:' + v.id); n++;
+        cand.push({ fonte: 'pixabay', id: v.id, url: f.url, durata: v.duration, anteprima: v.videos?.medium?.thumbnail || v.videos?.small?.thumbnail, scena: k });
       }
     } catch (_) { /* ricerca saltata */ }
-    // PEXELS, seconda fonte gratuita (se c'è la chiave): video verticali, licenza libera
-    if (pxKey) try {
-      const x1 = await prendi('https://api.pexels.com/videos/search?' + new URLSearchParams({ query: String(r).slice(0, 80), orientation: 'portrait', per_page: '10', size: 'medium' }), { Authorization: pxKey });
+    if (pxKey) try { // PEXELS, seconda fonte gratuita (se c'è la chiave): video verticali, licenza libera
+      const x1 = await prendi('https://api.pexels.com/videos/search?' + new URLSearchParams({ query: String(r).slice(0, 80), orientation: 'portrait', per_page: '8', size: 'medium' }), { Authorization: pxKey });
       if (!x1.ok) errori.push('Pexels ' + x1.status);
       else for (const v of (await x1.json()).videos || []) {
-        if (visti.has('pexels:' + v.id) || !v.duration || v.duration > 40) continue; visti.add('pexels:' + v.id);
+        if (visti.has('pexels:' + v.id) || !v.duration || v.duration < 5 || v.duration > 45) continue;
         const f = (v.video_files || []).filter((x) => x.link && /mp4/.test(x.file_type || 'mp4') && (x.height || 0) >= 1280).sort((a, b) => (a.height || 0) - (b.height || 0))[0]; if (!f) continue;
-        cand.push({ fonte: 'pexels', id: v.id, url: f.link, durata: v.duration, anteprima: v.image, ricerca: r });
+        visti.add('pexels:' + v.id); n++;
+        cand.push({ fonte: 'pexels', id: v.id, url: f.link, durata: v.duration, anteprima: v.image, scena: k });
       }
     } catch (_) { /* ricerca saltata */ }
+    return n;
+  };
+  for (const [k, sc] of scene.entries()) {
+    if (k) await pausa(600);
+    if ((await cerca(sc.ricerche[0], k)) < 3 && sc.ricerche[1]) { await pausa(600); await cerca(sc.ricerche[1], k); }
   }
-  // alternate le fonti, così l'occhio guarda clip di entrambe
-  cand.sort((a, b) => cand.filter((x) => x.fonte === a.fonte).indexOf(a) - cand.filter((x) => x.fonte === b.fonte).indexOf(b));
-  // l'occhio guarda le anteprime (una per clip) e tiene solo quelle adatte
-  const imm = [];
-  for (const c of cand.slice(0, 36)) { try { const b = await fetch(c.anteprima); if (!b.ok) continue; const u8 = new Uint8Array(await b.arrayBuffer()); if (u8.byteLength > 2e6) continue; let s = ''; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode(...u8.subarray(i, i + 32768)); imm.push({ cosa: 'clip-' + c.fonte + '-' + c.id, jpeg: btoa(s) }); } catch (_) {} }
-  let ok = new Set(cand.map((c) => 'clip-' + c.fonte + '-' + c.id));
-  if (imm.length) {
-    const v = await S.visioneEconomica(cfg, 'Sei l\'occhio di AGENZIA MOMENTO AI: scegli clip d\'archivio per un reel di un cliente. Scarta quelle con volti riconoscibili in primo piano, scritte o marchi, contesti estranei o delicati (divise, armi, politica, religione, ospedali), e quelle fuori tema o brutte.',
-      `REEL: ${String(prompt).slice(0, 1500)}\nPer ogni anteprima rispondi SOLO JSON: {"clip": [{"nome": "nome esatto", "tieni": true, "cosa": "cosa si vede"}]}`, imm, 2500).catch(() => null);
-    if (v?.clip) ok = new Set(v.clip.filter((x) => x.tieni).map((x) => x.nome));
+  // l'occhio guarda fino a 5 anteprime per scena e le vota sulla scena a cui servono
+  const daGuardare = scene.flatMap((_, k) => cand.filter((c) => c.scena === k).slice(0, 5));
+  const nome = (c) => 'clip-' + c.fonte + '-' + c.id;
+  const voti = new Map(); let guardate = 0;
+  for (let g = 0; g < daGuardare.length; g += 25) {
+    const gruppo = daGuardare.slice(g, g + 25), imm = [];
+    for (const c of gruppo) { try { const b = await fetch(c.anteprima); if (!b.ok) continue; const u8 = new Uint8Array(await b.arrayBuffer()); if (u8.byteLength > 2e6) continue; let t = ''; for (let i = 0; i < u8.length; i += 32768) t += String.fromCharCode(...u8.subarray(i, i + 32768)); imm.push({ cosa: nome(c), jpeg: btoa(t) }); } catch (_) {} }
+    if (!imm.length) continue; guardate += imm.length;
+    const v = await S.visioneEconomica(cfg, 'Sei l\'occhio di AGENZIA MOMENTO AI: scegli clip d\'archivio per un reel di un cliente. Ogni anteprima serve a UNA scena precisa: giudica se mostra davvero quella scena. Scarta (tieni=false) volti riconoscibili in primo piano, scritte o marchi, contesti estranei o delicati (divise, armi, politica, religione, ospedali), immagini sfocate, finte, da computer grafica o brutte.',
+      `REEL: ${String(prompt).slice(0, 1200)}\n\nSCENA DI OGNI ANTEPRIMA:\n${gruppo.map((c) => `${nome(c)} → ${scene[c.scena].titolo}: ${scene[c.scena].vedo}`).join('\n')}\n\nRispondi SOLO JSON: {"clip": [{"nome": "nome esatto", "tieni": true, "voto": 1-10 (quanto mostra la sua scena ed è bella), "soggetto": "una parola: cosa si vede di principale"}]}`, imm, 3000).catch(() => null);
+    for (const x of v?.clip || []) voti.set(x.nome, x);
+    if (!v?.clip) for (const c of gruppo) voti.set(nome(c), { tieni: true, voto: 5, soggetto: scene[c.scena].soggetto }); // occhio non disponibile: si va con la ricerca
   }
-  // OGNI CLIP UNA VOLTA SOLA: una clip di Pixabay presa da un reel non va in un altro per 45 giorni (prima i 3 reel di Natale
-  // avevano le stesse clip ed erano uguali). La prenotazione è atomica: due reel che cercano insieme non prendono la stessa clip
-  const scelte = [];
-  for (const c of cand.filter((c) => ok.has('clip-' + c.fonte + '-' + c.id))) {
-    if (scelte.length >= quante) break;
-    const pr = await one(env, "INSERT INTO cache_analisi (chiave, dati, quando) VALUES (?,?,?) ON CONFLICT(chiave) DO UPDATE SET dati=excluded.dati, quando=excluded.quando WHERE cache_analisi.quando < ? OR cache_analisi.dati = excluded.dati RETURNING chiave",
-      c.fonte + ':' + c.id, 'lavoro ' + (lavoroId || '?'), ora(), new Date(Date.now() - 45 * 864e5).toISOString()).catch(() => ({ chiave: 1 }));
-    if (pr) { scelte.push(c); usate.add(c.id); }
+  // OGNI CLIP UNA VOLTA SOLA tra tutti i reel (prenotazione atomica, 45 giorni) e UN SOGGETTO UNA VOLTA SOLA dentro il reel
+  const scelte = [], soggetti = new Set();
+  const sog = (c) => String(voti.get(nome(c))?.soggetto || scene[c.scena].soggetto || '').toLowerCase().trim().replace(/[^a-zàèéìòù]/g, '').replace(/[aeio]$/, '');
+  const prenota = async (c) => !!(await one(env, "INSERT INTO cache_analisi (chiave, dati, quando) VALUES (?,?,?) ON CONFLICT(chiave) DO UPDATE SET dati=excluded.dati, quando=excluded.quando WHERE cache_analisi.quando < ? OR cache_analisi.dati = excluded.dati RETURNING chiave",
+    c.fonte + ':' + c.id, 'lavoro ' + (lavoroId || '?'), ora(), new Date(Date.now() - 45 * 864e5).toISOString()).catch(() => ({ chiave: 1 })));
+  for (const giro of [0, 1]) { // primo giro: la migliore di ogni scena; secondo: una seconda inquadratura per le scene più ricche
+    for (const [k] of scene.entries()) {
+      if (scelte.length >= quante) break;
+      const buone = daGuardare.filter((c) => c.scena === k && !c.presa && voti.get(nome(c))?.tieni && Number(voti.get(nome(c)).voto) >= (giro ? 8 : 6))
+        .sort((a, b) => Number(voti.get(nome(b)).voto) - Number(voti.get(nome(a)).voto));
+      for (const c of buone) {
+        if (soggetti.has(sog(c)) && sog(c)) continue;
+        if (!(await prenota(c))) continue;
+        c.presa = true; soggetti.add(sog(c)); usate.add(c.id); scelte.push(c); break;
+      }
+    }
   }
-  await log(env, null, 'regia', `🎞 clip libere (Pixabay${pxKey ? ' + Pexels' : ''}): ${(q.ricerche || []).length} ricerche, ${cand.length} trovate, ${imm.length} guardate, ${scelte.length} tenute${errori.length ? ' · errori: ' + [...new Set(errori)].join(', ') : ''}`, scelte.length ? 'info' : 'warn');
-  return scelte.map((c) => ({ nome: `${c.fonte}_${c.id}.mp4`, url: c.url, durata: c.durata }));
+  scelte.sort((a, b) => a.scena - b.scena);
+  await log(env, lavoroId, 'regia', `🎞 clip d'archivio (Pixabay${pxKey ? ' + Pexels' : ''}): ${scene.length} scene, ${cand.length} clip trovate, ${guardate} guardate, ${scelte.length} tenute (${scelte.map((c) => scene[c.scena].titolo).join(' · ').slice(0, 260)})${errori.length ? ' · errori: ' + [...new Set(errori)].join(', ') : ''}`, scelte.length >= 6 ? 'info' : 'warn');
+  return scelte.map((c) => ({ nome: `${c.fonte}_${c.id}.mp4`, url: c.url, durata: c.durata, scena: `${c.scena + 1}. ${scene[c.scena].titolo}: ${scene[c.scena].vedo}`.slice(0, 160) }));
 }
 
 // CLIP GENERATE CON L'AI DI HEYGEN (HeyGen Video 1, text-to-video): la strada scelta da Johnny quando un cliente non ha girato suo.
