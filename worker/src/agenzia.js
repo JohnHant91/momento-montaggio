@@ -833,7 +833,7 @@ export async function clipLibere(env, cfg, prompt, quante = 14, usate = new Set(
   const key = env.PIXABAY_API_KEY || cfg.PIXABAY_API_KEY; if (!key) return [];
   if (giaPrese.length) prompt = String(prompt).slice(0, 3000) + '\n\nSCENE GIÀ TROVATE (NON ripeterle, scrivi scene e soggetti NUOVI che completano il racconto): ' + giaPrese.map((x) => x.scena).join(' | ');
   const q = await S.claude(cfg, 'Sei il regista e direttore della fotografia di AGENZIA MOMENTO AI. Scrivi lo storyboard di un reel da montare con clip video d\'archivio libere.',
-    `REEL DA FARE:\n${String(prompt).slice(0, 3500)}\n\nScrivi 10 SCENE nell'ordine del racconto: la 1 è il gancio della proposta approvata, l'ultima la chiusura. Ogni scena mostra un SOGGETTO DIVERSO dalle altre (mai due scene con lo stesso oggetto: al massimo UNA con candele o luci). Devono raccontare PERSONE e VITA, non solo oggetti: mani che fanno qualcosa, persone di spalle o da lontano, tavola apparecchiata, cucina, abbracci, bambini di spalle, animali, casa, strada; i volti riconoscibili in primo piano vengono scartati, quindi scrivi inquadrature che non li richiedono. Solo cose che esistono davvero negli archivi video gratuiti.
+    `REEL DA FARE:\n${String(prompt).slice(0, 3500)}\n\nScrivi 10 SCENE nell'ordine del racconto: la 1 è il gancio della proposta approvata, l'ultima la chiusura. Ogni scena mostra un SOGGETTO DIVERSO dalle altre (mai due scene con lo stesso oggetto: al massimo UNA con candele o luci). Devono raccontare PERSONE e VITA, non solo oggetti: mani che fanno qualcosa, persone di spalle o da lontano, tavola apparecchiata, cucina, abbracci, bambini di spalle, animali, casa, strada; le persone si possono vedere anche in volto (famiglie, nonni, coppie, amici), meglio in momenti naturali e non in posa. Solo cose che esistono davvero negli archivi video gratuiti.
 Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve vedere, una riga", "soggetto": "una parola", "ricerche": ["2 ricerche in INGLESE di 2-3 parole, la seconda più generica"]}]}`, { maxTokens: 1200 }).catch(async (e) => { await log(env, lavoroId, 'regia', '⚠️ storyboard delle clip non riuscito: ' + String(e.message || e).slice(0, 260), 'warn'); return { scene: [] }; });
   const scene = (q.scene || []).filter((x) => x?.ricerche?.length).slice(0, 10);
   const cand = [], visti = new Set(), errori = [];
@@ -841,7 +841,9 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
   // Pixabay limita le richieste ravvicinate (429): una ricerca alla volta, distanziate, fino a 3 tentativi
   const prendi = async (u, h) => { for (const att of [0, 2500, 6000]) { if (att) await pausa(att); const x = await fetch(u, h ? { headers: h } : undefined); if (x.status !== 429) return x; } return { ok: false, status: 429 }; };
   const pxKey = env.PEXELS_API_KEY || cfg.PEXELS_API_KEY;
-  const nitida = (w, h) => h > w ? w >= 720 : h >= 1440; // il verticale si ritaglia dal centro: un orizzontale Full HD diventa sgranato
+  // SOLO 4K O VERTICALE NATIVO (regola di Johnny, dic 2026): il verticale si ritaglia dal centro, un orizzontale Full HD perde due terzi
+  // dell'immagine e diventa sgranato. Verticale: almeno 1080x1920. Orizzontale: almeno 2160 di altezza (4K).
+  const nitida = (w, h) => h > w ? w >= 1080 : h >= 2160;
   const cerca = async (r, k) => {
     let n = 0;
     try {
@@ -850,7 +852,7 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
       else for (const v of (await x0.json()).hits || []) {
         if (visti.has('pixabay:' + v.id) || usate.has(v.id) || !v.duration || v.duration < 5 || v.duration > 45) continue;
         // prima le nitide; un orizzontale Full HD passa solo come riserva (2 punti in meno nel voto)
-        const f = ['large', 'medium'].map((z) => v.videos?.[z]).find((x) => x?.url && nitida(x.width, x.height)) || ['large', 'medium'].map((z) => v.videos?.[z]).find((x) => x?.url && x.height >= 1080); if (!f) continue;
+        const f = ['large', 'medium'].map((z) => v.videos?.[z]).find((x) => x?.url && nitida(x.width, x.height)) || ['large', 'medium'].map((z) => v.videos?.[z]).find((x) => x?.url && x.height >= 1440 && x.width > x.height); if (!f) continue; // riserva: solo 2K, mai Full HD orizzontale
         visti.add('pixabay:' + v.id); n++;
         cand.push({ fonte: 'pixabay', id: v.id, url: f.url, durata: v.duration, morbida: !nitida(f.width, f.height), anteprima: v.videos?.medium?.thumbnail || v.videos?.small?.thumbnail, scena: k });
       }
@@ -860,7 +862,7 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
       if (!x1.ok) errori.push('Pexels ' + x1.status);
       else for (const v of (await x1.json()).videos || []) {
         if (visti.has('pexels:' + v.id) || !v.duration || v.duration < 5 || v.duration > 45) continue;
-        const f = (v.video_files || []).filter((x) => x.link && /mp4/.test(x.file_type || 'mp4') && (x.height || 0) >= 1280).sort((a, b) => (a.height || 0) - (b.height || 0))[0]; if (!f) continue;
+        const f = (v.video_files || []).filter((x) => x.link && /mp4/.test(x.file_type || 'mp4') && (x.height || 0) >= 1920 && (x.width || 0) >= 1080 && (x.width || 0) <= 2160).sort((a, b) => (b.height || 0) - (a.height || 0))[0]; if (!f) continue; // verticale, la qualità più alta fino al 4K
         visti.add('pexels:' + v.id); n++;
         cand.push({ fonte: 'pexels', id: v.id, url: f.link, durata: v.duration, anteprima: v.image, scena: k });
       }
@@ -879,7 +881,7 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
     const gruppo = daGuardare.slice(g, g + 25), imm = [];
     for (const c of gruppo) { try { const b = await fetch(c.anteprima); if (!b.ok) continue; const u8 = new Uint8Array(await b.arrayBuffer()); if (u8.byteLength > 2e6) continue; let t = ''; for (let i = 0; i < u8.length; i += 32768) t += String.fromCharCode(...u8.subarray(i, i + 32768)); imm.push({ cosa: nome(c), jpeg: btoa(t) }); } catch (_) {} }
     if (!imm.length) continue; guardate += imm.length;
-    const v = await S.visioneEconomica(cfg, 'Sei l\'occhio di AGENZIA MOMENTO AI: scegli clip d\'archivio per un reel di un cliente. Ogni anteprima serve a UNA scena precisa: giudica se mostra davvero quella scena. Scarta (tieni=false) volti riconoscibili in primo piano, scritte o marchi, contesti estranei o delicati (divise, armi, politica, religione, ospedali), immagini sfocate, finte, da computer grafica o brutte.',
+    const v = await S.visioneEconomica(cfg, 'Sei l\'occhio di AGENZIA MOMENTO AI: scegli clip d\'archivio per un reel di un cliente. Ogni anteprima serve a UNA scena precisa: giudica se mostra davvero quella scena. Le persone vanno bene, anche in volto. Scarta (tieni=false) scritte o marchi, primi piani stretti di bambini, contesti estranei o delicati (divise, armi, politica, religione, ospedali), immagini sfocate, finte, da computer grafica o brutte.',
       `REEL: ${String(prompt).slice(0, 1200)}\n\nSCENA DI OGNI ANTEPRIMA:\n${gruppo.map((c) => `${nome(c)} → ${scene[c.scena].titolo}: ${scene[c.scena].vedo}`).join('\n')}\n\nRispondi SOLO JSON: {"clip": [{"nome": "nome esatto", "tieni": true, "voto": 1-10 (quanto mostra la sua scena ed è bella), "soggetto": "una parola: cosa si vede di principale"}]}`, imm, 3000).catch(() => null);
     for (const x of v?.clip || []) { const c = gruppo.find((y) => nome(y) === x.nome); voti.set(x.nome, { ...x, voto: Number(x.voto || 0), ordine: Number(x.voto || 0) - (c?.morbida ? 1.5 : 0) }); }
     if (!v?.clip) for (const c of gruppo) voti.set(nome(c), { tieni: true, voto: 5, ordine: 5, soggetto: scene[c.scena].soggetto }); // occhio non disponibile: si va con la ricerca
