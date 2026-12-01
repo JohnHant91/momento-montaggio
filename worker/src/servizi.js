@@ -186,6 +186,8 @@ async function geminiGenera(cfg, parti, { bassa = false, testo: soloTesto = fals
   const corpo = JSON.stringify({ contents: [{ role: 'user', parts: parti }], generationConfig });
   const errori = [];
   let quota = 0;
+  // quota del giorno finita: per 30 minuti non si riprova (ogni tentativo a vuoto costava 20-40 secondi, e il montaggio ne fa uno per clip)
+  if (await cfg._rec?.VIDEO?.get('gemini-senza-quota').catch(() => null)) throw new Error('QUOTA_GEMINI: quota gratuita di Gemini esaurita (controllo sospeso per 30 minuti)');
   for (const modello of cfg.GEMINI_MODELS) {
     let r;
     try {
@@ -210,6 +212,7 @@ async function geminiGenera(cfg, parti, { bassa = false, testo: soloTesto = fals
     if ((r.status === 404 || r.status === 400) && /not found|not supported|is not available/i.test(t)) { errori.push(modello); continue; }
     throw new Error(`Gemini ${r.status} (${modello}): ${t.slice(0, 400)}`);
   }
+  if (quota && quota >= errori.length) await cfg._rec?.VIDEO?.put('gemini-senza-quota', '1', { expirationTtl: 1800 }).catch(() => null);
   if (quota) throw new Error('QUOTA_GEMINI: quota gratuita di Gemini esaurita (' + errori.join(', ') + '). Attiva la fatturazione su aistudio.google.com o aspetta il reset giornaliero');
   throw new Error('nessun modello Gemini ha risposto: ' + errori.join(', '));
 }
