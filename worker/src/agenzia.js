@@ -915,7 +915,9 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
   // le ricerche si fanno UNA volta per reel: mentre si aspetta il cervello questa funzione riparte ogni minuto, e rifarle
   // consumerebbe il limite orario di Coverr (50 richieste) e cambierebbe le anteprime già mandate all'occhio
   const memCand = lavoroId && scene.length ? `cand-${lavoroId}-${String(prompt).length}-${scene.length}` : null;
-  const salvati = memCand ? J(await env.VIDEO.get(memCand), null) : null;
+  // nel database e non nel KV: il KV può rispondere "non c'è" per un minuto dopo la scrittura, e il giro dopo rifaceva le ricerche
+  // (anteprime diverse = domande nuove all'occhio = altri 5 minuti persi; visto il 1 dic 2026)
+  const salvati = memCand ? J((await one(env, 'SELECT dati FROM cache_analisi WHERE chiave=? AND quando > ?', 'cand:' + memCand, new Date(Date.now() - 6 * 3600e3).toISOString()).catch(() => null))?.dati, null) : null;
   let chiamate = 0;
   if (salvati?.length) cand.push(...salvati.filter((c) => !usate.has(c.id)));
   else {
@@ -926,7 +928,7 @@ Rispondi SOLO JSON: {"scene": [{"titolo": "2-4 parole", "vedo": "cosa si deve ve
       if (sc.ricerche[1] && chiamate < 38) { await pausa(500); trovate += await cerca(sc.ricerche[1], k); chiamate++; }
       if (trovate < 4 && sc.ricerche[2] && chiamate < 38) { await pausa(500); await cerca(sc.ricerche[2], k); chiamate++; } // tetto di richieste per giro
     }
-    if (memCand && cand.length) await env.VIDEO.put(memCand, JSON.stringify(cand), { expirationTtl: 6 * 3600 });
+    if (memCand && cand.length) await run(env, 'INSERT OR REPLACE INTO cache_analisi (chiave, dati, quando) VALUES (?,?,?)', 'cand:' + memCand, JSON.stringify(cand), ora()).catch(() => null);
   }
   // l'occhio guarda fino a 5 anteprime per scena e le vota sulla scena a cui servono
   const daGuardare = scene.flatMap((_, k) => cand.filter((c) => c.scena === k).sort((a, b) => (a.morbida ? 1 : 0) - (b.morbida ? 1 : 0)).slice(0, 8));
