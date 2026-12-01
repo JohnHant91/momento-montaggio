@@ -1,5 +1,6 @@
 // La catena di lavoro: piano → ricerca → riferimenti (Gemini guarda) → clip (Analista) → scheda tecnica.
 // Ogni minuto il cron fa avanzare i lavori aperti, una fase alla volta, ripartendo da dove si era fermato.
+import { BIBBIA_MONTAGGIO } from './bibbia.js';
 import { J, all, log, one, ora, run, configurazione } from './db.js';
 import { REGOLAMENTO, DURATA_MIN_REEL, regoleSettore } from './regolamento.js';
 import { testoStileRubato, aggiungiAnalisi, chiaveSettore } from './stili_rubati.js';
@@ -802,7 +803,20 @@ Rispondi SOLO JSON: {"correzioni": [{"id": n, "testo": "testo corretto, oppure \
 }
 
 // regole fisse di Johnny per tutti i reel (modificabili in Impostazioni): Rocco le legge in ogni piano
-export const REGOLE_REEL_BASE = `- Vale per QUALSIASI cliente e prodotto (cibo, moda, locali, servizi, oggetti): lo stile è questo, il soggetto cambia.
+export const REGOLE_REEL_BASE = `${BIBBIA_MONTAGGIO}
+
+COME SI APPLICA LA BIBBIA QUI (vincolante):
+- La Bibbia qui sopra vince su ogni regola più vecchia quando dicono cose diverse (zona sicura: 220 px in alto, 420 px in basso, 140 px a destra).
+- Scegli UNO dei 4 profili della matrice (A, B, C, D) guardando settore e clip, scrivilo in "note" e rispetta durata dei pezzi, ritmo, movimenti, colore e font di quel profilo.
+- Arco dello spot: gancio visivo 0-2,5 s con la clip più forte, sviluppo fino al 70%, climax 70-90%, chiusura pulita con spazio per logo e testo.
+- Regola dei 3 piani: mai due inquadrature simili di fila (totale, piano medio, dettaglio); taglio sull'azione, mai a movimento finito; via il primo e l'ultimo mezzo secondo di ogni clip.
+- Nessun pezzo fermo al 100%: sempre un movimento lento (100-108%) o un punch-in al 115% sui tagli forti; rallenty solo sui dettagli sensoriali.
+- Transizioni: taglio netto quasi sempre; flash o light leak di 4-6 fotogrammi solo sul cambio di scena o sul drop; vietate tendine, cubi e simili.
+- Con una musica i tagli cadono sul battito; senza musica segui la durata dei pezzi del profilo scelto.
+- I reel durano almeno 40 secondi (regola di Johnny), al massimo 1'30".
+
+REGOLE PRATICHE CHE RESTANO:
+- Vale per QUALSIASI cliente e prodotto (cibo, moda, locali, servizi, oggetti): lo stile è questo, il soggetto cambia.
 - Reel di PRODOTTO (misurato sul montaggio vero di Johnny, panettone Nonno Enrico: 48 s, 16 pezzi): 30-50 secondi, 12-16 pezzi.
   APERTURA sul gancio: l'immagine più forte del girato, al massimo 2,5 s (chi scorre decide in meno di 2 secondi). CENTRO a ritmo: pezzi da 1-3 s che seguono il processo in ordine
   (lavorazione → trasformazione → prodotto finito). CHIUSURA sul prodotto confezionato: 2 inquadrature lunghe da 4-6 s (la scatola, il prodotto in mano/portato verso la camera).
@@ -811,7 +825,7 @@ export const REGOLE_REEL_BASE = `- Vale per QUALSIASI cliente e prodotto (cibo, 
 - Il pezzo dura quanto il gesto: entra un attimo prima che il gesto inizi ed esce quando finisce (taglio sull'azione).
 - Colore (metodo di Johnny): 1) esposizione automatica clip per clip, tutte uguali 2) base neutra Rec.709 3) montaggio 4) color finale UNA volta su tutto il reel. Neri e colori identici fra una clip e l'altra, niente vignettatura. La LUT la sceglie Johnny prima del montaggio.
 - Durata massima 1'30" (oltre non è più un Reel).
-- Testi, sottotitoli, loghi e il soggetto importante stanno nella zona sicura: 220 px liberi in alto, 450 px in basso, 35 px ai lati; in basso a destra, da 1220 px in giù, ci sono i pulsanti.
+- Testi, sottotitoli, loghi e il soggetto importante stanno nella zona sicura della Bibbia: 220 px liberi in alto, 420 px in basso, 140 px a destra.
 - Copertina: titolo e soggetto dentro il 3:4 centrale (1080x1440, da 240 a 1680 px), perché nella griglia del profilo si vede solo quello.
 - Le clip orizzontali dritte restano orizzontali: si ritaglia il 9:16 sul soggetto. Si raddrizzano solo quelle girate con la camera in verticale (immagine coricata).
 - Una clip lunga con più momenti si può usare più volte, ma solo per momenti DIVERSI: almeno 2 s di distanza fra un tratto e l'altro, mai lo stesso tratto due volte.
