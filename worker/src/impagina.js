@@ -36,6 +36,10 @@ export const TEMI = {
   lusso: ['elegante: fondo scuro, cornice sottile, serif fine centrato', 'Cormorant Garamond', 'Lora', 1.18, 'lusso|gioiell|hotel|b&b|wedding|matrimon'],
   griglia: ['tecnico: fondo a quadretti, angoli a squadra, etichette spaziate', 'Space Grotesk', 'Manrope', 1, 'tech|dati|guida|tutorial|edil|impiant'],
   gradiente: ['moderno: tutto sul colore pieno del brand con luci sfumate', 'Manrope', 'Inter', 1, 'modern|app|digital|startup|social'],
+  // NOTIZIE: il modello dei caroselli scelto da Johnny il 1 dic 2026 (riferimento: caroselli "novità della settimana" a schede):
+  // copertina scura con una parola evidenziata, pagine chiare con macchia di colore sfumata in un angolo, titolo serif nero,
+  // testo in bastoni, immagine in riquadro con filetto, riga di dettaglio, fonte, firma e numero di pagina in basso
+  notizie: ['a schede da notiziario: copertina scura con parola evidenziata, pagine chiare con macchia di colore, titolo serif, immagine in riquadro, fonte e pagina in basso', 'Fraunces', 'Space Grotesk', 1, 'novit|notizi|guida|consigli|tech|ai|droni|foto|video|social'],
   cornice: ['fotografico: foto in cornice bianca tipo stampa, serif morbido', 'Instrument Serif', 'DM Sans', 1.12, 'foto|viaggi|casa|immobil|artigian|natura'],
 };
 export const descriviTemi = () => Object.entries(TEMI).map(([k, v]) => '- ' + k + ': ' + v[0]).join('\n');
@@ -51,7 +55,7 @@ export function scegliTema(voluto, usati, stile, seme) {
 const FONT = { 'Inter': 'Inter:wght@400;600;800', 'Montserrat': 'Montserrat:wght@400;600;800', 'Poppins': 'Poppins:wght@400;600;800', 'Manrope': 'Manrope:wght@400;600;800',
   'DM Sans': 'DM+Sans:wght@400;600;800', 'Space Grotesk': 'Space+Grotesk:wght@400;600;700', 'Archivo Black': 'Archivo+Black', 'Bebas Neue': 'Bebas+Neue', 'Anton': 'Anton',
   'Playfair Display': 'Playfair+Display:wght@500;700;900', 'DM Serif Display': 'DM+Serif+Display', 'Fraunces': 'Fraunces:wght@500;700;900', 'Lora': 'Lora:wght@400;600',
-  'Cormorant Garamond': 'Cormorant+Garamond:wght@500;700', 'Instrument Serif': 'Instrument+Serif', 'Great Vibes': 'Great+Vibes' };
+  'Cormorant Garamond': 'Cormorant+Garamond:wght@500;700', 'Instrument Serif': 'Instrument+Serif', 'Great Vibes': 'Great+Vibes', 'Caveat': 'Caveat:wght@600;700' };
 const trovaFont = (nome, riserva) => Object.keys(FONT).find((f) => String(nome || '').toLowerCase().includes(f.toLowerCase())) || riserva;
 const ICONA_RE = /^[a-z0-9]+(-[a-z0-9]+)*:[a-z0-9]+(-[a-z0-9]+)*$/;
 // icone Iconify (set Phosphor, MIT) disegnate come svg del colore giusto
@@ -80,10 +84,68 @@ export function modelloPer(slide, i, totale) {
   return 'testo';
 }
 
+// TEMA "NOTIZIE": una pagina intera, uguale per struttura in tutto il carosello (vedi TEMI.notizie)
+function slideNotizie({ slide, i, totale, T, logo, firma, alto }) {
+  const due = (n) => String(n).padStart(2, '0'), su = suColore(T.accento);
+  const cop = i === 0 || slide.ruolo === 'copertina', fine = !cop && (slide.ruolo === 'cta' || slide.modello === 'cta' || (totale > 2 && i === totale - 1));
+  const tit = String(slide.titolo || ''), lungo = tit.length;
+  const occ = esc(String(slide.occhiello || (cop ? '' : fine ? 'Prima di andare' : '')).slice(0, 44));
+  const foto = slide.foto ? `{{FOTO:${slide.foto}}}` : null;
+  const righe = String(slide.testo || '').split(/\n|;/).map((x) => x.replace(/^\s*(?:[-•+]+|\d{1,2}[.)])\s*/, '').trim()).filter(Boolean);
+  const corpoTesto = righe.length > 1 ? `<ul>${righe.slice(0, 5).map((x) => `<li><i></i><span>${esc(x)}</span></li>`).join('')}</ul>` : (righe[0] ? `<p>${esc(righe[0])}</p>` : '');
+  // la parola evidenziata in copertina: quella indicata ("enfasi") oppure la più lunga del titolo
+  let titolo = esc(tit);
+  if (cop) {
+    const enf = slide.enfasi && tit.includes(String(slide.enfasi)) ? String(slide.enfasi) : (tit.split(/\s+/).filter((w) => w.replace(/[^\p{L}\p{N}]/gu, '').length > 3).sort((a, b) => b.length - a.length)[0] || '');
+    const pulita = enf.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+    if (pulita) titolo = titolo.replace(esc(pulita), `<mark>${esc(pulita)}</mark>`);
+  }
+  const angoli = ['right:-170px;top:-150px', 'left:-190px;bottom:-140px', 'right:-190px;bottom:-120px', 'left:-170px;top:-150px'];
+  const macchia = `<div class="mc" style="${cop ? 'right:-220px;bottom:150px' : angoli[i % 4]}"></div>` + (!cop && i % 2 ? `<div class="mc pic" style="${angoli[(i + 2) % 4]}"></div>` : '');
+  const piede = `<div class="pd"><span>${firma ? esc(firma) : ''}</span><span>${totale > 1 ? due(i + 1) + ' / ' + due(totale) : ''}</span></div>`;
+  const fs = cop ? (lungo > 60 ? 84 : lungo > 40 ? 100 : 118) : (lungo > 70 ? 62 : lungo > 44 ? 72 : 84);
+  let dentro;
+  if (cop) {
+    dentro = `<div class="oc">${occ || (logo ? '' : '&nbsp;')}</div>${logo && !occ ? '<img class="lg" src="{{LOGO}}">' : ''}<h1 style="font-size:${fs}px">${titolo}</h1>
+      ${slide.nota ? `<div class="mano">${esc(String(slide.nota).slice(0, 60))} <svg viewBox="0 0 90 24" width="90" height="24"><path d="M2 14c22-8 48-9 82-3m-12-8 13 8-13 9" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>` : ''}
+      ${corpoTesto}${foto ? `<div class="im" style="background-image:url('${foto}')"></div>` : ''}`;
+  } else if (fine) {
+    dentro = `<div class="oc">${occ}</div><h2 style="font-size:${Math.round(fs * 1.12)}px">${titolo}</h2>${corpoTesto}
+      <div class="striscia">${esc(String(slide.invito || 'Salva il post per ritrovarlo.').slice(0, 70))}</div>${slide.nota ? `<div class="nt">${esc(String(slide.nota).slice(0, 160))}</div>` : ''}${logo ? '<img class="lg fine" src="{{LOGO}}">' : ''}`;
+  } else {
+    dentro = `<div class="oc"><b></b>${occ || due(i) + ' · ' + due(totale - 2 > 0 ? totale - 2 : totale)}</div><h2 style="font-size:${fs}px">${titolo}</h2>${corpoTesto}
+      ${foto ? `<div class="im" style="background-image:url('${foto}')"></div>` : ''}
+      ${slide.nota ? `<div class="nt forte">${esc(String(slide.nota).slice(0, 110))}</div>` : ''}${slide.fonte ? `<div class="ft">Fonte: ${esc(String(slide.fonte).slice(0, 90))}</div>` : ''}`;
+  }
+  const fondo = cop ? T.scuro : T.chiaro, ink = cop ? '#FFFFFF' : T.scuro;
+  const senza = !cop && !foto; // pagina senza immagine: il testo cresce e si centra, niente mezzo foglio vuoto
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=${FONT['Fraunces']}&family=${FONT['Space Grotesk']}&family=${FONT['Caveat']}&display=block" rel="stylesheet"><style>
+*{box-sizing:border-box;margin:0}html,body{width:1080px;height:1350px;overflow:hidden}${alto === 1440 ? `html{height:1440px;background:${fondo}}body{margin-top:45px}` : ''}
+body{background:${fondo};color:${ink};font-family:'Space Grotesk',sans-serif;position:relative;-webkit-font-smoothing:antialiased}
+.mc{position:absolute;width:620px;height:620px;border-radius:50%;background:radial-gradient(circle,${T.accento} 0%,${T.accento} 30%,transparent 68%);filter:blur(28px);opacity:${cop ? '.9' : '.95'}}.mc.pic{width:380px;height:380px;opacity:.8}
+.pg{position:absolute;inset:0;padding:${cop ? '150px 92px 150px' : '104px 92px 150px'};display:flex;flex-direction:column;${cop ? 'justify-content:center' : ''}}
+.oc{font-size:27px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;display:flex;align-items:center;gap:18px;min-height:44px;${cop ? 'opacity:.92;margin-bottom:64px' : 'margin-bottom:40px'}}
+.oc b{flex:0 0 40px;height:40px;border-radius:9px;background:${T.accento}}
+h1{font-family:'Space Grotesk',sans-serif;font-weight:700;line-height:1.1;letter-spacing:-.02em;text-wrap:balance}
+h1 mark{background:${T.accento};color:${su};padding:0 .16em;border-radius:14px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+h2{font-family:'Fraunces',serif;font-weight:900;line-height:1.06;letter-spacing:-.015em;text-wrap:balance}
+p{font-size:${cop ? 44 : 43}px;line-height:1.3;margin-top:${cop ? 44 : 30}px;text-wrap:pretty;max-width:900px}
+ul{list-style:none;padding:0;margin-top:32px;display:flex;flex-direction:column;gap:20px}li{display:flex;gap:22px;font-size:40px;line-height:1.28}li i{flex:0 0 16px;height:16px;border-radius:50%;background:${T.accento};margin-top:19px}
+.im{flex:1 1 0;min-height:240px;max-height:${cop ? 380 : 470}px;margin-top:46px;border:2px solid ${cop ? 'rgba(255,255,255,.5)' : T.scuro};background-size:cover;background-position:center;background-color:#fff}
+.nt{font-size:29px;line-height:1.3;margin-top:34px;max-width:900px}.nt.forte{font-weight:700}.ft{font-size:23px;margin-top:22px;opacity:.85}
+.mano{font-family:'Caveat',cursive;font-size:50px;font-weight:600;margin-top:34px;display:flex;align-items:center;gap:26px}
+.striscia{font-family:'Caveat',cursive;font-weight:700;font-size:54px;line-height:1.1;background:${T.accento};color:${su};padding:18px 30px 22px;margin-top:56px;align-self:stretch}
+.lg{height:74px;max-width:280px;object-fit:contain;object-position:left;margin-bottom:54px}.lg.fine{margin:60px 0 0}
+.pg.senza{justify-content:center}.pg.senza .oc{position:absolute;left:92px;top:104px}.pg.senza h2{font-size:${Math.round(fs * 1.28)}px!important}.pg.senza p{font-size:54px;margin-top:40px}.pg.senza li{font-size:50px}.pg.senza li i{margin-top:25px}.pg.senza ul{gap:30px;margin-top:44px}.pg.senza .nt{font-size:34px}
+.pd{position:absolute;left:92px;right:92px;bottom:64px;display:flex;justify-content:space-between;font-size:25px;font-weight:600}
+</style></head><body>${macchia}<div class="pg${senza ? ' senza' : ''}">${dentro}</div>${piede}</body></html>`;
+}
+
 // una slide → pagina HTML completa (le foto e il logo sono segnaposto che il motore sostituisce con i file veri)
 export function slideHTML({ slide, i, totale, stile, logo, profilo, tema, firma, storia, alto }) {
   const T = tavolozza(stile);
   const tm = TEMI[tema] ? tema : 'pulito', TM = TEMI[tm];
+  if (tm === 'notizie' && !storia) return slideNotizie({ slide, i, totale, T, logo, firma, alto });
   const accentoVero = T.accento;
   if (tm === 'notte' || tm === 'lusso') T.chiaro = T.scuro;
   if (tm === 'gradiente') { T.chiaro = accentoVero; T.accento = suColore(accentoVero) === '#FFFFFF' ? '#FFFFFF' : T.scuro; }
@@ -302,7 +364,8 @@ export async function preparaImpaginazione(env, P) {
   const slide = [];
   for (const x of (Ct.post || []).filter((y) => y.stato === 'approvato')) {
     const temaStile = (st.temi_lavoro?.length ? st.temi_lavoro[(Math.max(1, Number(x.n) || 1) - 1 + P.id) % st.temi_lavoro.length] : st.tema_lavoro) || (() => { try { return JSON.parse(C?.stile_post || 'null')?.tema || null; } catch (eAtt) { if (/ATTESA_CERVELLO/.test(String(eAtt?.message || eAtt))) throw eAtt; return null; } })(); // lo stile fissato da Johnny con un'immagine d'esempio vince sulla rotazione
-    const tema = scegliTema(temaStile || x.tema, temaStile || x.tema_fisso ? [] : usati, { ...st, nicchia: P.nicchia }, P.id * 5 + Number(x.n || 0) * 3);
+    const fissoCar = (x.slide || []).length > 1 && TEMI[cfg.TEMA_CAROSELLI || 'notizie'] ? (cfg.TEMA_CAROSELLI || 'notizie') : null; // i caroselli hanno UN modello di casa (Johnny, 1 dic 2026)
+    const tema = fissoCar || scegliTema(temaStile || x.tema, temaStile || x.tema_fisso ? [] : usati, { ...st, nicchia: P.nicchia }, P.id * 5 + Number(x.n || 0) * 3);
     if (x.tema !== tema || !x.tema_fisso) { x.tema = tema; x.tema_fisso = true; cambiato = true; }
     usati.push(tema);
     const S = (x.slide || []).map((s) => ({ ...s }));
