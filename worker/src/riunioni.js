@@ -212,7 +212,7 @@ Rispondi SOLO JSON: {"chiara": true|false, "domande": ["...", "..."], "capito": 
       const testa = String(R.richiesta || '').split('\n')[0].replace(/^Cliente: [^.]*\.\s*/, '').replace(/^\d+[^:]*?\bsu\s+/i, '');
       const parole = testa.split(/[^\p{L}\d]+/u).filter((w) => w.length > 3 && !/^(campagna|promuovere|contenuti|post|reel|caroselli|storie|ogni|deve|sulla|sulle|della|delle|degli|nella|nelle|questo|questa|anche|tutto)$/i.test(w));
       const q = [parole.slice(0, 3).join(' '), parole.slice(1, 4).join(' ')].filter(Boolean);
-      if (q.length && cfg.YOUTUBE_API_KEY) shorts = ((await S2.youtube(cfg, q, 10)).video || []).sort((a, b) => b.views - a.views).slice(0, 12);
+      if (q.length && cfg.YOUTUBE_API_KEY) shorts = ((await S2.youtube(cfg, q, 10)).video || []).sort((a, b) => S2.punteggio(b) - S2.punteggio(a)).slice(0, 12);
     } catch (_) { if (/ATTESA_CERVELLO/.test(String(_?.message || _))) throw _;}
     const { out: st, fonti } = await claudeWeb(cfg, `Sei Sofia, ricercatrice di AGENZIA MOMENTO AI. Prima della riunione studi l'argomento che Johnny ha dato, per contenuti social che devono FAR CRESCERE I FOLLOWER della pagina.
 Studia l'argomento A TUTTO CAMPO, non solo i problemi: novità e notizie recenti, tendenze, studi e report di settore, dati, come funziona davvero, strumenti e tecniche, confronti, errori comuni, miti da smontare, curiosità che pochi conoscono, casi ed esempi reali, e anche i problemi e le domande che le persone hanno (forum, domande frequenti, ricerche più comuni).

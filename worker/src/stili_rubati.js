@@ -102,7 +102,7 @@ export async function riempiStili(env) {
   let scelto = null;
   for (const s of SETTORI_STILE) { const v = await stileRubato(env, s.k); if (!v) { scelto = s; break; } if (!scelto || new Date(v.quando) < new Date(scelto._q || 9e15)) scelto = { ...s, _q: v.quando }; }
   if (!scelto || (scelto._q && Date.now() - new Date(scelto._q).getTime() < 45 * 86400e3)) return;
-  const video = ((await S.youtube(cfg, scelto.q, 10).catch(__att(() => ({ video: [] })))).video || []).filter((v) => v.durata && v.durata <= 90).sort((a, b) => b.views - a.views).slice(0, 3);
+  const video = ((await S.youtube(cfg, scelto.q, 10).catch(__att(() => ({ video: [] })))).video || []).filter((v) => v.durata && v.durata <= 90).sort((a, b) => S.punteggio(b) - S.punteggio(a)).slice(0, 3);
   const analisi = [], fonti = [];
   for (const v of video) { try { const a = await S.guardaYoutube(cfg, v.url, GUARDA); if (a && typeof a === 'object') { analisi.push({ ...a, _views: v.views }); fonti.push(v.url); } } catch (_) { if (/ATTESA_CERVELLO/.test(String(_?.message || _))) throw _;} }
   const voce = analisi.length ? await salva(env, cfg, scelto.k, analisi, fonti) : null;

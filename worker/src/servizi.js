@@ -381,7 +381,7 @@ export async function youtube(cfg, queries, perQuery = 15, opz = {}) {
 export async function youtubeDettagli(cfg, ids, durataMax = 9999) {
   const out = [];
   for (let i = 0; i < ids.length; i += 50) {
-    const u = `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=${ids.slice(i, i + 50).join(',')}&key=${cfg.YOUTUBE_API_KEY}`;
+    const u = `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails,status&id=${ids.slice(i, i + 50).join(',')}&key=${cfg.YOUTUBE_API_KEY}`;
     const r = await richiesta(u);
     if (r.status !== 200) continue;
     for (const v of (await r.json()).items || []) {
@@ -392,6 +392,7 @@ export async function youtubeDettagli(cfg, ids, durataMax = 9999) {
         piattaforma: 'youtube', id: v.id, url: `https://www.youtube.com/watch?v=${v.id}`, video_url: null,
         titolo: sn.title || '', autore: sn.channelTitle || '', views: +st.viewCount || 0, likes: +st.likeCount || 0,
         commenti: +st.commentCount || 0, condivisioni: 0, durata, data: sn.publishedAt || '', canale: sn.channelId || '',
+        categoria: sn.categoryId || '', bambini: !!v.status?.madeForKids, senza_like: st.likeCount === undefined,
       });
     }
   }
@@ -406,7 +407,7 @@ export async function youtubeDettagli(cfg, ids, durataMax = 9999) {
     for (const c of (await r.json()).items || []) iscritti.set(c.id, c.statistics?.hiddenSubscriberCount ? 0 : +c.statistics?.subscriberCount || 0);
   }
   for (const v of out) v.iscritti = iscritti.get(v.canale) || 0;
-  return out.filter((v) => v.iscritti >= minimo);
+  return out.filter((v) => v.iscritti >= minimo).filter((v) => modelloValido(cfg, v));
 }
 
 // ------------------------------------------------------------------ Apify (TikTok / Instagram)
@@ -529,11 +530,28 @@ export async function linkDiretti(cfg, links) {
   return { video: out.map((v) => ({ ...v, scelto_da_johnny: true })), nota: out.nota };
 }
 
+// UN VIDEO DA PRENDERE A MODELLO (Johnny, 2 dic 2026: "trovi lo Short di turno che fa schifo e lo prendi come esempio"). Prima bastava
+// comparire nella ricerca: ora deve essere andato DAVVERO bene (tante visualizzazioni e gente che ha messo like) e non essere roba
+// che non insegna niente sul montaggio di un reel (videogiochi, musica, cartoni, comicità, video per bambini, raccolte, meme).
+const ROBA_INUTILE = /compilation|compilat|\bmeme|funny|prank|gameplay|fortnite|minecraft|roblox|cartoon|cartoni|asmr|satisfying|lyrics|karaoke|trailer|full (movie|episode)|\bedit\b.*(anime|football|calcio)|#anime|tik ?tok mashup/i;
+export function modelloValido(cfg, v) {
+  if (v.piattaforma !== 'youtube' || v.scelto_da_johnny) return true;
+  if (v.bambini || ['1', '10', '20', '23'].includes(String(v.categoria || ''))) return false; // film e animazione, musica, videogiochi, comicità
+  if (ROBA_INUTILE.test(v.titolo || '')) return false;
+  if ((v.durata || 0) < 8) return false; // sotto gli 8 secondi è una gag, non un montaggio
+  if ((v.views || 0) < (Number(cfg?.VISTE_MIN ?? 100000) || 0)) return false;
+  if (!v.senza_like && v.views && (v.likes || 0) / v.views < 0.01) return false; // visto ma non piaciuto: spinto, non virale
+  return true;
+}
+
+// Il voto di un riferimento: quanto è andato OLTRE il solito del suo canale (visualizzazioni rispetto agli iscritti) conta più dei numeri
+// assoluti, perché è quello che dice "questo video ha funzionato", insieme a quanta gente ha reagito.
 export function punteggio(v) {
   if (!v.views && v.ordine_web !== undefined) return 10 - v.ordine_web * 0.1;
   const views = Math.max(v.views || 0, 1);
   const coinv = ((v.likes || 0) + 2 * (v.commenti || 0) + 3 * (v.condivisioni || 0)) / views;
-  return Math.round((Math.log10(views + 1) + Math.min(coinv, 0.3) * 10) * 1000) / 1000;
+  const oltre = v.iscritti ? Math.min(2, Math.log10(1 + views / v.iscritti)) : 0; // 10 volte gli iscritti = +1, 100 volte = +2
+  return Math.round((Math.log10(views + 1) + oltre * 2 + Math.min(coinv, 0.3) * 10) * 1000) / 1000;
 }
 
 // ------------------------------------------------------------------ pCloud (link pubblico della cartella)
