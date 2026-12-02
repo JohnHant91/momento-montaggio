@@ -122,7 +122,7 @@ class TalkingHead(_Base):
         y = np.fromfile(raw, dtype=np.int16).astype(np.float32) / 32768.0
         if len(y) < 8000:
             return []
-        seg, info = TalkingHead._mod.transcribe(y, word_timestamps=True, vad_filter=True, language=self.p.get("lingua") or None)
+        seg, info = TalkingHead._mod.transcribe(y, word_timestamps=True, vad_filter=True, language=self.p.get("lingua") or "it")
         out = []
         for x in seg:
             for w in x.words or []:
@@ -893,7 +893,7 @@ class SplitGrafico(TalkingHead):
             # Parole GIGANTI dietro la persona solo "a momenti", seguendo il parlato: la prima frase (gancio) e le frasi con
             # una parola evidenziata dal Regista (se non ne ha indicate, le frasi piene da >=4 parole), mai due attaccate
             # (almeno 2 s di stacco). I sottotitoli piccoli sul petto restano invece su tutte le righe (leggibilità senza audio).
-            forte = (n == 0) or (any(parole[i]["k"] for i in idx) if evid else len(idx) >= 4)
+            forte = (n == 0) or any(parole[i]["k"] for i in idx)  # gancio + parole EVIDENZIATE dal Regista, mai a caso
             big = bool(forte and da - ultima_big >= 2.0)
             if big:
                 ultima_big = a
