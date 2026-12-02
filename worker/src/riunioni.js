@@ -166,15 +166,14 @@ COSA DEVI SAPERE per non sbagliare (se nella richiesta c'è già, NON chiederlo)
 REGOLE: fai una domanda SOLO se la risposta cambia davvero il lavoro e non si può dedurre con buon senso dalla richiesta. Al massimo 3 domande, brevi, in italiano semplice, una cosa per domanda, con un esempio di risposta tra parentesi quando aiuta. Niente domande su dettagli che puoi decidere tu (font, colori, orari di pubblicazione). Se la richiesta è chiara non fare domande.
 Rispondi SOLO JSON: {"chiara": true|false, "domande": ["...", "..."], "capito": "in una riga, cosa hai capito che vuole Johnny"}`, { maxTokens: 500 });
     const dd = (Array.isArray(q?.domande) ? q.domande : []).map((x) => String(x || '').trim()).filter((x) => x.length > 6).slice(0, 3);
-    // Johnny non vuole essere bloccato dalle domande (la UI non ha dove rispondere): l'agenzia NON si ferma mai.
-    // Se ci sono dubbi, decide da sola con buon senso, lo scrive nelle proposte e avvisa Johnny; lui corregge in "Tocca a te".
-    R.domande = JSON.stringify({ domande: dd, capito: String(q?.capito || '').slice(0, 300), risposte: null });
     if (dd.length) {
-      R.richiesta = (String(R.richiesta || '') + `\n\nPUNTI CHE JOHNNY NON HA SPECIFICATO — DECIDI TU CON BUON SENSO E SCRIVI NELLE PROPOSTE COSA HAI SUPPOSTO:\n${dd.map((x) => '- ' + x).join('\n')}`).slice(0, 9000);
-      await inviaPush(env, '🧠 Procedo da solo', `"${String(R.titolo || R.richiesta || '').slice(0, 50)}": decido io ${dd.length === 1 ? 'un punto' : dd.length + ' punti'} e ti porto tutto da approvare`, `#/riunione/${R.id}`).catch(__att(() => 0));
-      await log(env, null, 'capo', `🧠 richiesta #${R.id}: ${dd.length} punti non specificati, l'agenzia decide da sola e avvisa Johnny`).catch(__att(() => 0));
+      await run(env, "UPDATE riunioni SET stato='domande', domande=?, errore=NULL, blocco_fino=NULL, aggiornato=? WHERE id=?", JSON.stringify({ domande: dd, capito: String(q?.capito || '').slice(0, 300), risposte: null }), ora(), R.id);
+      await inviaPush(env, '❓ Claude ha ' + (dd.length === 1 ? 'una domanda' : dd.length + ' domande'), `Prima di partire con "${String(R.richiesta || '').slice(0, 60)}": ${dd[0].slice(0, 80)}`, `#/riunione/${R.id}`).catch(__att(() => 0));
+      await log(env, null, 'capo', `❓ richiesta #${R.id}: Claude chiede ${dd.length === 1 ? 'una cosa' : dd.length + ' cose'} a Johnny prima di partire`).catch(__att(() => 0));
+      return;
     }
-    await run(env, 'UPDATE riunioni SET domande=?, richiesta=? WHERE id=?', R.domande, R.richiesta, R.id);
+    R.domande = JSON.stringify({ domande: [], capito: String(q?.capito || '').slice(0, 300), risposte: [] });
+    await run(env, 'UPDATE riunioni SET domande=? WHERE id=?', R.domande, R.id);
   }
   const clienti = await all(env, 'SELECT id, nome, nicchia, (scheda IS NOT NULL) AS ha_scheda FROM clienti ORDER BY nome');
   const C = R.cliente_id ? await cliente(env, R.cliente_id) : null;
