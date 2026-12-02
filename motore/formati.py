@@ -1026,7 +1026,7 @@ class SplitGrafico(TalkingHead):
                  "ritaglio": os.path.basename(rit) if rit else None,
                  "finale": (P.get("finale") or "bianco").lower(),  # chiusura con dissolvenza (bianco di base), mai troncata
                  "riquadro": "box" if P.get("riquadro") == "box" else "pieno",
-                 "adesivi": self.adesivi(parole)}
+                 "adesivi": []}  # niente adesivi (fuoco, stella...): capitavano a caso sulle parole e non c'entravano col contenuto
         pj = os.path.join(self.tmp, "split.json")
         with open(pj, "w") as f:
             json.dump(props, f, ensure_ascii=False)
