@@ -214,50 +214,39 @@ Rispondi SOLO JSON:
   await log(env, null, 'idee', `💡 10 idee su "${A.argomento.slice(0, 60)}": Nora ha scelto le ${nuovi.length} migliori e ne ha scritto il copione, le altre ${lista.length - nuovi.length} restano in riserva`);
 }
 
-// ------------------------------------------------------------------ 4. avatar HeyGen
-async function heygen(cfg, metodo, percorso, corpo) {
-  // HeyGen usa i crediti PREPAGATI di Johnny (non nuova spesa API), quindi resta attivo anche in zero spesa.
-  // Per spegnerlo del tutto si imposta HEYGEN_OFF = si.
-  if (cfg.HEYGEN_OFF === 'si' && metodo !== 'GET') throw new Error('HeyGen spento (HEYGEN_OFF = si in Impostazioni). I video con avatar usano i crediti prepagati: togli HEYGEN_OFF per riaccenderlo');
-  const r = await S.richiesta('https://api.heygen.com' + percorso, { method: metodo, headers: { 'x-api-key': cfg.HEYGEN_API_KEY, 'content-type': 'application/json', accept: 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined }, 2);
-  const t = await r.text();
-  let d; try { d = JSON.parse(t); } catch (eAtt) { if (/ATTESA_CERVELLO/.test(String(eAtt?.message || eAtt))) throw eAtt; d = {}; }
-  if (r.status >= 300 || d.error) throw new Error(`HeyGen ${r.status}: ${JSON.stringify(d.error || t).slice(0, 300)}`);
-  return d.data || d;
-}
-
+// ------------------------------------------------------------------ 4. avatar: lo genera il CERVELLO con il suo MCP HeyGen (niente API/chiave nel worker)
 async function faseAvatar(env, cfg, A) {
   const video = J(A.video, []) || [];
   const copioni = J(A.copioni, []).filter((c) => c.stato === 'approvato');
-  if (!cfg.HEYGEN_API_KEY) {
-    if (A.stato !== 'attende_avatar') {
-      await run(env, "UPDATE avatar_piani SET stato='attende_avatar', blocco_fino=NULL, aggiornato=? WHERE id=?", ora(), A.id);
-      await log(env, null, 'avatar', `🎭 ${copioni.length} copioni approvati: per generarli da sola mi serve la chiave HeyGen (Impostazioni). Intanto puoi chiederlo a Claude in chat`, 'warn');
-    }
-    return;
-  }
-  let cambiato = false;
+  let cambiato = false, inAttesa = false;
   for (const c of copioni) {
     let v = video.find((x) => x.n === c.n);
-    if (!v) {
-      const d = await heygen(cfg, 'POST', '/v3/videos', {
-        type: 'avatar', title: `IG Johnny · ${c.titolo}`.slice(0, 90),
-        avatar_id: cfg.HEYGEN_AVATAR, voice_id: cfg.HEYGEN_VOCE, script: c.testo,
-        // engine nativo del digital twin: usa i crediti del piano. L'Avatar IV di default della v3 è premium e dà 402 insufficient_credit.
-        engine: { type: 'avatar_iii' }, resolution: '720p', aspect_ratio: '9:16',
-      });
-      v = { n: c.n, video_id: d.video_id || d.id, stato: 'in_corso' };
-      video.push(v); cambiato = true;
-      await log(env, null, 'avatar', `🎭 genero il reel ${c.n} "${c.titolo}" con il tuo avatar`);
-    } else if (v.stato === 'in_corso' && v.video_id) {
-      const d = await heygen(cfg, 'GET', '/v3/videos/' + encodeURIComponent(v.video_id));
-      if (d.status === 'completed' && d.video_url) { Object.assign(v, { stato: 'fatto', url: d.video_url, durata: d.duration || null }); cambiato = true; await registra(cfg, 'heygen', 'avatar', { secondi: d.duration || 0 }, ((d.duration || 0) / 60) * (Number(cfg.HEYGEN_DOLLARI_MINUTO) || 0.6)); await log(env, null, 'avatar', `✅ reel ${c.n} generato (${Math.round(d.duration || 0)} s)`); }
-      if (d.status === 'failed') { Object.assign(v, { stato: 'errore', errore: JSON.stringify(d.error || '').slice(0, 200) }); cambiato = true; await log(env, null, 'avatar', `❌ reel ${c.n}: ${v.errore}`, 'errore'); }
+    if (v && v.stato !== 'in_corso') continue; // già fatto o già in errore
+    // il video con l'avatar lo genera il cervello (sessione Claude con l'MCP HeyGen collegato, account di Johnny): restituisce l'URL del video finito
+    const messaggio = JSON.stringify({ avatar_id: cfg.HEYGEN_AVATAR, voice_id: cfg.HEYGEN_VOCE, script: c.testo, title: `IG Johnny ${A.id}-${c.n}` });
+    let res;
+    try {
+      res = await S.cervello(cfg, 'heygen', "Generi un reel verticale (9:16) con l'avatar HeyGen di Johnny e restituisci l'URL del video finito.", messaggio, [], true);
+    } catch (e) {
+      if (/ATTESA_CERVELLO/.test(String(e?.message || e))) { inAttesa = true; continue; }
+      throw e;
+    }
+    const url = res && res.url, durata = (res && (res.durata ?? res.duration)) || null, errore = (res && res.errore) || (url ? null : 'HeyGen senza URL');
+    if (url) {
+      v ? Object.assign(v, { stato: 'fatto', url, durata }) : video.push({ n: c.n, stato: 'fatto', url, durata });
+      cambiato = true;
+      await registra(cfg, 'heygen', 'avatar', { secondi: durata || 0 }, ((durata || 0) / 60) * (Number(cfg.HEYGEN_DOLLARI_MINUTO) || 0.6)); // crediti HeyGen (prepagati), tracciati nei consumi
+      await log(env, null, 'avatar', `✅ reel ${c.n} "${c.titolo}" generato (avatar)`);
+    } else {
+      v ? Object.assign(v, { stato: 'errore', errore: String(errore).slice(0, 200) }) : video.push({ n: c.n, stato: 'errore', errore: String(errore).slice(0, 200) });
+      cambiato = true;
+      await log(env, null, 'avatar', `❌ reel ${c.n}: ${errore}`, 'errore');
     }
   }
   const tutti = copioni.every((c) => video.some((x) => x.n === c.n && x.stato !== 'in_corso'));
   await run(env, 'UPDATE avatar_piani SET video=?, fase=?, stato=?, blocco_fino=?, aggiornato=? WHERE id=?', JSON.stringify(video), tutti ? 'montaggio' : 'avatar', 'in_corso',
     tutti ? null : new Date(Date.now() + 60e3).toISOString(), ora(), A.id);
+  if (inAttesa && !tutti) throw new Error('ATTESA_CERVELLO: video avatar in coda al cervello');
   return cambiato;
 }
 

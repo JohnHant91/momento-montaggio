@@ -126,10 +126,10 @@ sblocca('avatar_piani'); await cron();
 r = await chiama('/api/avatar/' + aid); ok(r.j.stato === 'da_approvare' && r.j.copioni.length === 3, 'Nora: 3 copioni da approvare');
 r = await chiama('/api/avatar/' + aid + '/approva', { method: 'POST', body: { n: [1, 3], modifiche: { 3: 'testo modificato da Johnny' } } }); ok(r.status === 200, 'approvo 2 copioni, uno modificato');
 sblocca('avatar_piani'); await cron();
-r = await chiama('/api/avatar/' + aid); ok(r.j.stato === 'attende_avatar', 'senza chiave HeyGen aspetta (e lo dice)');
-env.HEYGEN_API_KEY = 'hg-finta'; sblocca('avatar_piani'); await cron();
-ok(stato.heygen.length === 2 && stato.heygen[1].script === 'testo modificato da Johnny', 'Ava: 2 video chiesti a HeyGen con il testo approvato');
-ok(stato.heygen[0].avatar_id === '789cba3ed8ce45e98b0695720f3b8966', 'usa il tuo avatar');
+let hg = env.DB._db.prepare("SELECT chiave, messaggio FROM cervello WHERE tipo='heygen' AND stato='attesa'").all();
+ok(hg.length === 2 && hg.some((x) => JSON.parse(x.messaggio).script === 'testo modificato da Johnny'), 'Ava: 2 video avatar chiesti al cervello (MCP HeyGen), col testo approvato');
+ok(hg.every((x) => JSON.parse(x.messaggio).avatar_id === '789cba3ed8ce45e98b0695720f3b8966'), 'usa il tuo avatar');
+for (const x of hg) env.DB._db.prepare("UPDATE cervello SET stato='fatto', risposta=? WHERE chiave=?").run(JSON.stringify({ url: 'https://heygen.example/' + x.chiave + '.mp4', durata: 58 }), x.chiave);
 sblocca('avatar_piani'); await cron();
 r = await chiama('/api/avatar/' + aid); ok(r.j.fase === 'montaggio' && r.j.video.every((v) => v.stato === 'fatto'), 'video pronti');
 sblocca('avatar_piani'); await cron();
@@ -147,7 +147,7 @@ r = await chiama('/api/avatar/' + aid); ok(r.j.stato === 'da_approvare' && r.j.c
 r = await chiama('/api/avatar/' + aid + '/approva', { method: 'POST', body: { n: [4] } }); ok(r.status === 200, 'approvo il nuovo');
 r = await chiama('/api/avatar/' + aid); ok(r.j.copioni.filter((c) => c.stato === 'approvato').length === 3, 'i copioni già fatti restano approvati');
 sblocca('avatar_piani'); await cron();
-ok(stato.heygen.length === 3, 'HeyGen genera solo il nuovo');
+ok(env.DB._db.prepare("SELECT count(*) AS n FROM cervello WHERE tipo='heygen'").get().n === 3, 'il cervello genera solo il nuovo (3 richieste heygen in tutto)');
 r = await chiama('/api/avatar/' + aid + '/video', { method: 'POST', body: { video: [{ n: 1, url: 'https://altro.example/x.mp4' }] } }); ok(r.status === 200, 'si possono anche passare video generati fuori (Claude in chat)');
 
 console.log('\n13) "per il mio profilo personale" → parte tutto, poi Instagram');
@@ -188,6 +188,7 @@ ok(r.status === 200 && r.j.totale.chiamate > 5 && r.j.totale.costo > 0, 'le chia
 const aree = r.j.aree.map((a) => a.area);
 ok(['reel', 'riunioni', 'uffici', 'profilo'].every((a) => aree.includes(a)), 'divise per area: ' + aree.join(', '));
 ok(r.j.agenti.some((a) => a.agente === 'capo') && r.j.agenti.some((a) => a.agente === 'ricerca'), 'divise per agente: ' + r.j.agenti.map((a) => a.agente).join(', '));
+ok(r.j.servizi.some((s) => s.servizio === 'heygen' && s.costo > 1.9), 'HeyGen contato a minuti di video');
 ok(r.j.servizi.some((s) => s.servizio === 'heygen' && s.costo > 1.9), 'HeyGen contato a minuti di video');
 ok(r.j.reel.length >= 1 && r.j.profilo.length >= 1, 'costo per reel e per argomento del profilo');
 ok(Math.abs(r.j.fissi_totale - 5) < 0.01 && r.j.proiezione_mese >= 5, 'costi fissi e previsione del mese');
