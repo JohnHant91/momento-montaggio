@@ -272,6 +272,21 @@ export default {
       }
     }
 
+    if (url.pathname === "/profilo" && request.method === "GET") {
+      // i contenuti pubblici più recenti di un profilo Business/Creator scelto da Johnny come modello (API ufficiale: business_discovery).
+      // Solo lettura. Danno like, commenti, visualizzazioni dei reel e l'immagine di copertina; il file video dei reel Meta non lo dà.
+      const u = String(url.searchParams.get("u") || "").replace(/^@/, "").trim().toLowerCase();
+      if (!/^[a-z0-9._]{1,30}$/.test(u)) return json({ errore: "nome del profilo non valido" }, 400);
+      const n = Math.min(30, Math.max(1, Number(url.searchParams.get("n")) || 15));
+      try {
+        const r = await graph(env, "GET", "v27.0/" + env.IG_USER_ID, { fields: `business_discovery.username(${u}){username,followers_count,media_count,media.limit(${n}){id,media_type,media_product_type,like_count,comments_count,view_count,permalink,timestamp,thumbnail_url,media_url,caption}}` });
+        const b = r.business_discovery || {};
+        return json({ profilo: b.username || u, follower: b.followers_count || 0, contenuti: b.media_count || 0, media: (b.media && b.media.data) || [] });
+      } catch (e) {
+        return json({ errore: String(e.message) }, 502);
+      }
+    }
+
     if (url.pathname === "/coda" && request.method === "GET") {
       return json(await listaCoda(env));
     }
