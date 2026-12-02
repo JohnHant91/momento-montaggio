@@ -509,6 +509,27 @@ export async function instagram(cfg, hashtags, perVoce = 15) {
   return { video: items.map(normInstagram).filter((v) => v.id && v._video && (!v.durata || v.durata <= cfg.DURATA_MAX)) };
 }
 
+// PROFILI MODELLO (Johnny, 2 dic 2026): invece della ricerca larga, i reel dei profili Instagram che sceglie lui. Lettura con l'API
+// ufficiale collegata al suo profilo (business_discovery, sola lettura): reel con visualizzazioni, like, commenti e copertina.
+export async function instagramProfili(cfg, profili, perProfilo = 15) {
+  const env = cfg._rec, out = [], note = [];
+  if (!env?.IG || !env?.IG_INTERNO_KEY) return { video: [], nota: 'profili modello: il collegamento Instagram non è configurato' };
+  for (const u of [...new Set(profili.map((x) => String(x).replace(/^@/, '').trim().toLowerCase()).filter(Boolean))].slice(0, 12)) {
+    try {
+      const r = await env.IG.fetch(`https://momento-instagram/profilo?u=${encodeURIComponent(u)}&n=${perProfilo}`, { headers: { 'x-admin-key': env.IG_INTERNO_KEY } });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || d.errore) { note.push(`@${u}: ${String(d.errore || r.status).slice(0, 120)}`); continue; }
+      for (const m of d.media || []) {
+        if (m.media_type !== 'VIDEO') continue; // solo reel: i caroselli non sono modelli di montaggio
+        out.push({ piattaforma: 'instagram', id: String(m.id), url: m.permalink || '', video_url: m.media_url || null, anteprima: m.thumbnail_url || null,
+          titolo: String(m.caption || '').replace(/\s+/g, ' ').slice(0, 200), autore: d.profilo || u, views: +m.view_count || 0, likes: +m.like_count || 0,
+          commenti: +m.comments_count || 0, condivisioni: 0, durata: 0, data: m.timestamp || '', iscritti: +d.follower || 0, profilo_modello: true });
+      }
+    } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; note.push(`@${u}: ${String(e.message || e).slice(0, 120)}`); }
+  }
+  return { video: out, nota: note.length ? 'profili modello non letti → ' + note.join(' · ') : null };
+}
+
 // link incollati da Johnny (YouTube / TikTok / Instagram)
 export async function linkDiretti(cfg, links) {
   const yt = [], tt = [], ig = [], altri = [];

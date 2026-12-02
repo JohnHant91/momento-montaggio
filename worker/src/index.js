@@ -12,7 +12,7 @@ import { apiAvatar, avanzaAvatar, firmaPubblica, instagram, annullaInstagram } f
 import { clientePerNome, schemaChiara } from './chiara.js';
 import { prossimoSlot, clienteDelReel, aggiornaInsight } from './calendario_chiara.js';
 import { apiConsumi } from './consumi.js';
-import { diagnosiGemini, youtube } from './servizi.js';
+import { diagnosiGemini, youtube, instagramProfili } from './servizi.js';
 import { apiPost, avanzaPost } from './post.js';
 import { motoreApi } from './motore.js';
 import { apiNotifiche, controllaApprovazioni, schemaNotifiche, SW, MANIFEST } from './notifiche.js';
@@ -601,6 +601,11 @@ const APP = {
   },
   async scheduled(evento, env, ctx) {
     await schema(env);
+    { // prova a comando del collegamento ai profili modello: si scrive il nome in PROVA_PROFILO_IG e l'esito finisce nel registro
+      const pv = await env.DB.prepare("DELETE FROM impostazioni WHERE chiave='PROVA_PROFILO_IG' RETURNING valore").first().catch(() => null);
+      if (pv?.valore) { const cfgPv = await configurazione(env); cfgPv._rec = cfgPv._rec || env; const r = await instagramProfili(cfgPv, [pv.valore], 6).catch((e) => ({ video: [], nota: String(e.message || e) }));
+        await log(env, null, 'scout_ig', `prova profilo @${pv.valore}: ${r.video.length} reel letti${r.video.length ? ' (' + r.video.slice(0, 3).map((v) => v.views + ' visualizzazioni, ' + v.likes + ' like' + (v.anteprima ? ', copertina sì' : ', copertina no')).join(' · ') + ')' : ''}${r.nota ? ' · ' + r.nota : ''}`).catch(() => 0); }
+    }
     await schemaPiani(env);
     await schemaAgenzia(env);
     await schemaNotifiche(env);

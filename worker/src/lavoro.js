@@ -242,10 +242,12 @@ async function faseRicerca(env, cfg, L) {
     await log(env, L.id, 'scout_ig', `cerco reel su Instagram (API ufficiale, 1 hashtag): #${(p.instagram_hashtag || [])[0] || '?'}`);
   }
   const solo = !!J(L.stile, null)?.solo_clip; // Johnny ha chiesto solo le sue clip: si studiano solo i suoi reel modello
+  const profiliM = String(cfg.PROFILI_MODELLO || '').split(/[,;\s]+/).filter(Boolean); // i profili Instagram che Johnny ha scelto come modelli
+  if (profiliM.length && !solo) await log(env, L.id, 'scout_ig', `leggo i reel dei tuoi profili modello: ${profiliM.map((u) => '@' + u.replace(/^@/, '')).join(' · ')}`);
   const esiti = await Promise.allSettled([
     solo ? [] : S.youtube(cfg, p.youtube_query || []),
     solo || !social ? [] : S.tiktok(cfg, p.tiktok_query || [], p.tiktok_hashtag || []),
-    solo || !social ? [] : S.instagram(cfg, p.instagram_hashtag || []),
+    solo ? [] : profiliM.length ? S.instagramProfili(cfg, profiliM) : !social ? [] : S.instagram(cfg, p.instagram_hashtag || []),
     S.linkDiretti(cfg, J(L.link_rif, [])),
   ]);
   const perFonte = {};
@@ -254,7 +256,7 @@ async function faseRicerca(env, cfg, L) {
     if (e.status === 'rejected') { await log(env, L.id, AG[i], `${nomi[i]}: ${e.reason?.message || e.reason}`, 'warn'); perFonte[nomi[i]] = []; continue; }
     const lista = Array.isArray(e.value) ? e.value : e.value.video;
     perFonte[nomi[i]] = lista;
-    if ((i === 1 || i === 2) && !social) continue; // Tea e Ines a riposo: la ricerca si fa su YouTube Shorts
+    if ((i === 1 || i === 2) && !social && !(i === 2 && profiliM.length)) continue; // Tea e Ines a riposo: la ricerca si fa su YouTube Shorts (Ines lavora se ci sono profili modello)
     if (i < 3 && J(L.stile, null)?.solo_clip) continue;
     if (e.value.nota) await log(env, L.id, AG[i], e.value.nota, 'warn');
     if (i < 3 || lista.length) await log(env, L.id, AG[i], i < 3 ? `trovati ${lista.length} video` : `i tuoi link: ${lista.length} video`);
@@ -262,6 +264,12 @@ async function faseRicerca(env, cfg, L) {
   // OCCHIO SUI MODELLI (Johnny, 2 dic 2026: "devono essere virali ma graficamente belli da vedere, non con semplici tagli").
   // I numeri dicono solo che un video è andato bene. Che sia MONTATO bene lo si vede: Claude guarda tre fotogrammi di ognuno dei dieci
   // candidati migliori e passano solo quelli con lavoro grafico vero. Nessun download del video: sono le anteprime pubbliche di YouTube.
+  if (profiliM.length && perFonte['Instagram'].length) { // i profili scelti da Johnny hanno la precedenza: la ricerca larga su YouTube resta solo di riserva
+    const forti = perFonte['Instagram'].map((v) => ({ ...v, punteggio: S.punteggio(v) })).sort((a, b) => b.punteggio - a.punteggio).slice(0, 12);
+    perFonte['Instagram'] = forti;
+    if (forti.length >= 3) perFonte['YouTube'] = [];
+    await log(env, L.id, 'scout_ig', `dai tuoi profili modello: ${forti.length} reel tra i più visti (${forti.slice(0, 4).map((v) => '@' + v.autore + ' ' + Math.round(v.views / 1000) + 'k').join(', ')})`).catch(__att(() => 0));
+  }
   if (S.zeroSpesa(cfg) && perFonte['YouTube'].length) {
     const kq = 'occhiorif:' + L.id + ':' + (p.youtube_query || []).join('|').slice(0, 200);
     let cand = J((await one(env, 'SELECT dati FROM cache_analisi WHERE chiave=? AND quando > ?', kq, new Date(Date.now() - 12 * 3600e3).toISOString()).catch(__att(() => null)))?.dati, null);
