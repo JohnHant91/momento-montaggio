@@ -216,7 +216,9 @@ Rispondi SOLO JSON:
 
 // ------------------------------------------------------------------ 4. avatar HeyGen
 async function heygen(cfg, metodo, percorso, corpo) {
-  if (S.zeroSpesa(cfg) && metodo !== 'GET') throw new Error('modalità zero spesa: HeyGen è spento (i video con avatar si pagano). Si riaccende con ZERO_SPESA = no in Impostazioni');
+  // HeyGen usa i crediti PREPAGATI di Johnny (non nuova spesa API), quindi resta attivo anche in zero spesa.
+  // Per spegnerlo del tutto si imposta HEYGEN_OFF = si.
+  if (cfg.HEYGEN_OFF === 'si' && metodo !== 'GET') throw new Error('HeyGen spento (HEYGEN_OFF = si in Impostazioni). I video con avatar usano i crediti prepagati: togli HEYGEN_OFF per riaccenderlo');
   const r = await S.richiesta('https://api.heygen.com' + percorso, { method: metodo, headers: { 'x-api-key': cfg.HEYGEN_API_KEY, 'content-type': 'application/json', accept: 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined }, 2);
   const t = await r.text();
   let d; try { d = JSON.parse(t); } catch (eAtt) { if (/ATTESA_CERVELLO/.test(String(eAtt?.message || eAtt))) throw eAtt; d = {}; }
