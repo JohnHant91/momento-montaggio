@@ -234,9 +234,11 @@ export default {
         // i segnali che decidono la distribuzione (Johnny, 2 dic 2026): visualizzazioni, tempo medio di visione dei reel e quanta
         // copertura arriva da chi NON segue. Ognuno in una richiesta a parte: se Instagram ne rifiuta uno, gli altri restano.
         const uno = async (params) => { try { return (await graph(env, "GET", `v27.0/${m.id}/insights`, params, io)).data || []; } catch (e) { return []; } };
-        for (const v of await uno({ metric: "views" })) x.visualizzazioni = v.values?.[0]?.value ?? v.total_value?.value ?? null;
-        if (tipo === "reel") for (const v of await uno({ metric: "ig_reels_avg_watch_time" })) x.visione_media_s = Math.round(((v.values?.[0]?.value ?? v.total_value?.value ?? 0) / 1000) * 10) / 10;
-        for (const v of await uno({ metric: "reach", breakdown: "follow_type" })) {
+        // shortcut: solo sui 7 contenuti più recenti (2 richieste l'uno), per restare sotto le 50 richieste a chiamata del piano gratuito di Cloudflare; con il piano a pagamento si può estendere a tutti
+        const recente = out.media.length < 7;
+        for (const v of recente ? await uno({ metric: tipo === "reel" ? "views,ig_reels_avg_watch_time" : "views" }) : []) { const n = v.values?.[0]?.value ?? v.total_value?.value ?? null;
+          if (v.name === "views") x.visualizzazioni = n; if (v.name === "ig_reels_avg_watch_time" && n != null) x.visione_media_s = Math.round((n / 1000) * 10) / 10; }
+        for (const v of recente ? await uno({ metric: "reach", breakdown: "follow_type" }) : []) {
           for (const r of v.total_value?.breakdowns?.[0]?.results || []) { const k = String(r.dimension_values?.[0] || ""); if (/NON_FOLLOWER/i.test(k)) x.da_non_follower = r.value; else if (/FOLLOWER/i.test(k)) x.da_follower = r.value; }
         }
         out.media.push(x);
