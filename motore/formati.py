@@ -893,9 +893,10 @@ class SplitGrafico(TalkingHead):
             # Parole GIGANTI dietro la persona solo "a momenti", seguendo il parlato: la prima frase (gancio) e le frasi con
             # una parola evidenziata dal Regista (se non ne ha indicate, le frasi piene da >=4 parole), mai due attaccate
             # (almeno 2 s di stacco). I sottotitoli piccoli sul petto restano invece su tutte le righe (leggibilità senza audio).
-            # il titolo GIGANTE dietro la testa compare SOLO sul gancio (prima frase): non deve ripetere i sottotitoli che
-            # stanno gia' in basso, ne' restare acceso per tutto il reel. Le mosse/sezioni le mostrano i badge e le grafiche hero.
-            big = bool(n == 0 and da < 3.0)
+            # il titolo GIGANTE dietro la testa compare sul GANCIO e sulle PAROLE CHIAVE evidenziate dal Regista, ma DOSATO:
+            # almeno 4,5 s tra un titolo e l'altro, cosi e' un accento sulle parole che contano e non un secondo sottotitolo.
+            forte = (n == 0) or any(parole[i]["k"] for i in idx)
+            big = bool(forte and da - ultima_big >= 4.5)
             if big:
                 ultima_big = a
             rr.append({"da": da, "a": a, "p": idx, "big": big})
