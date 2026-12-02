@@ -1,0 +1,14 @@
+# Legge SOLO l'ID AnyDesk del Mac (l'indirizzo per collegarsi, non la password) con il comando ufficiale, a richiesta di Johnny.
+name: id-anydesk-mac
+on:
+  workflow_dispatch:
+jobs:
+  id:
+    runs-on: [self-hosted, momento-mac]
+    timeout-minutes: 3
+    steps:
+      - name: ID AnyDesk
+        run: |
+          open -a AnyDesk || true; sleep 3
+          CLI="/Applications/AnyDesk.app/Contents/MacOS/AnyDesk"
+          [ -x "$CLI" ] && echo "ID=$("$CLI" --get-id 2>/dev/null)" || echo "AnyDesk CLI non trovato"
