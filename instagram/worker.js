@@ -70,6 +70,15 @@ async function creaContenitore(env, item) {
     params.video_url = item.media_url;
     params.share_to_feed = true;
     if (item.cover_url) params.cover_url = item.cover_url;
+    // musica nativa Instagram: il montatore sceglie un brano dall'Audio API e lo passa come audio_id.
+    // Il video va caricato SENZA musica nel file: la mette Instagram in pubblicazione (con licenza, attribuita).
+    if (item.audio_id) {
+      params.audio_configuration = JSON.stringify({
+        audio_id: String(item.audio_id),
+        audio_volume: item.audio_volume ?? 100,
+        video_volume: item.video_volume ?? 100,
+      });
+    }
   } else if (item.type === "story") {
     params.media_type = "STORIES";
     if (/\.(mp4|mov)(\?|$)/i.test(item.media_url)) params.video_url = item.media_url;
@@ -178,7 +187,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/") {
-      return json({ servizio: "momento-instagram", endpoint: ["GET /stato", "GET /conti", "GET /coda", "POST /coda (type: reel | image | story | carousel)", "DELETE /coda/:id", "POST /esegui"] });
+      return json({ servizio: "momento-instagram", endpoint: ["GET /stato", "GET /conti", "GET /coda", "GET /audio?q=", "POST /coda (type: reel | image | story | carousel)", "DELETE /coda/:id", "POST /esegui"] });
     }
     if (url.pathname === "/salute") {
       // ?ig_user_id=<numero> controlla un altro account collegato (es. Momento Produzione) con il suo token
@@ -192,6 +201,7 @@ export default {
       }
       // controllo dei permessi del token (solo su richiesta: /salute?permessi=1). Non mostra dati, solo sì/no.
       if (url.searchParams.has("permessi")) {
+        try { await graph(env, "GET", "v27.0/ig_audio", { audio_type: "music", user_id: io, q: "inspiring", limit: 1 }, io); out.audio = "ok"; } catch (e) { out.audio = "errore: " + e.message; }
         try { const pr = await graph(env, "GET", "me/permissions", {}, io); out.permessi = (pr.data || []).filter((x) => x.status === "granted").map((x) => x.permission); } catch (e) { out.permessi = `errore: ${e.message}`; }
         try { await graph(env, "GET", `${io}/insights`, { metric: "online_followers", period: "lifetime" }, io); out.insight_orari = "ok"; } catch (e) { out.insight_orari = `errore: ${e.message}`; }
         try { await graph(env, "GET", `${io}/insights`, { metric: "reach", period: "day" }, io); out.insight = "ok"; } catch (e) { out.insight = `errore: ${e.message}`; }
@@ -216,6 +226,21 @@ export default {
       }
       out.ultimo_controllo_token = await env.CODA.get("stato:token", "json");
       return json(out);
+    }
+
+    // AUDIO: cerca brani nel catalogo Instagram aperto alle API (solo brani autorizzati a terze parti). Solo lettura.
+    if (url.pathname === "/audio" && request.method === "GET") {
+      const io = conto(env, url.searchParams.get("ig_user_id"));
+      const q = String(url.searchParams.get("q") || "").trim();
+      const tipo = url.searchParams.get("tipo") === "original_sound" ? "original_sound" : "music";
+      const n = Math.min(30, Math.max(1, Number(url.searchParams.get("n")) || 15));
+      try {
+        const r = await graph(env, "GET", "v27.0/ig_audio", { audio_type: tipo, user_id: io, q: q || undefined, limit: n }, io);
+        const brani = (r.data || []).map((a) => ({ audio_id: a.audio_id, titolo: a.title, artista: a.display_artist, durata_ms: a.duration_in_ms, tipo: a.audio_type, per_ads: a.is_ads_eligible, anteprima: a.on_platform_audio_preview_link, copertina: a.cover_artwork_thumbnail_uri }));
+        return json({ cercato: q, tipo, trovati: brani.length, brani });
+      } catch (e) {
+        return json({ errore: String(e.message) }, 502);
+      }
     }
 
     // INSIGHT: gli ultimi contenuti con i loro numeri veri e le ore in cui i follower sono online. Solo lettura.
@@ -312,6 +337,7 @@ export default {
       if (isNaN(publish_at)) return json({ errore: "publish_at non valido (usa ISO, es. 2026-11-20T18:30:00+01:00)" }, 400);
       if (b.caption && b.caption.length > 2200) return json({ errore: "Didascalia oltre 2200 caratteri" }, 400);
       if (b.ig_user_id && !/^\d{5,25}$/.test(String(b.ig_user_id))) return json({ errore: "ig_user_id non valido" }, 400);
+      if (b.audio_id != null && !/^\d{5,25}$/.test(String(b.audio_id))) return json({ errore: "audio_id non valido (cercalo con GET /audio)" }, 400);
       const item = {
         id: crypto.randomUUID(),
         type,
@@ -321,6 +347,9 @@ export default {
         cover_url: b.cover_url,
         caption: b.caption || "",
         ai_generated: !!b.ai_generated,
+        audio_id: type === "reel" && b.audio_id ? String(b.audio_id) : undefined,
+        audio_volume: b.audio_volume,
+        video_volume: b.video_volume,
         publish_at: publish_at.toISOString(),
         stato: "programmato",
         creato_at: new Date().toISOString(),
