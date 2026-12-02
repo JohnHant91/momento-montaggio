@@ -1,0 +1,12 @@
+# Apre Supremo sul Mac di Johnny quando lo chiede lui (per collegarsi al Mac da remoto). Fa solo questo: nessun dato esce nei registri.
+name: apri-supremo-mac
+on:
+  workflow_dispatch:
+jobs:
+  apri:
+    runs-on: [self-hosted, momento-mac]
+    timeout-minutes: 3
+    steps:
+      - name: Apri Supremo
+        run: |
+          open -a Supremo && echo "Supremo aperto" || { ls /Applications | grep -i suprem || echo "Supremo non trovato in /Applications"; exit 1; }
