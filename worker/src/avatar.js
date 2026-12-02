@@ -243,7 +243,8 @@ async function faseAvatar(env, cfg, A) {
       const d = await heygen(cfg, 'POST', '/v3/videos', {
         type: 'avatar', title: `IG Johnny · ${c.titolo}`.slice(0, 90),
         avatar_id: cfg.HEYGEN_AVATAR, voice_id: cfg.HEYGEN_VOCE, script: c.testo,
-        resolution: '720p', aspect_ratio: '9:16',
+        // engine nativo del digital twin: usa i crediti del piano. L'Avatar IV di default della v3 è premium e dà 402 insufficient_credit.
+        engine: { type: 'avatar_iii' }, resolution: '720p', aspect_ratio: '9:16',
       });
       v = { n: c.n, video_id: d.video_id || d.id, stato: 'in_corso' };
       video.push(v); cambiato = true;
