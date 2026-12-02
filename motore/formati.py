@@ -116,7 +116,7 @@ class TalkingHead(_Base):
         """Parole (Whisper, con tempi) del tratto scelto dal Regista, sui tempi della clip."""
         from faster_whisper import WhisperModel
         if not hasattr(TalkingHead, "_mod"):
-            TalkingHead._mod = WhisperModel(os.environ.get("WHISPER_MODELLO", "small"), device="cpu", compute_type="int8")
+            TalkingHead._mod = WhisperModel(os.environ.get("WHISPER_MODELLO", "medium"), device="cpu", compute_type="int8")
         raw = os.path.join(self.tmp, f"voce_{s['_k']}.raw")
         self.ff(["-ss", f"{s['in']:.3f}", "-t", f"{s['durata']:.3f}", "-i", s["file"], "-vn", "-ac", "1", "-ar", "16000", "-f", "s16le", raw], "voce")
         y = np.fromfile(raw, dtype=np.int16).astype(np.float32) / 32768.0
