@@ -358,6 +358,8 @@ export function stileDelLavoro(testo) {
 }
 export async function eseguiPiano(env, out, testo, clienteId, origine = '', riunioneId = null) {
   let cid = Number(out.cliente_id) || clienteId || null;
+  const cfgSolo = await configurazione(env), soloMio = cfgSolo.SOLO_MIO !== 'no' && Number(cfgSolo.IG_CLIENTE_ID);
+  if (soloMio) cid = soloMio; // l'agenzia lavora solo sul profilo di Johnny: nessun altro cliente, nessun cliente nuovo
   if (!cid && out.nuovo_cliente?.nome) {
     const r = await one(env, 'INSERT INTO clienti (nome, nicchia, creato, aggiornato) VALUES (?,?,?,?) RETURNING id', String(out.nuovo_cliente.nome).slice(0, 120), String(out.nuovo_cliente.nicchia || ''), ora(), ora());
     cid = r.id;
@@ -630,6 +632,7 @@ export async function apiAgenzia(req, env, p, m, json) {
   if (p === '/api/clienti' && m === 'GET') return json(await all(env, "SELECT id, nome, nicchia, gest_id, dati_fissi, (scheda IS NOT NULL) AS ha_scheda, (json_extract(domande, '$.stato') IN ('da_fare','pronte')) AS ha_domande, aggiornato FROM clienti ORDER BY nome"));
   if (p === '/api/clienti' && m === 'POST') {
     const d = await corpo();
+    if ((await configurazione(env)).SOLO_MIO !== 'no') return json({ errore: "L'agenzia ora lavora solo sul tuo profilo Instagram: i clienti restano nel gestionale" }, 403);
     const nome = String(d.nome || '').trim();
     if (!nome) return json({ errore: 'scrivi il nome' }, 400);
     let gest = d.gest_id || null;

@@ -13,12 +13,15 @@ env.DB._db.prepare("INSERT OR REPLACE INTO impostazioni (chiave, valore) VALUES 
 env.DB._db.prepare("INSERT OR REPLACE INTO impostazioni (chiave, valore) VALUES ('TIKTOK_POST','si')").run(); // la suite copre anche la ricerca TikTok, che di base è spenta (attore a pagamento)
 env.DB._db.prepare("INSERT OR REPLACE INTO impostazioni (chiave, valore) VALUES ('RICERCA_SOCIAL','si')").run();
 env.DB._db.prepare("INSERT OR REPLACE INTO impostazioni (chiave, valore) VALUES ('ZERO_SPESA','no')").run();
+// di serie l'agenzia lavora SOLO sul profilo di Johnny: si verifica il blocco, poi la suite riapre i clienti per continuare a coprirne il codice
 env.DB._db.prepare("INSERT OR REPLACE INTO impostazioni (chiave, valore) VALUES ('REEL_DA_ARCHIVIO','si')").run(); // la suite copre anche la strada vecchia delle clip d'archivio // la suite prova i percorsi con Claude finto // la suite copre anche la ricerca su Instagram/TikTok, che di base è spenta (regola 5)
 r = await chiama('/api/stato'); ok(r.j.configurato === false, 'accesso ancora da creare');
 r = await chiama('/api/accedi', { method: 'POST', body: { email: 'johnny@prova.it', password: 'corta' } }); ok(r.status === 400, 'password troppo corta rifiutata al primo accesso');
 r = await chiama('/api/accedi', { method: 'POST', body: { email: 'johnny@prova.it', password: 'provaprova' } }); ok(r.status === 200 && /^[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/.test(r.j.codice_recupero || ''), 'primo accesso: email e password salvate, codice di recupero dato');
 const codice1 = r.j.codice_recupero;
 r = await chiama('/api/azienda'); ok(r.status === 200, 'dopo il primo accesso si entra');
+{ const rb = await chiama('/api/clienti', { method: 'POST', body: { nome: 'Cliente vietato' } }); ok(rb.status === 403, 'solo il profilo di Johnny: non si creano clienti); }
+env.DB._db.prepare("INSERT OR REPLACE INTO impostazioni (chiave, valore) VALUES ('SOLO_MIO','no')").run();
 r = await chiama('/api/esci');
 r = await chiama('/api/accedi', { method: 'POST', body: { email: 'johnny@prova.it', password: 'sbagliata1' } }); ok(r.status === 401, 'password errata rifiutata');
 r = await chiama('/api/accedi', { method: 'POST', body: { password: 'provaprova' } }); ok(r.status === 400, 'senza email rifiutato');

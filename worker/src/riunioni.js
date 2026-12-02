@@ -102,8 +102,9 @@ export async function chiediDirettrice(env, testo, clienteId) {
     await log(env, null, 'capo', `📱 profilo IG di Johnny: piano #${id}, ${prof.numero} reel su "${prof.argomento.slice(0, 60)}"`);
     return { risposta, avatar: id, incarichi: [] };
   }
+  const cfgS = await configurazione(env);
   const r = await one(env, `INSERT INTO riunioni (tipo, stato, richiesta, cliente_id, partecipanti, titolo, creato, aggiornato) VALUES ('richiesta','in_corso',?,?,?,?,?,?) RETURNING id`,
-    testo, clienteId || null, JSON.stringify(PER_RICHIESTA), testo.split('\n')[0].slice(0, 80), ora(), ora());
+    testo, (cfgS.SOLO_MIO !== 'no' && Number(cfgS.IG_CLIENTE_ID)) || clienteId || null, JSON.stringify(PER_RICHIESTA), testo.split('\n')[0].slice(0, 80), ora(), ora()); // solo il profilo di Johnny: ogni richiesta è sua
   const risposta = (await intermedie(env)) ? 'Ricevuto. Faccio la riunione operativa: tra un paio di minuti ti porto le 10 proposte e scegli tu.' : 'Ricevuto. Faccio la riunione con i capireparto, scelgo la proposta migliore e faccio partire gli uffici: ti avviso solo quando il lavoro è pronto da approvare.';
   await run(env, 'INSERT INTO chat (canale, ruolo, testo, quando) VALUES (?,?,?,?)', 'capo', 'assistant', risposta, ora());
   await log(env, null, 'capo', `📨 richiesta #${r.id} ai reparti: ${testo.slice(0, 80)}`);

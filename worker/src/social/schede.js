@@ -34,6 +34,7 @@ async function cartellaDi(env, nome) {
 }
 
 export async function clientiAgenzia(env) {
+  if ((await configurazione(env)).SOLO_MIO !== 'no') return [{ ...JOHNNY }]; // solo il profilo di Johnny: i clienti del gestionale non entrano più in agenzia
   const G = env.GEST ? await env.GEST.prepare("SELECT id, data FROM records WHERE store='clienti'").all().then((r) => r.results || []) : [];
   const out = [];
   for (const r of G) {
