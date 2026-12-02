@@ -301,9 +301,8 @@ export const Dietro: React.FC<DietroProps> = (P) => {
   const t = f / fps;
   const serif = SERIF[P.font?.titoli || ""] || SERIF["Instrument Serif"];
   const cy = Math.min(0.45, Math.max(0.2, P.volto?.cy ?? 0.3));
-  const scala = 1.0 + 0.06 * (t / Math.max(1, P.durata)); // lento push-in per tutto il video
-  const rk = P.righe.find((q) => t >= q.da && t < q.a && q.p.some((i) => P.parole[i]?.k));
-  const punch = rk ? 1 + 0.04 * spring({ frame: Math.round((t - rk.da) * fps), fps, config: molle.snappy }) : 1;
+  const scala = 1; // niente push-in: il video non deve avere zoom (il movimento lo danno i cambi di camera della multicam)
+  const punch = 1; // niente punch-zoom sulle parole chiave: video senza effetti di zoom
   const stileV: React.CSSProperties = { position: "absolute", inset: 0, width: 1080, height: 1920, objectFit: "cover" };
   const cin = P.stile !== "classico";
   const capitoli = P.scene.filter((s) => s.pieno && (P.stile === "classico" || s.tipo !== "riepilogo"));

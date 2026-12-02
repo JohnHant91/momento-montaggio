@@ -346,7 +346,7 @@ class TalkingHead(_Base):
                 w["t0"] = p["reel_da"] + (w["da"] - p["src_da"])
                 w["t1"] = p["reel_da"] + (w["a"] - p["src_da"])
         totale = t
-        if P.get("multicam") and (self.ZOOM != [1.0] or getattr(self, "NOME", "") == "parole_dietro"):
+        if (P.get("multicam") or getattr(self, "NOME", "") == "parole_dietro") and (self.ZOOM != [1.0] or getattr(self, "NOME", "") == "parole_dietro"):  # reel avatar: multicam sempre attiva
             self.avvisa("editor", "multicam: più camere virtuali dalla stessa ripresa, cambi con frustata sulle frasi")
             self.camere(tratti)
             if self.ZOOM != [1.0] and not P.get("cartelli"):
