@@ -131,8 +131,8 @@ globalThis.fetch = async (url, opts = {}) => {
   if (u.includes('pcloud.com/getpubthumblink')) return Response.json({ result: 0, hosts: ['thumb.pcloud.com'], path: '/t/' + new URL(u).searchParams.get('fileid') + '.jpg' });
   if (/cdninstagram\.com|tiktokcdn\.com|thumb\.pcloud\.com/.test(u)) return new Response(new Uint8Array([255, 216, 255, 1, 2, 3]), { headers: { 'content-type': 'image/jpeg' } });
   if (u.startsWith('https://export.canva.example/')) return new Response(new Uint8Array([137, 80, 78, 71, 1]), { headers: { 'content-type': 'image/png' } });
-  if (u.startsWith('https://api.heygen.com/v2/video/generate')) { const b = JSON.parse(opts.body); stato.heygen.push(b); return Response.json({ data: { video_id: 'vid' + stato.heygen.length } }); }
-  if (u.startsWith('https://api.heygen.com/v1/video_status.get')) return Response.json({ data: { status: 'completed', video_url: 'https://heygen.example/' + u.split('=')[1] + '.mp4', duration: 58 } });
+  if (u === 'https://api.heygen.com/v3/videos' && opts.method === 'POST') { const b = JSON.parse(opts.body); stato.heygen.push(b); return Response.json({ data: { video_id: 'vid' + stato.heygen.length } }); }
+  if (u.startsWith('https://api.heygen.com/v3/videos/')) return Response.json({ data: { status: 'completed', video_url: 'https://heygen.example/' + u.split('/v3/videos/')[1] + '.mp4', duration: 58 } });
   return new Response('{}', { status: 200 });
 };
 

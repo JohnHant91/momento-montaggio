@@ -240,15 +240,16 @@ async function faseAvatar(env, cfg, A) {
   for (const c of copioni) {
     let v = video.find((x) => x.n === c.n);
     if (!v) {
-      const d = await heygen(cfg, 'POST', '/v2/video/generate', {
-        title: `IG Johnny · ${c.titolo}`.slice(0, 90), dimension: { width: 720, height: 1280 },
-        video_inputs: [{ character: { type: 'avatar', avatar_id: cfg.HEYGEN_AVATAR, avatar_style: 'normal' }, voice: { type: 'text', input_text: c.testo, voice_id: cfg.HEYGEN_VOCE } }],
+      const d = await heygen(cfg, 'POST', '/v3/videos', {
+        type: 'avatar', title: `IG Johnny · ${c.titolo}`.slice(0, 90),
+        avatar_id: cfg.HEYGEN_AVATAR, voice_id: cfg.HEYGEN_VOCE, script: c.testo,
+        resolution: '720p', aspect_ratio: '9:16',
       });
-      v = { n: c.n, video_id: d.video_id, stato: 'in_corso' };
+      v = { n: c.n, video_id: d.video_id || d.id, stato: 'in_corso' };
       video.push(v); cambiato = true;
       await log(env, null, 'avatar', `🎭 genero il reel ${c.n} "${c.titolo}" con il tuo avatar`);
     } else if (v.stato === 'in_corso' && v.video_id) {
-      const d = await heygen(cfg, 'GET', '/v1/video_status.get?video_id=' + encodeURIComponent(v.video_id));
+      const d = await heygen(cfg, 'GET', '/v3/videos/' + encodeURIComponent(v.video_id));
       if (d.status === 'completed' && d.video_url) { Object.assign(v, { stato: 'fatto', url: d.video_url, durata: d.duration || null }); cambiato = true; await registra(cfg, 'heygen', 'avatar', { secondi: d.duration || 0 }, ((d.duration || 0) / 60) * (Number(cfg.HEYGEN_DOLLARI_MINUTO) || 0.6)); await log(env, null, 'avatar', `✅ reel ${c.n} generato (${Math.round(d.duration || 0)} s)`); }
       if (d.status === 'failed') { Object.assign(v, { stato: 'errore', errore: JSON.stringify(d.error || '').slice(0, 200) }); cambiato = true; await log(env, null, 'avatar', `❌ reel ${c.n}: ${v.errore}`, 'errore'); }
     }

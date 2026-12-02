@@ -128,8 +128,8 @@ r = await chiama('/api/avatar/' + aid + '/approva', { method: 'POST', body: { n:
 sblocca('avatar_piani'); await cron();
 r = await chiama('/api/avatar/' + aid); ok(r.j.stato === 'attende_avatar', 'senza chiave HeyGen aspetta (e lo dice)');
 env.HEYGEN_API_KEY = 'hg-finta'; sblocca('avatar_piani'); await cron();
-ok(stato.heygen.length === 2 && stato.heygen[1].video_inputs[0].voice.input_text === 'testo modificato da Johnny', 'Ava: 2 video chiesti a HeyGen con il testo approvato');
-ok(stato.heygen[0].video_inputs[0].character.avatar_id === '789cba3ed8ce45e98b0695720f3b8966', 'usa il tuo avatar');
+ok(stato.heygen.length === 2 && stato.heygen[1].script === 'testo modificato da Johnny', 'Ava: 2 video chiesti a HeyGen con il testo approvato');
+ok(stato.heygen[0].avatar_id === '789cba3ed8ce45e98b0695720f3b8966', 'usa il tuo avatar');
 sblocca('avatar_piani'); await cron();
 r = await chiama('/api/avatar/' + aid); ok(r.j.fase === 'montaggio' && r.j.video.every((v) => v.stato === 'fatto'), 'video pronti');
 sblocca('avatar_piani'); await cron();
