@@ -4,6 +4,7 @@
 import { J, all, one, ora, run, log } from './db.js';
 import * as S from './servizi.js';
 import { SKILL } from './skill_testi.js';
+import { INSTAGRAM_2026, DIAGNOSI_INSTAGRAM } from './regolamento.js';
 
 // lo schema si controlla UNA volta per istanza, non a ogni richiesta (erano decine di query in più per ogni pagina)
 let _fattoChiara;
@@ -36,6 +37,8 @@ export async function lineaCliente(env, cfg, C, forza = false) {
   if (ora_ && !forza) return ora_;
   const pubblicati = await all(env, "SELECT tipo, titolo FROM contenuti WHERE cliente_id=? AND stato IN ('programmato','pubblicato','approvato') ORDER BY id DESC LIMIT 20", C.id).catch(__att(() => []));
   const out = await S.claude(cfg, `Sei Chiara, social media manager di AGENZIA MOMENTO AI e capo del Social. Scrivi la LINEA EDITORIALE di un cliente: la usano Giulia (testi), Pietro (grafica, caroselli, copertine) e il comparto Video. Niente dati inventati: se non sai qualcosa, scrivilo in "da_chiedere".
+${INSTAGRAM_2026}
+${DIAGNOSI_INSTAGRAM}
 ===== SKILL: social-strategy =====
 ${(SKILL['social-strategy'] || '').slice(0, 4000)}`,
   `CLIENTE: ${C.nome}${C.nicchia ? ' · ' + C.nicchia : ''}

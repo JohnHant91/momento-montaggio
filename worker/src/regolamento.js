@@ -23,7 +23,25 @@ export const INSTAGRAM_2026 = `COME FUNZIONA INSTAGRAM OGGI (dati 2026):
 - Contano tempo di visione e salvataggi più dei like: gancio nei primi 2 secondi, niente intro, ogni secondo deve tenere.
 - Il "vero" batte il patinato: racconto, dietro le quinte, persone e momenti reali rendono più della pubblicità.
 - Caption con parole chiave di ricerca (cosa + dove: "shooting di Natale Castellabate"), pochi hashtag mirati.
-- Caroselli: copertina con promessa forte, 6-10 slide, ogni slide si guadagna lo swipe, ultima slide con chiamata all'azione.`;
+- Caroselli: copertina con promessa forte, 6-10 slide, ogni slide si guadagna lo swipe, ultima slide con chiamata all'azione.
+REGOLE DI DISTRIBUZIONE (dalle skill Instagram di Johnny, 2 dic 2026; sono le logiche dichiarate da Instagram, non garanzie di portata):
+- Ordine dei segnali: 1) invii in direct rispetto alla portata, 2) tempo di visione, tenuta ai 3 secondi, completamento e rivisioni (reel), 3) salvataggi e like rispetto alla portata (caroselli e post), 4) tempo di permanenza su slide e caption.
+- Due pubblici: chi NON segue (acquisizione: reel ed Esplora, temi ampi, ganci universali, valore da inoltrare) e chi segue già (fidelizzazione: caroselli approfonditi e storie, fiducia, casi veri, offerta). In un piano editoriale circa 60-70% dei contenuti per chi non segue e 30-40% per chi segue.
+- Piano editoriale: 3-4 pilastri, ognuno con un obiettivo (portata, autorevolezza, conversione). Per ogni idea: formato, pubblico (freddo o caldo), segnale che vuole muovere, angolo del racconto.
+- Reel: 0-3 secondi gancio visivo + testo a schermo + prima frase che apre una curiosità o rompe una convinzione; corpo senza preamboli con uno stimolo nuovo ogni 2-3 secondi; chiusura netta oppure ponte verso l'inizio (loop).
+- Carosello: copertina ad alto contrasto con promessa precisa o errore comune; UNA sola idea per slide e un micro-gancio a fine slide che spinge alla successiva; ultima slide riepilogo pratico da salvare o inoltrare.
+- Storie: sequenze di 3-5 riquadri con adesivi nativi (sondaggio, cursore, box domande) per ottenere risposte dirette.
+- Caption: prima riga magnetica, corpo che si scorre con l'occhio, parole chiave naturali per la ricerca interna, UN solo invito coerente con l'obiettivo (inoltra a..., salva, parola chiave in direct).
+- Penalizzano la distribuzione: loghi o filigrane di altre app, richieste di interazione forzate ("commenta SÌ"), promesse o affermazioni ingannevoli, hashtag inutili o ripetuti. Mai usarli.`;
+
+// Come si legge un contenuto o un profilo che non rende (dalla skill di analisi degli insight): si usa quando ci sono numeri veri.
+export const DIAGNOSI_INSTAGRAM = `LETTURA DEGLI INSIGHT (solo su numeri veri, mai inventati):
+- Portata bassa e quasi tutta da follower: il contenuto non esce verso chi non segue (gancio debole, tema troppo di nicchia, oppure un elemento penalizzato).
+- Portata alta ma crollo nei primi 3 secondi: gancio visivo o testuale che non tiene.
+- Buona tenuta ai 3 secondi e calo a metà: ritmo lento, nessuna rottura dello schema, promessa non mantenuta.
+- Tante visualizzazioni e pochi invii o salvataggi: contenuto passivo, manca utilità pratica o qualcosa in cui riconoscersi.
+- Profilo: chi arriva deve capire in 3 secondi cosa ci guadagna a seguire; parole chiave di ricerca nel nome e nella bio.
+- Esito: diagnosi principale, 3 cause, 3 correzioni da applicare al contenuto successivo.`;
 
 const SETTORI = [
   { chiavi: /fotograf|shooting|servizio fotografico|video ?maker|matrimon|sposi|evento|eventi/i, nome: 'Fotografia, video ed eventi',

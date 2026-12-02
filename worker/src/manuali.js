@@ -1,3 +1,4 @@
+import { INSTAGRAM_2026 } from './regolamento.js';
 // Manuali di reparto: regole e metodi estratti dalle skill "social-media-skills" caricate da Johnny
 // (short-form-video-script, reels-script, hook-writer, viral-reverse-engineering, caption-writer, instagram-seo,
 //  hashtag-strategy, instagram-reels-publishing, capcut, captions-and-clipping, ai-music-and-sound).
@@ -203,7 +204,9 @@ export const MANUALE_SPOT = `STILE "SPOT DI PRODOTTO" (il riferimento preferito 
 - Look "spot_contrasto" (neri profondi, colori naturali e ricchi). Nessun testo durante il video; tagli secchi (al massimo
   una dissolvenza verso la fine); finale al nero ("finale": "nero").`;
 
-export const MANUALE_COPIONI = `COME SCRIVO UN COPIONE DI REEL DA GIRARE (Nora)
+export const MANUALE_COPIONI = INSTAGRAM_2026 + `
+
+COME SCRIVO UN COPIONE DI REEL DA GIRARE (Nora)
 FORMATO "TALKING HEAD EDUCATIVO CON GRAFICHE" (quando Johnny lo chiede o per il suo profilo personale):
 - Set: busto seduto a una scrivania, camera fissa all'altezza degli occhi, luci colorate (gel magenta da un lato, blu
   dall'altro) su sfondo scuro materico, un oggetto brandizzato in campo (tazza), microfono a clip. Si gira in un'unica presa
