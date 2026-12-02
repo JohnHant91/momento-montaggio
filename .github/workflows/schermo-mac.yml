@@ -1,0 +1,25 @@
+# Fotografa lo schermo del Mac quando lo chiede Johnny. L'immagine esce SOLO cifrata con la chiave dello studio (il repository è pubblico).
+name: schermo-mac
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  foto:
+    runs-on: [self-hosted, momento-mac]
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fotografa e cifra
+        run: |
+          T="$(mktemp -d)"; open -a Supremo || true; sleep 3
+          screencapture -x "$T/s.png" && sips -Z 1800 "$T/s.png" >/dev/null
+          O="$(brew --prefix)/opt/openssl@3/bin/openssl"; [ -x "$O" ] || O=openssl
+          "$O" rand -out "$T/k.bin" 32
+          "$O" enc -aes-256-cbc -pbkdf2 -salt -in "$T/s.png" -out "$T/s.enc" -pass file:"$T/k.bin"
+          "$O" pkeyutl -encrypt -pubin -inkey motore/chiave_studio.pem -in "$T/k.bin" -out "$T/k.enc"
+          mkdir "$T/pub" && cp "$T/s.enc" "$T/k.enc" "$T/pub/" && date > "$T/pub/fatto.txt"
+          cd "$T/pub" && git init -q && git checkout -q -b schermo-mac && git add . \
+            && git -c user.name=motore -c user.email=motore@momento commit -qm schermo \
+            && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" schermo-mac
+          rm -rf "$T"
