@@ -216,14 +216,14 @@ class TalkingHead(_Base):
             # reel avatar: stacco SECCO (niente frustata/mosso laterale), una camera tiene almeno 4 s, e le distanze sono
             # ben diverse (larga / media / primo piano) cosi il cambio si VEDE.
             # shortcut: zoom fino a 1.4 anche su sorgente 720p (un filo morbido), togliere quando HeyGen esce a 1080p
-            giro, n, ultimo = [1.0, 1.25, 1.0, 1.4], 0, -9.0
+            giro, n, ultimo = [(1.0, 0.5), (1.25, 0.36), (1.0, 0.5), (1.25, 0.64), (1.4, 0.5)], 0, -9.0
             for k, p in enumerate(tratti):
                 if k and p["reel_da"] - ultimo >= 4.0:
                     n, ultimo = n + 1, p["reel_da"]
                 elif not k:
                     ultimo = p["reel_da"]
-                p["zoom"], p["fx"], p["whip"], p["flash"] = giro[n % len(giro)], 0.5, 0, False
-            self.report.append(f"multicam: {n + 1} stacchi secchi su 3 distanze, niente frustata")
+                (p["zoom"], p["fx"]), p["whip"], p["flash"] = giro[n % len(giro)], 0, False
+            self.report.append(f"multicam: {n + 1} stacchi secchi tra centro / destra / sinistra / primo piano, niente frustata")
             return
         for k, p in enumerate(tratti):
             nome, z, fx = self.CAMERE[k % len(self.CAMERE)] if k else self.CAMERE[0]
@@ -904,6 +904,11 @@ class SplitGrafico(TalkingHead):
         installa_grafiche(self.avvisa)
         parole, rr = [], []
         evid = {norm(x) for x in (P.get("evidenzia") or []) if norm(x)}
+        # il Regista a volte scrive i titoli giganti come grafiche {"tipo":"titolo","dati":{"dietro":"PAROLA"}}: sono parole
+        # chiave per il titolo dietro la testa, NON schedine (altrimenti escono cartellini minuscoli, tagliati e sovrapposti).
+        for g in P.get("grafiche") or []:
+            if g.get("tipo") == "titolo" and (g.get("dati") or {}).get("dietro"):
+                evid |= {norm(str(g.get("sulla_parola", "")).split(" ")[0]), norm(str(g["dati"].get("accento") or ""))} - {""}
         ultima_big = -9.0  # fine dell'ultimo titolo gigante: così i titoli non si accavallano e restano dosati
         for n, r in enumerate(righe):
             idx = []
@@ -917,7 +922,7 @@ class SplitGrafico(TalkingHead):
             # il titolo GIGANTE dietro la testa compare sul GANCIO e sulle PAROLE CHIAVE evidenziate dal Regista, ma DOSATO:
             # almeno 4,5 s tra un titolo e l'altro, cosi e' un accento sulle parole che contano e non un secondo sottotitolo.
             forte = (n == 0) or any(parole[i]["k"] for i in idx)
-            big = bool(forte and da - ultima_big >= 4.5)
+            big = bool(forte and da - ultima_big >= 3.0)
             if big:
                 ultima_big = a
             rr.append({"da": da, "a": a, "p": idx, "big": big})
@@ -929,6 +934,8 @@ class SplitGrafico(TalkingHead):
         for g in (P.get("grafiche") or [])[:40]:
             if g.get("tipo") not in TIPI_SCENA:
                 continue
+            if g.get("tipo") == "titolo" and not g.get("pieno") and (g.get("dati") or {}).get("dietro"):
+                continue  # gia' usata sopra come parola chiave del titolo gigante
             chiave = norm(str(g.get("sulla_parola", "")).split(" ")[0])
             k = next((i for i in range(pos, len(parole)) if chiave and norm(parole[i]["t"]).startswith(chiave)), None)
             if k is None:
@@ -939,6 +946,8 @@ class SplitGrafico(TalkingHead):
                     continue
             pos = k + 1
             d = dict(g.get("dati") or {})
+            if isinstance(d.get("voci"), list):  # voci come oggetti {"nome":..} -> testo (altrimenti a schermo esce "[object Object]")
+                d["voci"] = [v if isinstance(v, str) else str((v or {}).get("nome") or (v or {}).get("testo") or (v or {}).get("titolo") or "") for v in d["voci"]]
             if g["tipo"] == "sito":
                 url = d.get("url") or ""
                 f = os.path.join(pub, f"{sigla}_sito{len(scene)}.png")
@@ -1025,6 +1034,8 @@ class SplitGrafico(TalkingHead):
             if voci:
                 tracker = {"totale": max(len(voci), int(tr.get("totale") or len(voci))), "voci": voci}
         pal = dict(PALETTE_BASE)
+        if (P.get("colori") or {}).get("accento"):
+            pal["accento"] = P["colori"]["accento"]  # palette vuota dal Regista: resta il colore del profilo, non il verde di base
         for k2, v in (P.get("palette") or {}).items():
             if k2 in pal and isinstance(v, str) and re.match(r"^(#[0-9a-fA-F]{6}|rgba?\([0-9., ]+\))$", v.strip()):
                 pal[k2] = v.strip()
