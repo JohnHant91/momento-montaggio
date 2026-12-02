@@ -259,6 +259,33 @@ async function faseRicerca(env, cfg, L) {
     if (e.value.nota) await log(env, L.id, AG[i], e.value.nota, 'warn');
     if (i < 3 || lista.length) await log(env, L.id, AG[i], i < 3 ? `trovati ${lista.length} video` : `i tuoi link: ${lista.length} video`);
   }
+  // OCCHIO SUI MODELLI (Johnny, 2 dic 2026: "devono essere virali ma graficamente belli da vedere, non con semplici tagli").
+  // I numeri dicono solo che un video è andato bene. Che sia MONTATO bene lo si vede: Claude guarda tre fotogrammi di ognuno dei dieci
+  // candidati migliori e passano solo quelli con lavoro grafico vero. Nessun download del video: sono le anteprime pubbliche di YouTube.
+  if (S.zeroSpesa(cfg) && perFonte['YouTube'].length) {
+    const kq = 'occhiorif:' + L.id + ':' + (p.youtube_query || []).join('|').slice(0, 200);
+    let cand = J((await one(env, 'SELECT dati FROM cache_analisi WHERE chiave=? AND quando > ?', kq, new Date(Date.now() - 12 * 3600e3).toISOString()).catch(__att(() => null)))?.dati, null);
+    if (!cand) { // l'elenco si fissa al primo giro: mentre si aspetta Claude la domanda deve restare identica
+      cand = perFonte['YouTube'].map((v) => ({ ...v, punteggio: S.punteggio(v) })).sort((a, b) => b.punteggio - a.punteggio).slice(0, 10);
+      await run(env, 'INSERT OR REPLACE INTO cache_analisi (chiave, dati, quando) VALUES (?,?,?)', kq, JSON.stringify(cand), ora()).catch(__att(() => null));
+    }
+    const imm = cand.flatMap((v) => [1, 2, 3].map((k) => ({ cosa: `${v.id}_${k}`, url: `https://i.ytimg.com/vi/${v.id}/hq${k}.jpg` })));
+    const g = await S.cervello(cfg, 'visione', `Sei un direttore creativo di motion graphics. Devi scegliere quali video brevi meritano di essere presi a MODELLO DI MONTAGGIO per un'agenzia social. Di ogni video vedi TRE fotogrammi (inizio, metà, fine): il nome di ogni riquadro è "<id video>_<1|2|3>".`,
+      `Per ogni video dai un voto da 1 a 10 alla CURA GRAFICA DEL MONTAGGIO, guardando i suoi tre fotogrammi insieme.
+8-10: titoli grandi e curati, tipografia studiata, grafiche o elementi animati sopra il video, schermo diviso, schede, icone, numeri, composizione pensata: si vede il lavoro di un montatore grafico.
+5-7: sottotitoli curati e qualche titolo o elemento grafico, ma niente di particolare.
+1-4: solo ripresa e tagli semplici, nessuna grafica oppure soltanto i sottotitoli automatici; oppure immagine sgranata, schermata di gioco, cartone, raccolta di spezzoni, testo illeggibile, contenuto che non c'entra con un reel promozionale o divulgativo.
+I riquadri grigi con scritto "mancante" non si giudicano: se di un video mancano tutti e tre, voto 0.
+I voti devono essere DIVERSI tra loro quando i video sono diversi. In "vedo" scrivi in una riga cosa c'è davvero nei fotogrammi (grafiche comprese).
+VIDEO (id · titolo):\n${cand.map((v) => `${v.id} · ${String(v.titolo || '').slice(0, 80)}`).join('\n')}
+Rispondi SOLO JSON: {"video": [{"id": "...", "voto": 1-10, "vedo": "..."}]}`, imm, true);
+    const voti = new Map((Array.isArray(g?.video) ? g.video : []).map((x) => [String(x.id), Math.round(Number(x.voto) || 0)]));
+    if (cand.length > 2 && new Set(cand.map((v) => voti.get(v.id) || 0)).size === 1 && await S.cervelloRifai(cfg, g?._chiave, 'Hai dato lo stesso voto a tutti i video: guardali davvero e differenzia i voti.')) throw new Error('ATTESA_CERVELLO: voti tutti uguali sui modelli, li faccio riguardare');
+    const belli = cand.map((v) => ({ ...v, grafica: voti.get(v.id) || 0 })).filter((v) => v.grafica >= 6).sort((a, b) => b.grafica - a.grafica || b.punteggio - a.punteggio);
+    await log(env, L.id, 'occhi', belli.length ? `👁️ modelli: guardati ${cand.length} Shorts virali, ${belli.length} hanno un montaggio grafico curato (voti ${belli.map((v) => v.grafica).join(', ')}); gli altri ${cand.length - belli.length} scartati: solo tagli semplici`
+      : `👁️ modelli: guardati ${cand.length} Shorts virali, nessuno ha un montaggio grafico all'altezza: non ne prendo nessuno a modello e uso lo stile scelto`, belli.length ? 'info' : 'warn').catch(__att(() => 0));
+    perFonte['YouTube'] = belli;
+  }
   // selezione: i link di Johnny sempre, poi i migliori di ogni piattaforma in parti uguali
   const scelti = [...perFonte['Link tuoi']];
   const fonti = ['YouTube', 'TikTok', 'Instagram'].filter((n) => perFonte[n].length);
@@ -266,7 +293,7 @@ async function faseRicerca(env, cfg, L) {
   for (const n of fonti) {
     const visti = new Set();
     scelti.push(...perFonte[n].map((v) => ({ ...v, punteggio: S.punteggio(v) }))
-      .sort((a, b) => b.punteggio - a.punteggio)
+      .sort((a, b) => (b.grafica || 0) - (a.grafica || 0) || b.punteggio - a.punteggio)
       .filter((v) => !visti.has(v.id) && visti.add(v.id))
       .slice(0, quota));
   }

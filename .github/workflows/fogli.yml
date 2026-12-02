@@ -1,5 +1,5 @@
 # Fogli di anteprime per il cervello (Claude in abbonamento): scarica le anteprime pubbliche delle clip/foto d'archivio
-# e le impagina in fogli numerati, così Claude le guarda con pochi file. Solo materiale d'archivio libero, mai materiale dei clienti.
+# e le impagina in fogli numerati, così Claude le guarda con pochi file. Solo anteprime pubbliche (archivi liberi, fotogrammi di anteprima di YouTube), mai materiale dei clienti.
 name: fogli
 
 on:
