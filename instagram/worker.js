@@ -231,6 +231,14 @@ export default {
           const ins = await graph(env, "GET", `${m.id}/insights`, { metric: "reach,saved,shares,total_interactions" }, io);
           for (const v of ins.data || []) { const n = v.values?.[0]?.value ?? v.total_value?.value ?? null; if (v.name === "reach") x.copertura = n; if (v.name === "saved") x.salvati = n; if (v.name === "shares") x.condivisioni = n; if (v.name === "total_interactions" && n != null) x.interazioni = n; }
         } catch (e) { x.errore = String(e.message).slice(0, 80); }
+        // i segnali che decidono la distribuzione (Johnny, 2 dic 2026): visualizzazioni, tempo medio di visione dei reel e quanta
+        // copertura arriva da chi NON segue. Ognuno in una richiesta a parte: se Instagram ne rifiuta uno, gli altri restano.
+        const uno = async (params) => { try { return (await graph(env, "GET", `v27.0/${m.id}/insights`, params, io)).data || []; } catch (e) { return []; } };
+        for (const v of await uno({ metric: "views" })) x.visualizzazioni = v.values?.[0]?.value ?? v.total_value?.value ?? null;
+        if (tipo === "reel") for (const v of await uno({ metric: "ig_reels_avg_watch_time" })) x.visione_media_s = Math.round(((v.values?.[0]?.value ?? v.total_value?.value ?? 0) / 1000) * 10) / 10;
+        for (const v of await uno({ metric: "reach", breakdown: "follow_type" })) {
+          for (const r of v.total_value?.breakdowns?.[0]?.results || []) { const k = String(r.dimension_values?.[0] || ""); if (/NON_FOLLOWER/i.test(k)) x.da_non_follower = r.value; else if (/FOLLOWER/i.test(k)) x.da_follower = r.value; }
+        }
         out.media.push(x);
       }
       try {

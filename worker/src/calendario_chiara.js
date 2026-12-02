@@ -86,9 +86,15 @@ export async function aggiornaInsight(env, forza = false) {
       const suo = String(C.id) === String(cfg.IG_CLIENTE_ID);
       const d = await instagram(env, 'GET', '/insight' + (suo ? '' : '?ig_user_id=' + C.ig_user_id));
       const M = d.media || [], per = {};
-      for (const x of M) { const k = x.tipo; (per[k] ||= { n: 0, copertura: 0, interazioni: 0, salvati: 0 }); per[k].n++; per[k].copertura += x.copertura || 0; per[k].interazioni += x.interazioni || 0; per[k].salvati += x.salvati || 0; }
-      const formati = Object.fromEntries(Object.entries(per).map(([k, v]) => [k, { n: v.n, copertura_media: Math.round(v.copertura / v.n), interazioni_medie: Math.round(v.interazioni / v.n), salvati_medi: Math.round((v.salvati / v.n) * 10) / 10 }]));
-      const migliori = [...M].sort((a, b) => (b.copertura || 0) - (a.copertura || 0)).slice(0, 5).map((x) => ({ tipo: x.tipo, quando: x.quando, copertura: x.copertura, interazioni: x.interazioni, testo: x.testo }));
+      for (const x of M) { const k = x.tipo; (per[k] ||= { n: 0, copertura: 0, interazioni: 0, salvati: 0, invii: 0, viste: 0, nv: 0, visione: 0, nt: 0, nonf: 0, conf: 0 }); per[k].n++; per[k].copertura += x.copertura || 0; per[k].interazioni += x.interazioni || 0; per[k].salvati += x.salvati || 0;
+        per[k].invii += x.condivisioni || 0; if (x.visualizzazioni != null) { per[k].viste += x.visualizzazioni; per[k].nv++; } if (x.visione_media_s) { per[k].visione += x.visione_media_s; per[k].nt++; }
+        if (x.da_non_follower != null || x.da_follower != null) { per[k].nonf += x.da_non_follower || 0; per[k].conf += x.da_follower || 0; } }
+      const d1 = (n) => Math.round(n * 10) / 10;
+      // i segnali che contano per la distribuzione: invii, visualizzazioni, tempo di visione, quota di copertura da chi non segue
+      const formati = Object.fromEntries(Object.entries(per).map(([k, v]) => [k, { n: v.n, copertura_media: Math.round(v.copertura / v.n), interazioni_medie: Math.round(v.interazioni / v.n), salvati_medi: d1(v.salvati / v.n), invii_medi: d1(v.invii / v.n),
+        invii_ogni_1000_raggiunti: v.copertura ? d1((v.invii / v.copertura) * 1000) : null, visualizzazioni_medie: v.nv ? Math.round(v.viste / v.nv) : null, visione_media_secondi: v.nt ? d1(v.visione / v.nt) : null,
+        quota_non_follower: v.nonf + v.conf ? Math.round((v.nonf / (v.nonf + v.conf)) * 100) : null }]));
+      const migliori = [...M].sort((a, b) => (b.copertura || 0) - (a.copertura || 0)).slice(0, 5).map((x) => ({ tipo: x.tipo, quando: x.quando, copertura: x.copertura, interazioni: x.interazioni, invii: x.condivisioni ?? null, salvati: x.salvati ?? null, visualizzazioni: x.visualizzazioni ?? null, visione_media_s: x.visione_media_s ?? null, testo: x.testo }));
       const insight = { quando: ora(), follower: d.follower || null, orari: d.orari || [], formati, migliori, nota: d.nota || null };
       await run(env, 'UPDATE clienti SET insight=? WHERE id=?', JSON.stringify(insight), C.id);
       const O = orariCliente(insight), top = Object.entries(formati).sort((a, b) => b[1].copertura_media - a[1].copertura_media)[0];
