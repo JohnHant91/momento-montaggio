@@ -62,7 +62,8 @@ export async function configurazione(env) {
     GEMINI_MODELS: String(v('GEMINI_MODELS', 'gemini-3.6-flash,gemini-3-flash-preview')).split(',').map((s) => s.trim()).filter(Boolean),
     APIFY_TIKTOK_ACTOR: v('APIFY_TIKTOK_ACTOR', 'clockworks/tiktok-scraper'),
     APIFY_INSTAGRAM_ACTOR: v('APIFY_INSTAGRAM_ACTOR', 'apify/instagram-scraper'),
-    NUM_RIFERIMENTI: Number(v('NUM_RIFERIMENTI', 9)), DURATA_MAX: Number(v('DURATA_MAX', 90)), ISCRITTI_MIN: Number(v('ISCRITTI_MIN', 60000)), PROFILI_MODELLO: v('PROFILI_MODELLO', ''), // profili Instagram scelti da Johnny come modelli di montaggio, separati da virgola
+    NUM_RIFERIMENTI: Number(v('NUM_RIFERIMENTI', 9)), DURATA_MAX: Number(v('DURATA_MAX', 90)), ISCRITTI_MIN: Number(v('ISCRITTI_MIN', 60000)), RIUNIONE: v('RIUNIONE', 'no'), // 'si' riaccende la riunione con le proposte e la riunione settimanale
+    PROFILI_MODELLO: v('PROFILI_MODELLO', ''), // profili Instagram scelti da Johnny come modelli di montaggio, separati da virgola
     SOLO_MIO: v('SOLO_MIO', 'si'), // dal 2 dic 2026 l'agenzia lavora SOLO sul profilo Instagram di Johnny: niente clienti ("no" li riapre)
     VISTE_MIN: Number(v('VISTE_MIN', 100000)), TEMA_CAROSELLI: v('TEMA_CAROSELLI', 'notizie'),
     MESI_RICERCA: Number(v('MESI_RICERCA', 18)), FPS_ANALISI: Number(v('FPS_ANALISI', 4)),

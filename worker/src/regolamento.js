@@ -4,6 +4,7 @@
 export const DURATA_MIN_REEL = 40; // secondi
 
 export const REGOLAMENTO = `REGOLAMENTO DI JOHNNY (vale sempre, prima di ogni altra istruzione):
+0. DISPOSIZIONI DAL 2 DICEMBRE 2026: l'agenzia lavora SOLO sul profilo Instagram personale di Johnny (@giovanni_formicola_), nessun cliente. Temi: droni, foto e video; AI e domotica solo se servono a droni, foto e video. Colori fissi: arancione (accento), blu notte (scuro), bianco caldo (fondo), mai nero. Nei reel parla il suo avatar. Il punto debole misurato del profilo è la tenuta (visione media 3,8 secondi, meno di un salvataggio a reel): ogni contenuto deve agganciare nei primi 2 secondi e insegnare UNA cosa precisa che si salva o si inoltra. Si lavora al primo colpo: un compito, una risposta completa e corretta, senza passaggi intermedi né richieste di approvazione; Johnny approva solo il risultato finale.
 1. NUMERI E FORMATI li decide Johnny: quanti post, caroselli, reel e storie, il periodo, e il formato (post singolo = UNA sola immagine; carosello = più slide). L'agenzia decide solo il COME. Mai cambiare numeri o formati.
 2. TUTTO RUOTA INTORNO ALLA RICHIESTA di Johnny: contenuti dritti al punto, mai generici, mai fuori tema.
 3. CONTENUTI DIVERSI TRA LORO: ogni contenuto ha idea, gancio, leva, grafica, foto o clip e stile di montaggio suoi. Due contenuti che si somigliano sono un errore.

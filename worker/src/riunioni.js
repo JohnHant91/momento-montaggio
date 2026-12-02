@@ -56,6 +56,7 @@ function inizioSettimana() {
 }
 // la riunione operativa (report) si fa UNA volta a settimana: al primo comando di creazione contenuti della settimana
 async function settimanaleSeServe(env) {
+  if ((await configurazione(env)).RIUNIONE !== 'si') return; // processo snello (Johnny, 2 dic 2026): niente riunioni, solo lavoro
   const u = await one(env, "SELECT id FROM riunioni WHERE tipo='settimanale' AND creato >= ? LIMIT 1", inizioSettimana());
   if (!u) await convocaSettimanale(env);
 }
@@ -238,6 +239,19 @@ Da 12 a 18 spunti, di ALMENO 6 tipi diversi: i problemi sono solo uno dei tipi. 
     return;
   }
   const studio = J(R.ricerca, null);
+  // PROCESSO SNELLO (Johnny, 2 dic 2026: "elimina i processi che mi fanno perdere token, come la riunione iniziale"). La riunione costava
+  // una chiamata enorme e una fermata in attesa della sua scelta. Ora la richiesta È la proposta: si va dritti al piano di produzione
+  // e Johnny approva solo il risultato finale. Le domande iniziali di Claude restano: sono quelle che evitano i rifacimenti. RIUNIONE=si la riaccende.
+  if (cfg.RIUNIONE !== 'si') {
+    const t = String(R.richiesta || ''), primo = t.split('\n')[0].replace(/^Cliente:[^.]*\.\s*/i, '').slice(0, 80) || 'Richiesta di Johnny';
+    const formato = /carosell/i.test(t) ? 'carosello' : /\breel\b|video/i.test(t) ? 'reel' : /stor(y|ie)/i.test(t) ? 'storie' : /calendario|piano editoriale/i.test(t) ? 'calendario' : 'post';
+    const unica = { titolo: primo, formato, gancio: '', sintesi: t.slice(0, 1500), passi: [], tipologia: '', spunto: studio?.sintesi ? String(studio.sintesi).slice(0, 300) : '' };
+    await run(env, `UPDATE riunioni SET stato='avvio', titolo=?, verbale='[]', proposte=?, consigliata=0, messaggio=?, errore=NULL, blocco_fino=NULL, aggiornato=? WHERE id=?`,
+      primo, JSON.stringify([unica]), 'Parto subito dalla tua richiesta, senza riunione.', ora(), R.id);
+    await scegli(env, await one(env, 'SELECT * FROM riunioni WHERE id=?', R.id), 0, '');
+    await log(env, null, 'capo', `🚀 richiesta #${R.id}: niente riunione, parto dalla richiesta con il piano di produzione (${formato}). Johnny approva solo il risultato finale`);
+    return;
+  }
   const out = await S.claude(cfg, `${REGOLAMENTO}
 
 ${regoleSettore(C?.nicchia, C?.nome, R.richiesta)}

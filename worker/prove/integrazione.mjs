@@ -22,6 +22,7 @@ const codice1 = r.j.codice_recupero;
 r = await chiama('/api/azienda'); ok(r.status === 200, 'dopo il primo accesso si entra');
 { const rb = await chiama('/api/clienti', { method: 'POST', body: { nome: 'Cliente vietato' } }); ok(rb.status === 403, 'solo il profilo di Johnny: non si creano clienti'); }
 env.DB._db.prepare("INSERT OR REPLACE INTO impostazioni (chiave, valore) VALUES ('SOLO_MIO','no')").run();
+env.DB._db.prepare("INSERT OR REPLACE INTO impostazioni (chiave, valore) VALUES ('RIUNIONE','si')").run(); // la suite copre anche il percorso con la riunione; quello snello (di serie) è provato in fondo
 r = await chiama('/api/esci');
 r = await chiama('/api/accedi', { method: 'POST', body: { email: 'johnny@prova.it', password: 'sbagliata1' } }); ok(r.status === 401, 'password errata rifiutata');
 r = await chiama('/api/accedi', { method: 'POST', body: { password: 'provaprova' } }); ok(r.status === 400, 'senza email rifiutato');
@@ -348,5 +349,13 @@ console.log('\nImportazione da pCloud');
   r = await chiama('/api/riunioni/' + rid + '/scegli', { method: 'POST', body: { indice: 0 } });
   ok(r.status === 409, 'durante la partenza automatica il clic aspetta, niente doppia partenza');
   db.prepare('DELETE FROM post_lavori WHERE riunione_id=?').run(rid); db.prepare('DELETE FROM riunioni WHERE id=?').run(rid); }
+{ // PROCESSO SNELLO (di serie): niente riunione con le proposte, dalla richiesta si va dritti al piano di produzione
+  env.DB._db.prepare("DELETE FROM impostazioni WHERE chiave='RIUNIONE'").run();
+  const rs = await chiama('/api/capo', { method: 'POST', body: { testo: 'Un carosello sulle impostazioni del drone prima del decollo' } }), ids = rs.j.riunione;
+  for (let i = 0; i < 6; i++) { sblocca('riunioni'); await cron(); }
+  const Rs = env.DB._db.prepare('SELECT stato, scelta, proposte, errore FROM riunioni WHERE id=?').get(ids); if (Rs?.stato === 'errore') console.log('ERR snello:', Rs.errore);
+  ok(Rs && Rs.stato !== 'proposte' && Rs.stato !== 'in_corso' && Rs.scelta === 0 && JSON.parse(Rs.proposte).length === 1 && JSON.parse(Rs.proposte)[0].formato === 'carosello', 'processo snello: la richiesta parte senza riunione né scelta (stato ' + Rs?.stato + ')');
+  ok(!env.DB._db.prepare("SELECT id FROM riunioni WHERE tipo='settimanale' AND id > ?").get(ids), 'processo snello: nessuna riunione settimanale');
+}
 console.log('\n' + (errori.length ? '❌ ' + errori.length + ' problemi:\n - ' + errori.join('\n - ') : '✅ tutto ok') + '\n');
 process.exit(errori.length ? 1 : 0);

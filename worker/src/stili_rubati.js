@@ -96,6 +96,7 @@ export async function aggiungiAnalisi(env, cfg, k, rif) {
 export async function riempiStili(env) {
   const cfg = await configurazione(env);
   if (!cfg.YOUTUBE_API_KEY || !cfg.GEMINI_API_KEY || cfg._salvate?.STILI_RUBATI === 'no') return;
+  if (cfg.SOLO_MIO !== 'no' && cfg._salvate?.STILI_RUBATI !== 'si') return; // solo il profilo di Johnny: niente libreria di stili per i settori dei clienti
   const ultimo = (await one(env, "SELECT valore FROM impostazioni WHERE chiave='STILI_RUBATI_ULTIMO'").catch(__att(() => null)))?.valore;
   if (ultimo && Date.now() - new Date(ultimo).getTime() < 3600e3) return; // un settore ogni ora: in un giorno e mezzo la libreria è completa
   await run(env, "INSERT INTO impostazioni (chiave, valore) VALUES ('STILI_RUBATI_ULTIMO', ?) ON CONFLICT(chiave) DO UPDATE SET valore=excluded.valore", ora());

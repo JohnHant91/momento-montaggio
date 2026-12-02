@@ -89,6 +89,7 @@ function rispostaClaude(body) {
     reparti: [{ ufficio: 'Social', capo: 'Rita', fatto: '6 post', problemi: 'nessuno', prossima_settimana: 'calendario' }],
     decisioni: ['Avanti così'], priorita: ['Approvare i post'], per_johnny: ['Approva i post'], verbale: [{ chi: 'capo', testo: 'Inizio.' }], messaggio: 'Report pronto.',
   };
+  if (sys.includes('Johnny ha scelto UNA proposta')) return { piano: { cliente_id: null, nuovo_cliente: null, incarichi: [], post: { tipo: 'carosello', numero: 1, brief: 'impostazioni del drone prima del decollo' }, reel: null, copioni: null }, messaggio: 'Parto.' };
   if (sys.includes('vuole delle modifiche')) return { piano: { cliente_id: null, nuovo_cliente: null, incarichi: [{ agente: 'copywriter', titolo: 'post modificati', brief: 'tono ironico', dopo: null }], reel: null, copioni: null }, messaggio: 'Parto con le tue modifiche.' };
   if (msg.includes('INCARICO #')) {
     const brand = msg.includes('SCHEDA CLIENTE completa');
