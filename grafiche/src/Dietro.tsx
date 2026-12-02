@@ -316,7 +316,7 @@ export const Dietro: React.FC<DietroProps> = (P) => {
   // Le parole giganti devono LEGGERSI: se la testa arriva in alto, la persona (video + ritaglio) scende e la fascia
   // sopra la testa resta libera per le frasi; la testa ne copre solo il bordo basso ("dietro", non "coperte").
   const testa = Math.max(0, (cy - 0.17) * 1920); // dove inizia la testa (capelli) nel fotogramma
-  const giu = 0; // avatar a TUTTO SCHERMO: niente scivolamento, niente fascia sfocata in alto (prima occupava il 20% per tutto il reel). I titoli, rari, stanno dietro la testa.
+  const giu = Math.min(480, Math.max(0, 560 - testa)); // quanto scende la persona: senza, i titoli finiscono nascosti dietro la testa
   const yFrase = 210; // sotto l'interfaccia di Instagram
   const hFrase = Math.max(110, testa + giu + 90 - yFrase); // spazio per il titolo sopra la testa (la testa ne copre al massimo il bordo basso)
   const parolaOra = P.parole.find((p) => t >= p.da && t < p.a + 0.08);

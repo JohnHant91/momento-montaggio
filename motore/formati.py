@@ -212,6 +212,19 @@ class TalkingHead(_Base):
     def camere(self, tratti):
         """Assegna una camera virtuale a ogni frase: mai due uguali di fila, il gancio parte largo, zoom limitato dalla risoluzione."""
         prec = None
+        if getattr(self, "NOME", "") == "parole_dietro":
+            # reel avatar: stacco SECCO (niente frustata/mosso laterale), una camera tiene almeno 4 s, e le distanze sono
+            # ben diverse (larga / media / primo piano) cosi il cambio si VEDE.
+            # shortcut: zoom fino a 1.4 anche su sorgente 720p (un filo morbido), togliere quando HeyGen esce a 1080p
+            giro, n, ultimo = [1.0, 1.25, 1.0, 1.4], 0, -9.0
+            for k, p in enumerate(tratti):
+                if k and p["reel_da"] - ultimo >= 4.0:
+                    n, ultimo = n + 1, p["reel_da"]
+                elif not k:
+                    ultimo = p["reel_da"]
+                p["zoom"], p["fx"], p["whip"], p["flash"] = giro[n % len(giro)], 0.5, 0, False
+            self.report.append(f"multicam: {n + 1} stacchi secchi su 3 distanze, niente frustata")
+            return
         for k, p in enumerate(tratti):
             nome, z, fx = self.CAMERE[k % len(self.CAMERE)] if k else self.CAMERE[0]
             if getattr(self, "NOME", "") == "parole_dietro":
