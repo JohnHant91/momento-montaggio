@@ -26,7 +26,7 @@ const FONT_MONO: Record<string, () => { fontFamily: string }> = { "JetBrains Mon
 const famiglia = (mappa: Record<string, () => { fontFamily: string }>, nome: string | undefined, base: string) => (mappa[nome || ""] || mappa[base])().fontFamily;
 
 export type Parola = { t: string; da: number; a: number; k?: boolean };
-export type Riga = { da: number; a: number; p: number[] };
+export type Riga = { da: number; a: number; p: number[]; big?: boolean };
 export type Scena = { da: number; a: number; tipo: string; pieno?: boolean; dati: any; effetti?: string[] };
 export type Palette = { fondo: string; inchiostro: string; accento: string; secondario: string; tenue: string };
 export type SplitProps = {

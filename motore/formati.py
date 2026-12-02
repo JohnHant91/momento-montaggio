@@ -883,12 +883,21 @@ class SplitGrafico(TalkingHead):
         installa_grafiche(self.avvisa)
         parole, rr = [], []
         evid = {norm(x) for x in (P.get("evidenzia") or []) if norm(x)}
-        for r in righe:
+        ultima_big = -9.0  # fine dell'ultimo titolo gigante: così i titoli non si accavallano e restano dosati
+        for n, r in enumerate(righe):
             idx = []
             for w in r:
                 parole.append({"t": w["testo"], "da": round(w["t0"], 3), "a": round(w["t1"], 3), "k": norm(w["testo"]) in evid})
                 idx.append(len(parole) - 1)
-            rr.append({"da": round(r[0]["t0"], 3), "a": round(r[-1]["t1"], 3), "p": idx})
+            da, a = round(r[0]["t0"], 3), round(r[-1]["t1"], 3)
+            # Parole GIGANTI dietro la persona solo "a momenti", seguendo il parlato: la prima frase (gancio) e le frasi con
+            # una parola evidenziata dal Regista (se non ne ha indicate, le frasi piene da >=4 parole), mai due attaccate
+            # (almeno 2 s di stacco). I sottotitoli piccoli sul petto restano invece su tutte le righe (leggibilità senza audio).
+            forte = (n == 0) or (any(parole[i]["k"] for i in idx) if evid else len(idx) >= 4)
+            big = bool(forte and da - ultima_big >= 2.0)
+            if big:
+                ultima_big = a
+            rr.append({"da": da, "a": a, "p": idx, "big": big})
         # scene sulle parole dette (in ordine), ognuna fino all'inizio della successiva
         scene, pos = [], 0
         pub = os.path.join(GRAFICHE, "public")
@@ -952,11 +961,13 @@ class SplitGrafico(TalkingHead):
                 if totale - scene[-1]["da"] < 2.2 and len(scene) > 1:  # la chiusura (invito) si deve leggere: almeno 2,2 s
                     scene[-1]["da"] = max(scene[-2]["da"] + 1.8, totale - 2.2)
         for i, s in enumerate(scene):
-            s["a"] = round(scene[i + 1]["da"] if i + 1 < len(scene) else totale, 3)
             s["da"] = round(s["da"], 3)
+            prossima = scene[i + 1]["da"] if i + 1 < len(scene) else totale
+            if s["pieno"]:  # capitolo/chiusura a tutto schermo: momento a sé, resta fino alla grafica dopo
+                s["a"] = round(prossima, 3)
+            else:  # overlay sulla persona: dura ~2,6 s e poi SPARISCE (dosato), non resta per tutto il reel
+                s["a"] = round(min(prossima, s["da"] + 2.6), 3)
         scene = [s for s in scene if s["a"] - s["da"] >= 0.5]
-        for i, s in enumerate(scene[:-1]):  # nessun buco: ogni grafica resta fino alla successiva
-            s["a"] = scene[i + 1]["da"]
         if not scene:
             scene = [{"da": 0, "a": totale, "tipo": "titolo", "pieno": False, "dati": {"testo": (P.get("titolo") or " ".join(p["t"] for p in parole[:5]))[:40]}}]
         # barra 1/N: le voci della lista entrano sulle loro parole

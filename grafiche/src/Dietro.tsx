@@ -335,7 +335,7 @@ export const Dietro: React.FC<DietroProps> = (P) => {
       {/* frasi giganti: dietro la persona */}
       {P.righe.map((r, i) => (
         <Sequence key={"r" + i} from={Math.round(r.da * fps) - 2} durationInFrames={Math.max(6, Math.round((r.a - r.da) * fps) + 6)} layout="none">
-          {cin ? occupato(r.da) ? null : <TitoloCinetico parole={P.parole} idx={r.p} t0={r.da} t1={r.a + 0.15} pal={P.palette} y={yFrase} maxH={hFrase} />
+          {cin ? (r.big && !occupato(r.da) ? <TitoloCinetico parole={P.parole} idx={r.p} t0={r.da} t1={r.a + 0.15} pal={P.palette} y={yFrase} maxH={hFrase} /> : null)
             : <FraseDietro parole={P.parole} idx={r.p} t0={r.da} t1={r.a + 0.15} pal={P.palette} serif={serif} y={yFrase} n={i} maxH={hFrase} />}
         </Sequence>
       ))}
