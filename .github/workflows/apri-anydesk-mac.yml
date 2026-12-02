@@ -1,4 +1,4 @@
-# Apre AnyDesk sul Mac di Johnny e verifica che sia partito. A richiesta di Johnny.
+# Apre e porta in primo piano la finestra di AnyDesk sul Mac di Johnny. A richiesta di Johnny.
 name: apri-anydesk-mac
 on:
   workflow_dispatch:
@@ -7,11 +7,13 @@ jobs:
     runs-on: [self-hosted, momento-mac]
     timeout-minutes: 3
     steps:
-      - name: Apri AnyDesk
+      - name: Apri AnyDesk in primo piano
         run: |
           APP="$(ls -d /Applications/AnyDesk*.app 2>/dev/null | head -1)"
-          [ -n "$APP" ] || { echo "AnyDesk non trovato in /Applications"; ls /Applications | grep -i any || true; exit 1; }
-          echo "trovato: $APP"
-          open "$APP"
-          for i in 1 2 3 4 5 6 7 8; do sleep 2; pgrep -x AnyDesk >/dev/null && { echo "AnyDesk: in esecuzione"; exit 0; }; done
-          echo "AnyDesk: aperto ma processo non rilevato"
+          [ -n "$APP" ] || { echo "AnyDesk non trovato"; exit 1; }
+          open "$APP"; sleep 2
+          osascript -e 'tell application "AnyDesk" to activate' 2>&1 || echo "activate: errore (manca permesso Accessibilità?)"
+          sleep 2
+          pgrep -x AnyDesk >/dev/null && echo "AnyDesk: in esecuzione" || echo "AnyDesk: non in esecuzione"
+          # elenca le finestre visibili di AnyDesk, se i permessi lo consentono
+          osascript -e 'tell application "System Events" to tell process "AnyDesk" to get name of windows' 2>&1 | sed 's/^/finestre: /' || true
