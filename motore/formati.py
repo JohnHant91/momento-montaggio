@@ -126,8 +126,16 @@ class TalkingHead(_Base):
         out = []
         for x in seg:
             for w in x.words or []:
-                if w.word.strip():
-                    out.append({"testo": w.word.strip(), "da": s["in"] + w.start, "a": s["in"] + w.end, "seg": s["_k"]})
+                tw = w.word.strip()
+                if not tw:
+                    continue
+                # whisper spezza le elisioni ("l'occhio" -> "l" + "'occhio"): un frammento che inizia con l'apostrofo
+                # va unito alla parola precedente, altrimenti nei sottotitoli esce "L 'OCCHIO", "C 'È".
+                if tw[0] in "'’" and out:
+                    out[-1]["testo"] += tw
+                    out[-1]["a"] = s["in"] + w.end
+                else:
+                    out.append({"testo": tw, "da": s["in"] + w.start, "a": s["in"] + w.end, "seg": s["_k"]})
         return out
 
     def correggi(self, parole):

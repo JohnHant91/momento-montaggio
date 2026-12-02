@@ -99,9 +99,9 @@ const Orbita: React.FC<{ voci: string[]; pal: Palette; cx: number; cy: number; d
       {voci.map((v, k) => {
         const a = (k / N) * Math.PI * 2 + t * 1.5, z = Math.sin(a);
         if ((z >= 0) !== davanti) return null;
-        const x = cx + 430 * Math.cos(a), y = cy + 90 * Math.sin(a) + (k % 2 ? 60 : -40), sc = (0.82 + 0.26 * (z + 1) / 2) * vita;
+        const x = cx + 360 * Math.cos(a), y = cy + 120 * Math.sin(a) + (k % 2 ? 60 : -40), sc = (0.9 + 0.24 * (z + 1) / 2) * vita;
         const pieno = k % 2 === 0;
-        return <div key={k} style={{ position: "absolute", left: x, top: y, transform: `translate(-50%,-50%) scale(${sc})`, fontFamily: COND, fontSize: 44, letterSpacing: 1.5, textTransform: "uppercase", whiteSpace: "nowrap",
+        return <div key={k} style={{ position: "absolute", left: x, top: y, transform: `translate(-50%,-50%) scale(${sc})`, fontFamily: COND, fontSize: 54, letterSpacing: 1.5, textTransform: "uppercase", whiteSpace: "nowrap",
           color: "#fff", background: pieno ? pal.accento : "rgba(8,12,28,.9)", border: `3px solid ${pieno ? "#fff" : pal.accento}`, borderRadius: 14, padding: "6px 22px 8px", opacity: davanti ? 1 : 0.85,
           boxShadow: "0 14px 30px -8px rgba(0,0,0,.55)" }}>{String(v).slice(0, 16)}</div>;
       })}
@@ -317,9 +317,9 @@ export const Dietro: React.FC<DietroProps> = (P) => {
   // Le parole giganti devono LEGGERSI: se la testa arriva in alto, la persona (video + ritaglio) scende e la fascia
   // sopra la testa resta libera per le frasi; la testa ne copre solo il bordo basso ("dietro", non "coperte").
   const testa = Math.max(0, (cy - 0.17) * 1920); // dove inizia la testa (capelli) nel fotogramma
-  const giu = Math.min(480, Math.max(0, 560 - testa)); // quanto scende la persona
+  const giu = 0; // avatar a TUTTO SCHERMO: niente scivolamento, niente fascia sfocata in alto (prima occupava il 20% per tutto il reel). I titoli, rari, stanno dietro la testa.
   const yFrase = 210; // sotto l'interfaccia di Instagram
-  const hFrase = testa + giu + 90 - yFrase; // la testa copre al massimo l'ultima riga di 90 px
+  const hFrase = Math.max(110, testa + giu + 90 - yFrase); // spazio per il titolo sopra la testa (la testa ne copre al massimo il bordo basso)
   const parolaOra = P.parole.find((p) => t >= p.da && t < p.a + 0.08);
   const strato = (contenuto: React.ReactNode) => <div style={{ position: "absolute", inset: 0, transform: `translateY(${giu}px) scale(${scala * punch})`, transformOrigin: `50% ${cy * 100}%` }}>{contenuto}</div>;
   return (
