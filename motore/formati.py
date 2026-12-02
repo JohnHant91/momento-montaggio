@@ -894,7 +894,7 @@ class SplitGrafico(TalkingHead):
             # una parola evidenziata dal Regista (se non ne ha indicate, le frasi piene da >=4 parole), mai due attaccate
             # (almeno 2 s di stacco). I sottotitoli piccoli sul petto restano invece su tutte le righe (leggibilità senza audio).
             forte = (n == 0) or any(parole[i]["k"] for i in idx)  # gancio + parole EVIDENZIATE dal Regista, mai a caso
-            big = bool(forte and da - ultima_big >= 2.0)
+            big = bool(forte and da - ultima_big >= 3.0)  # REGOLAMENTO: respiro, almeno 3 s tra un titolo gigante e l'altro
             if big:
                 ultima_big = a
             rr.append({"da": da, "a": a, "p": idx, "big": big})
@@ -963,11 +963,24 @@ class SplitGrafico(TalkingHead):
         for i, s in enumerate(scene):
             s["da"] = round(s["da"], 3)
             prossima = scene[i + 1]["da"] if i + 1 < len(scene) else totale
-            if s["pieno"]:  # capitolo/chiusura a tutto schermo: momento a sé, resta fino alla grafica dopo
+            fin = s["tipo"] == "riepilogo" or i == len(scene) - 1  # chiusura: resta fino alla fine
+            if fin:
                 s["a"] = round(prossima, 3)
-            else:  # overlay sulla persona: dura ~2,6 s e poi SPARISCE (dosato), non resta per tutto il reel
-                s["a"] = round(min(prossima, s["da"] + 2.6), 3)
+            else:  # ogni grafica dura il suo tempo e poi SPARISCE: capitolo ~3 s, overlay ~2,6 s (niente "fino alla successiva")
+                s["a"] = round(min(prossima, s["da"] + (3.0 if s["pieno"] else 2.6)), 3)
         scene = [s for s in scene if s["a"] - s["da"] >= 0.5]
+        # REGOLAMENTO "respiro visivo": fra una grafica e l'altra almeno 3 s di solo parlato+sottotitoli; le grafiche
+        # coprono al massimo il 45% del reel (il resto = soggetto pulito). La chiusura/lista finale è l'unica esente.
+        CD, COP_MAX = 3.0, 0.45
+        tenute, fine_prec, coperto = [], -9.0, 0.0
+        for s in scene:
+            fin = s["tipo"] == "riepilogo" or s["da"] >= totale - 4
+            if not fin and (s["da"] - fine_prec < CD or coperto + (s["a"] - s["da"]) > COP_MAX * totale):
+                self.report.append(f"grafica {s['tipo']} a {s['da']:.1f}s tolta: respiro/copertura (regolamento)")
+                continue
+            tenute.append(s)
+            fine_prec, coperto = s["a"], coperto + (s["a"] - s["da"])
+        scene = tenute
         if not scene:
             scene = [{"da": 0, "a": totale, "tipo": "titolo", "pieno": False, "dati": {"testo": (P.get("titolo") or " ".join(p["t"] for p in parole[:5]))[:40]}}]
         # barra 1/N: le voci della lista entrano sulle loro parole
