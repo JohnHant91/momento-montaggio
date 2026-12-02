@@ -1,0 +1,21 @@
+# Impedisce al Mac di andare in stop finché lavoriamo (così AnyDesk/Supremo non cadono). A richiesta di Johnny.
+name: sveglia-mac
+on:
+  workflow_dispatch:
+jobs:
+  sveglia:
+    runs-on: [self-hosted, momento-mac]
+    timeout-minutes: 3
+    steps:
+      - name: Disabilita lo stop
+        run: |
+          # sveglia subito lo schermo
+          caffeinate -u -t 2 2>/dev/null || true
+          if sudo -n pmset -a sleep 0 disksleep 0 disablesleep 1 2>/dev/null; then
+            echo "stop disabilitato in modo stabile (pmset)"
+          else
+            # senza sudo: tengo sveglio con un processo che resiste alla fine del job
+            nohup caffeinate -dimsu >/dev/null 2>&1 & disown || true
+            echo "stop disabilitato con caffeinate (può ripartire al riavvio del Mac)"
+          fi
+          pmset -g | grep -E " sleep | disablesleep " | sed 's/^/pmset: /' || true
