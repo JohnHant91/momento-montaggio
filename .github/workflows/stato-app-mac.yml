@@ -1,0 +1,14 @@
+# Controlla se AnyDesk e Edits sono in esecuzione sul Mac, a richiesta di Johnny. Nessun dato sensibile.
+name: stato-app-mac
+on:
+  workflow_dispatch:
+jobs:
+  stato:
+    runs-on: [self-hosted, momento-mac]
+    timeout-minutes: 3
+    steps:
+      - name: App attive
+        run: |
+          for A in AnyDesk Supremo Edits; do
+            pgrep -x "$A" >/dev/null && echo "$A: in esecuzione" || echo "$A: NON in esecuzione"
+          done
