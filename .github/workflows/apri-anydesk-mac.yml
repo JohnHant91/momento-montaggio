@@ -1,0 +1,12 @@
+# Apre AnyDesk sul Mac di Johnny quando lo chiede lui. Fa solo questo: nessun dato esce nei registri.
+name: apri-anydesk-mac
+on:
+  workflow_dispatch:
+jobs:
+  apri:
+    runs-on: [self-hosted, momento-mac]
+    timeout-minutes: 3
+    steps:
+      - name: Apri AnyDesk
+        run: |
+          open -a AnyDesk && echo "AnyDesk aperto" || { ls /Applications | grep -i anydesk || echo "AnyDesk non trovato in /Applications"; exit 1; }
