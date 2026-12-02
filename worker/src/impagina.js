@@ -385,7 +385,9 @@ export async function preparaImpaginazione(env, P) {
   const slide = [];
   for (const x of (Ct.post || []).filter((y) => y.stato === 'approvato')) {
     const temaStile = (st.temi_lavoro?.length ? st.temi_lavoro[(Math.max(1, Number(x.n) || 1) - 1 + P.id) % st.temi_lavoro.length] : st.tema_lavoro) || (() => { try { return JSON.parse(C?.stile_post || 'null')?.tema || null; } catch (eAtt) { if (/ATTESA_CERVELLO/.test(String(eAtt?.message || eAtt))) throw eAtt; return null; } })(); // lo stile fissato da Johnny con un'immagine d'esempio vince sulla rotazione
-    const fissoCar = (x.slide || []).length > 1 && TEMI[cfg.TEMA_CAROSELLI || 'notizie'] ? (cfg.TEMA_CAROSELLI || 'notizie') : null; // i caroselli hanno UN modello di casa (Johnny, 1 dic 2026)
+    // SOLO il profilo di Johnny ha un modello fisso per i caroselli (1 dic 2026). Per i clienti vale la regola n.1: tutti diversi,
+    // a meno che Johnny chieda lo stesso stile (tema del lavoro o tema fisso del post), precisato il 2 dic 2026.
+    const fissoCar = mio && !temaStile && !x.tema_fisso && (x.slide || []).length > 1 && TEMI[cfg.TEMA_CAROSELLI || 'notizie'] ? (cfg.TEMA_CAROSELLI || 'notizie') : null;
     const tema = fissoCar || scegliTema(temaStile || x.tema, temaStile || x.tema_fisso ? [] : usati, { ...st, nicchia: P.nicchia }, P.id * 5 + Number(x.n || 0) * 3);
     if (x.tema !== tema || !x.tema_fisso) { x.tema = tema; x.tema_fisso = true; cambiato = true; }
     usati.push(tema);
