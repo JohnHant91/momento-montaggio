@@ -974,8 +974,13 @@ class SplitGrafico(TalkingHead):
         CD, COP_MAX = 3.0, 0.45
         tenute, fine_prec, coperto = [], -9.0, 0.0
         for s in scene:
-            fin = s["tipo"] == "riepilogo" or s["da"] >= totale - 4
-            if not fin and (s["da"] - fine_prec < CD or coperto + (s["a"] - s["da"]) > COP_MAX * totale):
+            # i capitoli (badge numerato della mossa) e la chiusura sono STRUTTURA: sempre tenuti, mai tolti dal respiro,
+            # altrimenti salta la numerazione (es. "01 Rivelazione" sparisce e la 2a mossa diventa la 1a). Il respiro/copertura
+            # vale solo per gli overlay hero sulla persona (numero, card, dato, oggetto, orbita...).
+            if s["pieno"] or s["tipo"] == "riepilogo" or s["da"] >= totale - 4:
+                tenute.append(s)
+                continue
+            if s["da"] - fine_prec < CD or coperto + (s["a"] - s["da"]) > COP_MAX * totale:
                 self.report.append(f"grafica {s['tipo']} a {s['da']:.1f}s tolta: respiro/copertura (regolamento)")
                 continue
             tenute.append(s)
