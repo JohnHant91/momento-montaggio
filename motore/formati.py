@@ -1960,5 +1960,12 @@ FORMATI = {"talking_head": TalkingHead, "carosello": Carosello, "split_grafico":
            "montatore": MontatoreCompleto}
 
 
+# STILI CON IL NOME per i reel avatar: Johnny scrive "stile classico" / "stile cinetico" nella richiesta e l'agenzia lo passa
+# nel piano come "stile_reel". Per aggiungere uno stile: classe qui + sinonimo in worker/src/avatar.js (stileReel).
+STILI_REEL = {"classico": StileClassico, "base": StileClassico, "cinetico": ParoleCinetiche}
+
+
 def montatore_per(piano):
+    if piano.get("formato") == "parole_dietro" and piano.get("stile_reel") in STILI_REEL:
+        return STILI_REEL[piano["stile_reel"]]
     return FORMATI.get(piano.get("formato"), Montatore)
