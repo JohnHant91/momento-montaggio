@@ -1,0 +1,18 @@
+name: scarica-clip
+on:
+  push:
+    branches: [scarica-clip-41]
+permissions:
+  contents: write
+jobs:
+  scarica:
+    if: "!contains(github.event.head_commit.message, '[clip scaricate]')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p clip
+          while read -r nome url; do [ -n "$nome" ] && curl -fsSL -A "Mozilla/5.0" -o "clip/$nome" "$url"; done < urls.txt
+          ls -la clip
+          git config user.name "momento-bot"; git config user.email "bot@momento"
+          git add clip && git commit -m "[clip scaricate]" && git push
