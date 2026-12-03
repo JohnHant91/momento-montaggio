@@ -899,6 +899,40 @@ class SplitGrafico(TalkingHead):
     RITAGLIO_SEMPRE = False
     NOME = "split_grafico"
 
+    def broll_dietro(self, P, righe, totale, lut, scene, pub, sigla):
+        """B-roll a tutto schermo sulle parole che si possono MOSTRARE (le mosse, gli oggetti di cui si parla): mai nel gancio,
+        mai sulla chiusura, almeno 3 s tra uno e l'altro (respiro del regolamento), al massimo 4, senza zoom.
+        Se cade su un capitolo (una mossa), sopra il b-roll compare il titolo grande della mossa."""
+        tutte = [w for r in righe for w in r]
+        gancio = self.fine_gancio(righe)
+        fine = min([x["da"] for x in scene if x["tipo"] == "riepilogo"] + [totale]) - 0.4
+        caps = [x for x in scene if x["pieno"] and x["tipo"] != "riepilogo"]
+        out, pos = [], 0
+        for b in [b for b in (P.get("broll") or []) if b.get("file")][:8]:
+            chiave = norm(str(b.get("sulla_parola", "")).split(" ")[0])
+            w = next((w for w in tutte[pos:] if chiave and norm(w["testo"]).startswith(chiave) and w["t0"] > gancio), None)
+            if not w:
+                self.report.append(f"b-roll non inserito: \"{b.get('sulla_parola')}\" non si sente dopo il gancio")
+                continue
+            pos = tutte.index(w) + 1
+            da = max(gancio, w["t0"] - 0.08)
+            dur = min(float(b.get("durata") or 2.5), 3.5, fine - da)
+            if dur < 1.2 or len(out) >= 4 or (out and da < out[-1]["a"] + 3.0):
+                continue
+            k = len(out)
+            f = self.pezzo(200 + k, dict(b, durata=dur, effetto="nessuno", _info=self.probe(b["file"])), lut, set())
+            dest = os.path.join(pub, f"{sigla}_broll{k}.mp4")
+            shutil.copy(f, dest)
+            it = {"src": os.path.basename(dest), "da": round(da, 3), "a": round(da + dur, 3)}
+            cap = next(((i, c) for i, c in enumerate(caps) if da - 0.6 <= c["da"] <= da + dur), None)
+            if cap:
+                d = cap[1].get("dati") or {}
+                it.update(n=cap[0] + 1, titolo=str(d.get("etichetta") or d.get("titolo") or d.get("testo") or "")[:22], sotto=str(d.get("sotto") or "")[:44])
+            out.append(it)
+        if out:
+            self.avvisa("vfx", f"b-roll: {len(out)} inserti a tutto schermo sulle parole che si possono mostrare")
+        return out
+
     def monta(self, out_finale):
         t0, P, segmenti, righe, tratti, totale, video, voce, lut = self.parlato()
         installa_grafiche(self.avvisa)
@@ -1046,7 +1080,7 @@ class SplitGrafico(TalkingHead):
             rit = ritaglia_persona(base, os.path.join(pub, f"{sigla}_ritaglio.webm"), self.avvisa)
         volto = segmenti[0].get("_volto") or {"cx": 0.5, "cy": 0.32}
         props = {"durata": round(totale, 3), "fps": FPS, "video": os.path.basename(base), "volto": {"cx": volto["cx"], "cy": volto["cy"]},
-                 "palette": pal, "font": P.get("font_split") or {}, "parole": parole, "righe": rr, "scene": scene, "tracker": tracker,
+                 "palette": pal, "font": P.get("font_split") or {}, "parole": parole, "righe": rr, "scene": scene, "tracker": tracker, "broll": self.broll_dietro(P, righe, totale, lut, scene, pub, sigla),
                  "ritaglio": os.path.basename(rit) if rit else None,
                  "finale": (P.get("finale") or "bianco").lower(),  # chiusura con dissolvenza (bianco di base), mai troncata
                  "riquadro": "box" if P.get("riquadro") == "box" else "pieno",

@@ -24,6 +24,7 @@ export type DietroProps = {
   palette: Palette; font?: { titoli?: string };
   parole: Parola[]; righe: Riga[]; scene: Scena[]; adesivi?: Adesivo[];
   ritaglio?: string | null; finale?: string;
+  broll?: { src: string; da: number; a: number; n?: number; titolo?: string; sotto?: string }[]; // inserti a tutto schermo sulle parole che si possono mostrare
   stile?: "cinetico" | "classico"; // cinetico (di serie dal 1 dic 2026): titolo a due righe sopra la testa, parole a riquadro, etichetta del capitolo, elementi in orbita
 };
 
@@ -76,6 +77,28 @@ const ParoleBox: React.FC<{ parole: Parola[]; righe: Riga[]; t: number; pal: Pal
 };
 
 // Etichetta del capitolo: numero nel riquadro d'accento + nome, a sinistra, resta fino al capitolo dopo.
+// B-ROLL: la ripresa che MOSTRA quello che si dice, a tutto schermo per 2-3 s, senza zoom. Se cade su una mossa, sopra c'è il suo titolo.
+const BRoll: React.FC<{ b: NonNullable<DietroProps["broll"]>[number]; pal: Palette }> = ({ b, pal }) => {
+  const f = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const dur = Math.round((b.a - b.da) * fps);
+  const op = interpolate(f, [0, 3, dur - 3, dur], [0, 1, 1, 0], clamp);
+  const s = spring({ frame: f - 2, fps, config: { damping: 12, stiffness: 180, mass: 0.7 } });
+  return (
+    <AbsoluteFill style={{ opacity: op }}>
+      <OffthreadVideo src={staticFile(b.src)} muted style={{ position: "absolute", inset: 0, width: 1080, height: 1920, objectFit: "cover" }} />
+      {b.titolo ? <>
+        <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,0) 45%)" }} />
+        <div style={{ position: "absolute", left: 70, right: 160, top: 260, transform: `translateY(${(1 - s) * 40}px)`, opacity: s }}>
+          <div style={{ fontFamily: COND, fontSize: 64, color: pal.accento, letterSpacing: 2 }}>{String(b.n || "").padStart(2, "0")}</div>
+          <div style={{ fontFamily: COND, fontSize: 150, lineHeight: 0.95, color: "#fff", textTransform: "uppercase", textShadow: "0 8px 30px rgba(0,0,0,.5)" }}>{b.titolo}</div>
+          {b.sotto ? <div style={{ fontFamily: SANS, fontWeight: 800, fontSize: 42, color: "#fff", marginTop: 14, textShadow: "0 3px 14px rgba(0,0,0,.7)" }}>{b.sotto}</div> : null}
+        </div>
+      </> : null}
+    </AbsoluteFill>
+  );
+};
+
 const EtichettaCapitolo: React.FC<{ n: number; testo: string; pal: Palette; top: number }> = ({ n, testo, pal, top }) => {
   const f = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -346,6 +369,10 @@ export const Dietro: React.FC<DietroProps> = (P) => {
       ))}
       {/* la persona ritagliata davanti alle scritte */}
       {P.ritaglio ? strato(<OffthreadVideo src={staticFile(P.ritaglio)} transparent style={stileV} />) : null}
+      {/* b-roll sopra la persona, sotto sottotitoli ed etichette */}
+      {(P.broll || []).map((b, i) => (
+        <Sequence key={"br" + i} from={Math.round(b.da * fps)} durationInFrames={Math.max(6, Math.round((b.a - b.da) * fps))} layout="none"><BRoll b={b} pal={P.palette} /></Sequence>
+      ))}
       {/* la parola detta, piccola, sul petto */}
       {cin ? <>
         {orbite.map((o, i) => (

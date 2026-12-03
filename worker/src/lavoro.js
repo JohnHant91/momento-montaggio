@@ -446,6 +446,8 @@ export const FONTI = {
     return { fileid: `url${i}_${(h >>> 0).toString(36)}`, nome: String(v.nome || `video_${i + 1}.mp4`), hash: (h >>> 0).toString(36), dimensione: 0, sorgente: { tipo: 'url', url: v.url },
       tecnico: { durata_sec: Number(v.durata) || null, orientamento: 'verticale' } };
   }),
+  // b-roll dall'Archivio (le clip di Johnny): {archivio: percorso, nome}
+  ...J(L.pcloud, []).filter((v) => v?.archivio).map((v) => ({ fileid: 'a:' + v.archivio, nome: String(v.nome || v.archivio.split('/').pop()), hash: String(v.archivio), dimensione: 0, sorgente: { tipo: 'archivio', percorso: v.archivio }, tecnico: {} })),
   // in più, le clip della cartella pCloud che Johnny aggiunge (b-roll, foto): {cartella: link}
   ...(await Promise.all(J(L.pcloud, []).filter((v) => /code=/.test(v?.cartella || '')).slice(0, 1).map((v) => S.pcloudClip(v.cartella)))).flat().map((c) => ({ ...c, sorgente: { tipo: 'pcloud', fileid: c.fileid } }))] },
 };
@@ -474,6 +476,20 @@ async function faseClip(env, cfg, L) {
       await run(env, 'UPDATE lavori SET pcloud=?, aggiornato=? WHERE id=?', libere.length ? JSON.stringify(libere) : null, ora(), L.id);
       L = await one(env, 'SELECT * FROM lavori WHERE id=?', L.id);
     }
+  }
+  // B-ROLL DEI REEL AVATAR (regola di Johnny, 3 dic 2026): le grafiche devono MOSTRARE quello che si dice. Si prendono le sue clip
+  // dalla cartella del profilo nell'Archivio; lo stock sul tema si aggiunge sempre, cosi se le sue non c'entrano il Regista ha
+  // comunque riprese giuste. Una volta sola per lavoro (le clip stock passano dal controllo visivo, che costa).
+  if (J(L.stile, null)?.avatar && !J(L.clip, null) && !(await env.VIDEO.get('broll-' + L.id))) {
+    const mie = env.ARCHIVIO ? (await A.clipArchivio(env, 'Johnny IG personale').catch(__att(() => []))).filter((c) => !c.tipo).slice(0, 8)
+      .map((c) => ({ archivio: c.sorgente.percorso, nome: c.nome })) : [];
+    const { clipLibere } = await import('./agenzia.js');
+    const stock = cfg.CLIP_LIBERE === 'no' ? [] : await clipLibere(env, cfg, `B-ROLL per un reel PARLATO di Johnny (lui parla in camera con il suo avatar). Servono riprese che MOSTRANO le cose di cui parla, da mettere 2-3 secondi sulle sue parole: le tecniche, i luoghi, gli oggetti, i risultati che nomina. Niente persone che parlano in camera.\n\n${String(L.prompt || '').slice(0, 2800)}`, 6, new Set(), L.id);
+    const insieme = [...J(L.pcloud, []), ...mie, ...stock.filter((v) => !J(L.pcloud, []).some((x) => x?.nome === v.nome))];
+    await run(env, 'UPDATE lavori SET pcloud=?, aggiornato=? WHERE id=?', JSON.stringify(insieme), ora(), L.id);
+    await env.VIDEO.put('broll-' + L.id, '1', { expirationTtl: 30 * 86400 });
+    await log(env, L.id, 'regia', `🎞 b-roll per il reel avatar: ${mie.length} clip tue dall'Archivio, ${stock.length} clip stock sul tema`);
+    L = await one(env, 'SELECT * FROM lavori WHERE id=?', L.id);
   }
   const fonte = FONTI[L.fonte || 'pcloud'] || FONTI.pcloud;
   // REEL DA CLIP D'ARCHIVIO: SPENTI (decisione di Johnny, 1 dic 2026). Un reel inventato con clip gratuite e scene AI non arriva alla
@@ -988,8 +1004,11 @@ almeno metà dei pezzi da clip diverse o da momenti diversi delle stesse clip (l
   // avatar: prompt corto. Niente piano precedente intero (solo le indicazioni), niente elenco palette, niente disposizioni sulle clip.
   const extraA = indicazioni ? `\n\nNUOVO MONTAGGIO. INDICAZIONI ${indicazioni?.da === 'revisore' ? 'DEL REVISORE' : 'DI JOHNNY'} (vincolanti): ${JSON.stringify(indicazioni)}\nTesti del piano precedente (non ripetere gli stessi errori): ${JSON.stringify((prima.piano?.grafiche || []).map((g) => g.dati?.titolo || g.dati?.testo || g.dati?.valore).filter(Boolean)).slice(0, 1500)}` : '';
   const stileSettore = eAvatar ? '' : await testoStileRubato(env, J(L.piano, {})?.settore, String(L.prompt || '').slice(0, 1500)).catch(__att(() => ''));
+  // reel avatar con clip di b-roll: il Regista le mette sulle parole che si possono MOSTRARE (prima le clip di Johnny, poi lo stock)
+  const brollDisp = eAvatar ? (clip || []).map((c, i) => ({ c, i })).filter(({ c }) => c?.stato === 'fatto' && c.tipo !== 'musica' && c.tecnico?.tipo !== 'musica' && !/^avatar_/.test(c.nome || '')) : [];
+  const extraBroll = brollDisp.length ? `\n\nB-ROLL (OBBLIGATORIO in questo reel): le clip ${brollDisp.map(({ i }) => i).join(', ')} NON sono l'avatar: sono riprese da mettere a tutto schermo 2-3 s sopra il parlato. Usane 3-4 in "broll": [{"clip": indice, "in": secondi, "durata": 2-3, "sulla_parola": "parola DETTA su cui entra"}], solo dove il discorso nomina qualcosa che la clip MOSTRA davvero (leggi cosa si vede in ogni clip), mai nel gancio (primi 3 s), mai sulla chiusura, almeno 3 s tra un b-roll e l'altro. Se il discorso ha delle mosse/passaggi, metti il b-roll sulla parola del capitolo (lo stesso "sulla_parola" della grafica "pieno"): sopra il b-roll comparira il titolo della mossa. Prima le clip con nome che NON inizia con pixabay_/coverr_ (sono di Johnny), poi le altre. Una clip che non c'entra col punto non va messa.` : '';
   const chiediPiano = (agg = '') => eAvatar
-    ? S.claude(cfg, sistema, pianoMontaggio(scheda, clip) + extraLinea + extraA + extraRegole + agg, { maxTokens: 8000 })
+    ? S.claude(cfg, sistema, pianoMontaggio(scheda, clip) + extraLinea + extraA + extraRegole + extraBroll + agg, { maxTokens: 8000 })
     : S.claude(cfg, sistema, pianoMontaggio(scheda, clip) + '\n\n' + regoleSettore(L.prompt.slice(0, 1500)) + stileSettore + stileLibreria(L.prompt.slice(0, 2500), scheda?.settore, scheda?.titolo_lavoro) + extraMusica + extraStile + extraLinea + extra + extraScarti + extraArchivio + extraRegole + extraDisposizioni + agg, { maxTokens: 12000 });
   let p = await chiediPiano();
   { // regola 4: il reel dura almeno DURATA_MIN_REEL secondi (i reel con l'avatar durano quanto il parlato)
@@ -1073,7 +1092,7 @@ almeno metà dei pezzi da clip diverse o da momenti diversi delle stesse clip (l
       if (R.rallenty === 'mai') s.rallenty = false;
     }
   }
-  const broll = formato !== 'talking_head' ? [] : (p.broll || []).filter((b) => tutte[b.clip]?.stato === 'fatto' && !eImm(tutte[b.clip]) && b.sulla_parola).slice(0, 8).map((b) => {
+  const broll = !['talking_head', 'parole_dietro'].includes(formato) ? [] : (p.broll || []).filter((b) => tutte[b.clip]?.stato === 'fatto' && !eImm(tutte[b.clip]) && !/^avatar_/.test(tutte[b.clip].nome || '') && b.sulla_parola).slice(0, 8).map((b) => {
     const c = tutte[b.clip];
     const durata = Math.min(Math.max(Number(b.durata) || 2, 1), 3.5);
     return { clip: b.clip, ...sorg(c), in: Math.max(0, Math.min(Number(b.in) || 0, Math.max(0, (Number(c.tecnico?.durata_sec) || 9999) - durata * (b.rallenty ? 0.5 : 1) - 0.05))), durata, rallenty: !!b.rallenty, sulla_parola: String(b.sulla_parola).slice(0, 40) };
