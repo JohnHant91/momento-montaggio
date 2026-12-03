@@ -11,8 +11,9 @@ from icone import AR, BI
 W, H, FPS = 1080, 1920, 30
 SC = 0.62                      # persona: 62% (testa intorno a y 760, mento sopra i sottotitoli)
 PX, PY = int((W - W * SC) / 2), H - int(H * SC)
-CARD = (60, 300, 1020, 730)    # riquadro sopra la testa
-SUB_Y, BAR_Y = 1360, 1410
+CARD = (60, 340, 1020, 755)    # riquadro sopra la testa
+SUB_Y, BAR_Y = 292, 1492        # sottotitoli SOPRA (sotto il titolo); in basso le animazioni
+ANIM = (1295, 1462)             # zona animazioni sul petto: parola grande + icona a tema
 
 
 def _font(n):
@@ -20,18 +21,18 @@ def _font(n):
 
 
 def titolo_img(testo):
-    f = _font(46); testo = testo.upper()
+    f = _font(40); testo = testo.upper()
     righe, cur = [], ""
     for w in testo.split():
-        if _font(46).getlength((cur + " " + w).strip()) > 880 and cur: righe.append(cur); cur = w
+        if _font(40).getlength((cur + " " + w).strip()) > 880 and cur: righe.append(cur); cur = w
         else: cur = (cur + " " + w).strip()
     righe.append(cur); righe = righe[:2]
-    h = 40 + 62 * len(righe)
+    h = 36 + 54 * len(righe)
     im = Image.new("RGBA", (960, h), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
     d.rounded_rectangle((0, 0, 959, h - 1), 26, fill=(20, 33, 61, 220))
     m = Image.new("L", (960, h), 0); dm = ImageDraw.Draw(m)
     for k, r in enumerate(righe):
-        dm.text((480, 20 + 31 + 62 * k), r, font=f, fill=255, anchor="mm")
+        dm.text((480, 18 + 27 + 54 * k), r, font=f, fill=255, anchor="mm")
     g = K.gradiente(960, h, *K.GRAD["arancio"]).convert("RGBA"); g.putalpha(m)
     im.alpha_composite(g)
     return im
@@ -55,7 +56,7 @@ def etichetta_img(n, nome):
     return im
 
 
-def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=lambda *a: None, titolo=None):
+def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=lambda *a: None, titolo=None, animazioni="sotto"):
     """broll: [{file(1080x1920), da, a, n?, titolo?}] -> nel riquadro; capitoli: [{titolo, file}] per il riepilogo."""
     rep = {"violazioni": [], "riepilogo": None}
     totale = float(totale)
@@ -68,8 +69,21 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
         b["fine"] = min(max(min(b["parole"][-1]["b"] + 0.6, nxt - 0.1), b["parole"][-1]["a"] + 0.25), totale)
         b["colore"] = "arancio" if i % 2 == 0 else "blu"
         b["alline"] = "sx" if i % 2 == 0 else "dx"
-        b["zona"] = (CARD[1] + 40, CARD[3] - 30)
-        b["pos"] = "alto"; K.prepara(b)
+        b["zona"] = ANIM if animazioni == "sotto" else (CARD[1] + 30, CARD[3] - 20)
+        b["pos"] = "basso"; K.prepara(b)
+    # icone a tema accanto alla parola grande (come lo stile n.1), una per tema, almeno 3,5 s tra due
+    usati, ultima = set(), -9.0
+    for b in B:
+        b["icona"] = None
+        big = next(p for p in b["parole"] if p["big"])
+        tema, f = K.icona_per(big["w"])
+        if not f or tema in usati or big["a"] - ultima < 3.5: continue
+        xb = b["xy_big"][0] + 20; bw = b["big_img"].width - 40
+        x = xb + bw + 20 if b["alline"] == "sx" else xb - 200
+        if x < 60 or x + 180 > 960: continue
+        ic = f().resize((180, 180))
+        zc = b["zona"]
+        b["icona"] = (ic, (x, zc[0] + (zc[1] - zc[0]) // 2 - 90), big["a"]); usati.add(tema); ultima = big["a"]
     # gancio = prima frase detta (fino al primo ? o .)
     if not titolo:
         frase = []
@@ -84,7 +98,7 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
         cur.append(w); nxt = parole[i + 1] if i + 1 < len(parole) else None
         if len(cur) >= 4 or re.search(r"[.?!,]$", w["testo"]) or not nxt or nxt["t0"] - w["t1"] > 0.3:
             righe.append({"a": cur[0]["t0"], "b": (nxt["t0"] if nxt and nxt["t0"] - cur[-1]["t1"] < 0.3 else cur[-1]["t1"] + 0.2),
-                          "img": sottotitolo_img(" ".join(re.sub(r"[,;:]$", "", x["testo"]) for x in cur))}); cur = []
+                          "img": sottotitolo_img(" ".join(re.sub(r"[.,;:!]+$", "", x["testo"]) for x in cur))}); cur = []
     in_broll = lambda t: next((x for x in brs if x["da"] <= t < x["a"]), None)
     # riepilogo finale (come lo stile n.1)
     caps = [c for c in capitoli if c.get("file") and c.get("titolo")][:4]
@@ -121,7 +135,7 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
             pim = Image.fromarray(cv2.cvtColor(per, cv2.COLOR_BGR2RGB)).convert("RGBA")
             pm = Image.new("L", pim.size, 0); ImageDraw.Draw(pm).rounded_rectangle((0, 0, pim.width - 1, pim.height + 40), 36, fill=255)
             pim.putalpha(pm); frame.alpha_composite(pim, (PX, PY))
-            frame.alpha_composite(TIT, (60, 120))
+            frame.alpha_composite(TIT, (60, 90))
             br = in_broll(t)
             if br:
                 ok2, bf = bcap[br["file"]].read()
@@ -136,19 +150,28 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
                     ImageDraw.Draw(frame).rounded_rectangle((CARD[0], CARD[1] - int(40 * (1 - q)), CARD[2], CARD[3] - int(40 * (1 - q))), 28, outline=AR, width=5)
                     if br.get("n") and br.get("titolo"):
                         frame.alpha_composite(etichetta_img(int(br["n"]), br["titolo"]), (CARD[0] + 20, CARD[3] - 84))
-            else:
-                # niente da mostrare: parole cinetiche dentro lo spazio del riquadro
-                for b in (b for b in B if b["a"] <= t < b["fine"]):
-                    for img, t0, xy in ((b["small_img"], b["small_t"], b["xy_small"]), (b["big_img"], b["big_t"], b["xy_big"])):
-                        if img is None: continue
-                        im = K.anim(img, t, t0, b["fine"])
-                        if im is not None:
-                            frame.alpha_composite(im, (max(0, xy[0] - (im.width - img.width) // 2), max(0, xy[1] - (im.height - img.height) // 2)))
+            # animazioni in basso: parola grande cinetica + icona a tema, sempre a tempo col parlato
+            import math
+            for b in (b for b in B if b["a"] <= t < b["fine"] and not (animazioni == "sopra" and br)):
+                for img, t0, xy in ((b["small_img"], b["small_t"], b["xy_small"]), (b["big_img"], b["big_t"], b["xy_big"])):
+                    if img is None: continue
+                    im = K.anim(img, t, t0, b["fine"])
+                    if im is not None:
+                        frame.alpha_composite(im, (max(0, xy[0] - (im.width - img.width) // 2), max(0, xy[1] - (im.height - img.height) // 2)))
+                if b.get("icona") and b["icona"][2] <= t:
+                    ic, (ix, iy), t0 = b["icona"]
+                    e, x = (t - t0) * FPS, (b["fine"] - t) * FPS
+                    sc = 0.5 + 0.6 * (e / 6) if e < 6 else (1.1 - 0.1 * ((e - 6) / 4) if e < 10 else 1.0)
+                    op = min(1.0, e / 4) * min(1.0, x / 4)
+                    im = ic.resize((int(180 * sc), int(180 * sc))) if sc != 1 else ic
+                    if op < 1: im = im.copy(); im.putalpha(im.getchannel("A").point(lambda v: int(v * op)))
+                    frame.alpha_composite(im, (int(ix - (im.width - 180) // 2), int(iy - (im.height - 180) // 2 + 5 * math.sin(2 * math.pi * 0.8 * (t - t0)))))
+            sy, by = (SUB_Y, BAR_Y) if animazioni == "sotto" else (1400, 1452)
             r = next((r for r in righe if r["a"] <= t < r["b"]), None)
-            if r: frame.alpha_composite(r["img"], ((W - r["img"].width) // 2, SUB_Y - 45))
+            if r: frame.alpha_composite(r["img"], ((W - r["img"].width) // 2, sy - 45))
             d = ImageDraw.Draw(frame)
-            d.rounded_rectangle((240, BAR_Y, 840, BAR_Y + 8), 4, fill=(255, 248, 240, 70))
-            d.rounded_rectangle((240, BAR_Y, 240 + int(600 * min(1, t / totale)), BAR_Y + 8), 4, fill=AR)
+            d.rounded_rectangle((240, by, 840, by + 8), 4, fill=(255, 248, 240, 70))
+            d.rounded_rectangle((240, by, 240 + int(600 * min(1, t / totale)), by + 8), 4, fill=AR)
         ff.stdin.write(frame.convert("RGB").tobytes())
     ff.stdin.close(); ff.wait()
     return rep
