@@ -360,7 +360,7 @@ def _render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=
     cap = cv2.VideoCapture(video)
     bcap = {x["file"]: cv2.VideoCapture(x["file"]) for x in brs}
     ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-                           "-c:v", "libx264", "-preset", "veryfast", "-crf", "15", "-pix_fmt", "yuv420p", out_muto], stdin=subprocess.PIPE)
+                           "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-c:v", "libx264", "-preset", "veryfast", "-crf", "15", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", out_muto], stdin=subprocess.PIPE)
     avvisa("vfx", f"parole cinetiche: {len(B)} blocchi, {len(brs)} riprese, {len(rep['icone'])} icone" + (", clip di riepilogo" if T_FIN else ""))
     for n in range(N):
         t = n / FPS

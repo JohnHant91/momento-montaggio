@@ -263,7 +263,7 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
     cap = cv2.VideoCapture(video)
     bcap = {x["file"]: cv2.VideoCapture(x["file"]) for x in brs}
     ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-                           "-c:v", "libx264", "-preset", "veryfast", "-crf", "15", "-pix_fmt", "yuv420p", out_muto], stdin=subprocess.PIPE)
+                           "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-c:v", "libx264", "-preset", "veryfast", "-crf", "15", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", out_muto], stdin=subprocess.PIPE)
     avvisa("vfx", f"tutorial a finestre: {len(SCN)} scene, {len(brs)} riprese")
     prec_win = None
     for n in range(int(totale * FPS)):
