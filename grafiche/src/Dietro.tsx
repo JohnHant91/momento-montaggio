@@ -343,6 +343,9 @@ export const Dietro: React.FC<DietroProps> = (P) => {
   const yFrase = 210; // sotto l'interfaccia di Instagram
   const hFrase = Math.max(110, testa + giu + 90 - yFrase); // spazio per il titolo sopra la testa (la testa ne copre al massimo il bordo basso)
   const parolaOra = P.parole.find((p) => t >= p.da && t < p.a + 0.08);
+  // durante (e subito intorno a) un b-roll niente altre grafiche che ripetono la stessa cosa: titolo gigante ed etichetta tacciono
+  const inBroll = (a: number, b: number) => (P.broll || []).some((x) => a < x.a + 1.2 && b > x.da - 0.3);
+  const brollTitolo = (P.broll || []).some((x) => x.titolo && t >= x.da - 0.1 && t < x.a + 0.1);
   const strato = (contenuto: React.ReactNode) => <div style={{ position: "absolute", inset: 0, transform: `translateY(${giu}px) scale(${scala * punch})`, transformOrigin: `50% ${cy * 100}%` }}>{contenuto}</div>;
   return (
     <AbsoluteFill style={{ background: "#000", overflow: "hidden" }}>
@@ -357,7 +360,7 @@ export const Dietro: React.FC<DietroProps> = (P) => {
       {/* frasi giganti: dietro la persona */}
       {P.righe.map((r, i) => (
         <Sequence key={"r" + i} from={Math.round(r.da * fps) - 2} durationInFrames={Math.max(6, Math.round((r.a - r.da) * fps) + 6 + (r.big ? Math.round(fps) : 0))} layout="none">
-          {cin ? (r.big && !occupato(r.da) ? <TitoloCinetico parole={P.parole} idx={r.p} t0={r.da} t1={r.a + 1.15} pal={P.palette} y={yFrase} maxH={hFrase} /> : null)
+          {cin ? (r.big && !occupato(r.da) && !inBroll(r.da, r.a + 1.15) ? <TitoloCinetico parole={P.parole} idx={r.p} t0={r.da} t1={r.a + 1.15} pal={P.palette} y={yFrase} maxH={hFrase} /> : null)
             : <FraseDietro parole={P.parole} idx={r.p} t0={r.da} t1={r.a + 0.15} pal={P.palette} serif={serif} y={yFrase} n={i} maxH={hFrase} />}
         </Sequence>
       ))}
@@ -381,7 +384,7 @@ export const Dietro: React.FC<DietroProps> = (P) => {
           </Sequence>
         ))}
         {chiusure.some((c) => t >= c.da && t < c.a) ? null : <ParoleBox parole={P.parole} righe={P.righe} t={t} pal={P.palette} top={Math.min(1400, cy * 1920 + giu + 640)} />}
-        {capOra ? <Sequence key={"et" + capOra.i} from={Math.round(capOra.s.da * fps)} layout="none">
+        {capOra && !brollTitolo ? <Sequence key={"et" + capOra.i} from={Math.round(capOra.s.da * fps)} layout="none">
           <EtichettaCapitolo n={capOra.i + 1} testo={String(capOra.s.dati?.etichetta || capOra.s.dati?.titolo || capOra.s.dati?.testo || "").slice(0, 22)} pal={P.palette} top={Math.min(1290, cy * 1920 + giu + 530)} />
         </Sequence> : null}
         {dati.map((d, i) => (
