@@ -577,6 +577,17 @@ def invia_file(lavoro, azione, path, tipo_mime):
 
 def monta(lavoro):
     """Scarica le clip del piano da pCloud e monta il reel con il montatore."""
+    # CODICE SEMPRE AGGIORNATO (3 dic 2026): il motore resta acceso a lungo e montava con il codice di quando era partito.
+    # Prima di ogni montaggio prende l'ultima versione del repository e ricarica i moduli degli stili.
+    try:
+        import importlib, sys as _s
+        qui = os.path.dirname(os.path.abspath(__file__))
+        subprocess.run(["git", "-C", qui, "pull", "-q", "--ff-only"], capture_output=True, timeout=60)
+        for nome in ("icone", "cinetiche", "racconto", "spiega", "finestre", "montatore", "formati"):
+            if nome in _s.modules:
+                importlib.reload(_s.modules[nome])
+    except Exception:
+        pass
     from montatore import anteprima, copertina
     from formati import montatore_per
     cartella = tempfile.mkdtemp(prefix="monta_")
