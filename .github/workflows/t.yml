@@ -1,0 +1,16 @@
+name: tabler
+on:
+  push:
+    branches: [tabler-src]
+permissions:
+  contents: write
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/tabler/tabler-icons.git tb
+          cd tb && git sparse-checkout set --no-cone '/icons/outline/*' '/LICENSE' && cd ..
+          mkdir -p out && cp -r tb/icons/outline out/svg && cp tb/LICENSE out/LICENSE_tabler_MIT.txt
+          ls out/svg | wc -l
+          cd out && git init -q && git checkout -q -b tabler && git add . && git -c user.name=m -c user.email=m@m commit -qm "Tabler Icons (MIT)" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" tabler
