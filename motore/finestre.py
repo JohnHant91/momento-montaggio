@@ -17,6 +17,72 @@ SUB_Y, BAR_Y = 1420, 1468
 VERDE = (46, 204, 113, 255)
 FIN_BG, FIN_BORDO = (28, 31, 38, 240), (70, 76, 90, 255)
 TITOLO_GRAD = ((236, 64, 160), (255, 107, 26))
+_LIN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "linee")
+LINEE = [
+    (("drone", "voli", "volo", "vola", "decoll"), "drone"), (("turist", "foto", "fotocam"), "camera"), (("video", "riprese", "ripresa", "reel"), "video"),
+    (("film", "cinema"), "movie"), (("errore", "sbagli"), "x"), (("problema",), "alert-triangle"), (("nervos", "scatt", "strapp", "fretta"), "activity"),
+    (("stick", "comand", "radiocom"), "device-gamepad-2"), (("partono", "parti", "corre"), "rocket"), (("frenano", "fren", "ferm"), "hand-stop"),
+    (("ruotano", "ruot", "gira"), "rotate-clockwise"), (("salgono", "sali", "alto"), "arrow-up"), (("basso", "zenital"), "arrow-down"),
+    (("occhio", "vedere", "guardi", "riguardi"), "eye"), (("montaggio", "ritmo"), "timeline"), (("professionist",), "star"),
+    (("scelgono", "lista", "passi"), "list-check"), (("rivelaz", "paesagg", "luogo", "posti", "dettaglio"), "mountain"), (("spiaggia", "mare"), "beach"),
+    (("d'oro", "oro", "alba"), "sunrise"), (("tramont",), "sunset"), (("lento", "costante", "piano"), "wave-sine"), (("salva",), "bookmark"),
+    (("direct", "scrivi", "messagg"), "send"), (("idea", "trucco", "segreto"), "bulb"), (("tempo", "second", "minut"), "clock"),
+    (("soldi", "prezzo", "costa"), "currency-euro"), (("telefono", "smartphone", "app"), "device-mobile"), (("casa", "domotica"), "home"),
+    (("ai", "intelligenza", "chatgpt", "claude"), "robot"), (("giusto", "funziona", "perfett"), "check"), (("bellissim", "magia"), "sparkles"),
+    (("crescita", "follower", "visual"), "trending-up"), (("instagram",), "brand-instagram"), (("youtube",), "brand-youtube"), (("tiktok",), "brand-tiktok"),
+    (("impost",), "settings"),
+]
+
+
+def linea_per(parola):
+    p = parola.lower().strip("?!.,")
+    for radici, nome in LINEE:
+        if any(p == r or (len(r) >= 4 and p.startswith(r)) for r in radici):
+            return nome
+    return None
+
+
+def tessera_linea(nome, etichetta, check=1.0):
+    """Tessera scura come nel riferimento: icona a linea bianca, nome sotto, spunta verde in alto a destra."""
+    T = 190
+    im = Image.new("RGBA", (T + 30, T + 30), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    d.rounded_rectangle((0, 22, T - 1, 22 + T - 1), 26, fill=(30, 33, 40, 240), outline=(70, 76, 90, 255), width=2)
+    ic = Image.open(os.path.join(_LIN, nome + ".png")).convert("RGBA").resize((92, 92))
+    im.alpha_composite(ic, ((T - 92) // 2, 22 + 34))
+    f = _f(26); s = etichetta[:12].capitalize()
+    while f.getlength(s) > T - 20 and f.size > 16: f = _f(f.size - 2)
+    d.text((T // 2, 22 + T - 34), s, font=f, fill=(230, 232, 238, 255), anchor="mm")
+    if check > 0:
+        r = int(19 * min(1.0, check))
+        cx, cy = T - 6, 26
+        d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=VERDE)
+        if check >= 1: d.line([(cx - 8, cy), (cx - 2, cy + 6), (cx + 9, cy - 6)], fill=(255, 255, 255, 255), width=4)
+    return im
+
+
+def chip(testo):
+    f = _f(34); w = int(f.getlength(testo)) + 60
+    im = Image.new("RGBA", (w, 64), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    d.rounded_rectangle((0, 0, w - 1, 63), 14, fill=(30, 33, 40, 235)); d.text((w // 2, 32), testo, font=f, fill=(240, 242, 246, 255), anchor="mm")
+    return im
+
+
+def telefono(fr_bgr, w=300):
+    """Telefono che registra (come 'Yap about anything'): la ripresa dentro, REC in alto, pulsante rosso in basso."""
+    h = int(w * 2.05)
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    d.rounded_rectangle((0, 0, w - 1, h - 1), 42, fill=(20, 22, 28, 255), outline=(90, 96, 110, 255), width=4)
+    sw, sh = w - 24, h - 24
+    ph, pw = fr_bgr.shape[:2]; cw = int(ph * sw / sh)
+    x0 = max(0, (pw - cw) // 2)
+    scr = Image.fromarray(cv2.cvtColor(cv2.resize(fr_bgr[:, x0:x0 + cw], (sw, sh), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2RGB)).convert("RGBA")
+    mk = Image.new("L", (sw, sh), 0); ImageDraw.Draw(mk).rounded_rectangle((0, 0, sw - 1, sh - 1), 32, fill=255); scr.putalpha(mk)
+    im.alpha_composite(scr, (12, 12))
+    d.rounded_rectangle((28, 30, 92, 56), 8, fill=(20, 22, 28, 200)); d.ellipse((36, 38, 46, 48), fill=(255, 60, 60, 255)); d.text((52, 43), "REC", font=_f(18), fill=(255, 255, 255, 255), anchor="lm")
+    d.ellipse((w // 2 - 26, h - 80, w // 2 + 26, h - 28), outline=(255, 255, 255, 255), width=4); d.ellipse((w // 2 - 16, h - 70, w // 2 + 16, h - 38), fill=(255, 60, 60, 255))
+    return im
+
+
 IMPERATIVI = ("vola", "parti", "sali", "usa", "attiva", "imposta", "metti", "scegli", "apri", "tieni", "punta")
 
 
@@ -63,6 +129,18 @@ def pillola_passo(n, nome):
     return im
 
 
+def tessera_numero(n, check=1.0):
+    T = 190
+    im = Image.new("RGBA", (T + 30, T + 30), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    d.rounded_rectangle((0, 22, T - 1, 22 + T - 1), 26, fill=(30, 33, 40, 240), outline=(70, 76, 90, 255), width=2)
+    d.text((T // 2, 22 + T // 2), str(n), font=_f(96), fill=(255, 255, 255, 255), anchor="mm")
+    if check > 0:
+        r = int(19 * min(1.0, check)); cx, cy = T - 6, 26
+        d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=VERDE)
+        if check >= 1: d.line([(cx - 8, cy), (cx - 2, cy + 6), (cx + 9, cy - 6)], fill=(255, 255, 255, 255), width=4)
+    return im
+
+
 def cursore():
     im = Image.new("RGBA", (44, 60), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
     pts = [(4, 2), (4, 46), (15, 36), (23, 56), (31, 52), (23, 33), (38, 33)]
@@ -82,6 +160,18 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
     parole = [dict(w, t0=float(w["t0"]), t1=float(w["t1"])) for w in parole]
     brs = [dict(x, da=float(x["da"]), a=float(x["a"])) for x in broll]
     SCN = R.scene_da_parole(parole, totale)
+    for sc in SCN:  # ricostruisco le tessere con le icone a linea (niente emoji)
+        tess, visti = [], set()
+        for w in sc["parole"]:
+            p = K.pulisci(w["testo"]).strip("?")
+            if p in R.NUM and len(sc["parole"]) <= 7:
+                for n in range(1, R.NUM[p] + 1):
+                    tess.append({"t": w["t0"] + 0.18 * (n - 1), "nome": None, "num": n, "lab": f"Mossa {n}"})
+                visti.add("num"); continue
+            nome = linea_per(p)
+            if nome and nome not in visti and len(tess) < 3:
+                visti.add(nome); tess.append({"t": w["t0"], "nome": nome, "lab": p})
+        sc["tessere"] = tess
     # finestre "impostazione": frasi all'imperativo (vola dopo l'alba, un comando alla volta...) senza ripresa -> interruttore che si accende
     for s in SCN:
         testi = [K.pulisci(w["testo"]) for w in s["parole"]]
@@ -109,7 +199,16 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
         B = K.blocchi_da_parole(parole, evid)
         cta = next((b["parole"][0]["a"] for b in B if b["parole"][0]["a"] > totale - 8 and any(re.match(r"(salv|segu|scriv|comment)", p["w"]) for p in b["parole"])), None)
         T_FIN = (cta - 0.08) if cta else totale - 3.5
-        fin = K._finale_factory(caps, T_FIN, tmp, parole); rep["riepilogo"] = round(T_FIN, 2)
+        rep["riepilogo"] = round(T_FIN, 2)
+        testo = " ".join(w["testo"] for w in parole).lower()
+        m = re.search(r"\b(?:le|i|gli)\s+(due|tre|quattro|cinque|\d)\s+([a-zàèéìòù']+)", testo)
+        RIEP_T = chip((f"Le {K.NUMERI.get(m.group(1), m.group(1))} {m.group(2)}." if m else "Riepilogo.").capitalize())
+        RIEP = []
+        for c in caps:
+            nome = next((linea_per(w) for w in str(c["titolo"]).lower().replace("'", "' ").split() if linea_per(w)), "check")
+            RIEP.append((nome, str(c["titolo"])))
+        cta_w = [w for w in parole if w["t0"] >= T_FIN and re.match(r"(salv|segu|scriv|comment)", K.pulisci(w["testo"]))]
+        CTA = chip(cta_w[0]["testo"].strip(",.").capitalize() + ".") if cta_w else None
     CUR, FRE = cursore(), R.freccia()
     fw, fh = ZONA[2] - ZONA[0], ZONA[3] - ZONA[1] - 50
     # sfumatura dei bordi della persona (si fonde con lo sfondo)
@@ -130,8 +229,6 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
         ok, src = cap.read()
         if not ok: break
         if src.shape[1] != W: src = cv2.resize(src, (W, H))
-        if fin and t >= T_FIN:
-            ff.stdin.write(fin(t).convert("RGB").tobytes()); continue
         # sfondo: la stanza allargata (stessa ripresa, piu' grande e sfocata), sopra la persona all'80% con i bordi sfumati
         big = cv2.resize(src, (int(W * 1.25), int(H * 1.25)))
         y0 = 0; x0 = (big.shape[1] - W) // 2
@@ -139,12 +236,43 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
         frame = Image.fromarray(cv2.cvtColor(sf, cv2.COLOR_BGR2RGB)).convert("RGBA")
         per = Image.fromarray(cv2.cvtColor(cv2.resize(src, (pw, ph), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2RGB)).convert("RGBA")
         per.putalpha(PM); frame.alpha_composite(per, ((W - pw) // 2, OY))
+        if T_FIN and t >= T_FIN:
+            e = (t - T_FIN) * FPS; q = 1 - (1 - min(1.0, e / 6)) ** 3
+            rt = RIEP_T.copy(); rt.putalpha(rt.getchannel("A").point(lambda v: int(v * q)))
+            frame.alpha_composite(rt, ((W - rt.width) // 2, 150))
+            tot = len(RIEP); sp = 230; x0c = W // 2 - (sp * (tot - 1)) // 2; cyc = 420
+            for k, (nome, lab) in enumerate(RIEP):
+                ek = e - 5 - 6 * k
+                if ek <= 0: continue
+                img = tessera_linea(nome, lab, min(1.0, max(0.0, (ek - 6) / 4)))
+                s_ = 0.7 + 0.3 * min(1.0, ek / 6); im = img.resize((int(img.width * s_), int(img.height * s_)))
+                if ek < 4: im.putalpha(im.getchannel("A").point(lambda v: int(v * ek / 4)))
+                frame.alpha_composite(im, (int(x0c + k * sp - im.width // 2 + 12), int(cyc - im.height // 2)))
+            p_ = min(1.0, max(0.0, (e - 5) / (6 * tot + 6)))
+            xa, xb = x0c - 90, x0c + sp * (tot - 1) + 90; xe = int(xa + (xb - xa) * p_); yl = cyc + 130
+            d0 = ImageDraw.Draw(frame); d0.line((xa, yl, xe, yl), fill=VERDE, width=6)
+            if p_ >= 1: d0.polygon([(xb + 14, yl), (xb - 10, yl - 14), (xb - 10, yl + 14)], fill=VERDE)
+            if CTA is not None and t >= cta_w[0]["t0"]:
+                frame.alpha_composite(CTA, ((W - CTA.width) // 2, yl + 40))
+            r = next((r for r in righe if r["a"] <= t < r["b"]), None)
+            if r: frame.alpha_composite(r["img"], ((W - r["img"].width) // 2, SUB_Y - 45))
+            d = ImageDraw.Draw(frame)
+            d.rounded_rectangle((300, BAR_Y, 780, BAR_Y + 6), 3, fill=(255, 255, 255, 60))
+            d.rounded_rectangle((300, BAR_Y, 300 + int(480 * min(1, t / totale)), BAR_Y + 6), 3, fill=VERDE)
+            ff.stdin.write(frame.convert("RGB").tobytes()); continue
         frame.alpha_composite(TIT, ((W - TIT.width) // 2, 130))
         br = in_broll(t)
         sc_ = next((s for s in SCN if s["a"] <= t < s["fine"]), None)
         if br:
             # finestra con la ripresa (e l'etichetta del passaggio sopra)
             ok2, bf = bcap[br["file"]].read()
+            if ok2 and not br.get("n"):
+                if bf.shape[1] != W: bf = cv2.resize(bf, (W, H))
+                ph_ = telefono(bf, 200)
+                e = (t - br["da"]) * FPS; q = 1 - (1 - min(1.0, e / 8)) ** 3
+                ph_.putalpha(ph_.getchannel("A").point(lambda v: int(v * q)))
+                frame.alpha_composite(ph_, ((W - ph_.width) // 2, ZONA[1] - 60 + int(30 * (1 - q))))
+                ok2 = False
             if ok2:
                 if bf.shape[1] != W: bf = cv2.resize(bf, (W, H))
                 hh = int(W * fh / fw); yy = (H - hh) // 2
@@ -175,21 +303,32 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
             cx = int(wx + fw - 60 + 160 * (1 - k)); cy = int(wy + 140 + 180 * (1 - k))
             if t >= ip["t_on"] - 0.8: frame.alpha_composite(CUR, (cx, cy))
         elif sc_ and sc_["tessere"]:
-            vis = [x for x in sc_["tessere"] if x["t"] <= t]
-            tot = len(sc_["tessere"]); sp = 300 if tot <= 3 else 200; scala = 0.85 if tot <= 3 else 0.62
+            tot = len(sc_["tessere"]); sp = 230
             x0c = W // 2 - (sp * (tot - 1)) // 2
             uscita = min(1.0, (sc_["fine"] - t) * FPS / 5)
-            for k, x in enumerate(vis):
+            cyc = (ZONA[1] + ZONA[3]) // 2 - 30
+            for k, x in enumerate([x for x in sc_["tessere"] if x["t"] <= t]):
                 e = (t - x["t"]) * FPS
-                s_ = (0.6 + 0.48 * e / 6 if e < 6 else (1.08 - 0.08 * (e - 6) / 4 if e < 10 else 1.0)) * scala
-                op = min(1.0, e / 4) * uscita
-                im = x["img"].resize((max(1, int(x["img"].width * s_)), max(1, int(x["img"].height * s_))))
-                if op < 1: im = im.copy(); im.putalpha(im.getchannel("A").point(lambda v: int(v * op)))
-                cx = x0c + k * sp; cy = (ZONA[1] + ZONA[3]) // 2 + int(5 * math.sin(2 * math.pi * 0.6 * (t - x["t"]) + k))
-                frame.alpha_composite(im, (int(cx - im.width // 2), int(cy - im.height // 2)))
-                if k and x["freccia"] and sc_["tessere"][k - 1]["freccia"]:
-                    f2 = FRE.copy(); f2.putalpha(f2.getchannel("A").point(lambda v: int(v * op)))
-                    frame.alpha_composite(f2, (int(cx - sp // 2 - 30), int(cy - 60)))
+                if x.get("num"):
+                    img = tessera_numero(x["num"], min(1.0, max(0.0, (e - 6) / 4)))
+                else:
+                    img = tessera_linea(x["nome"], x["lab"], min(1.0, max(0.0, (e - 6) / 4)))
+                s_ = 0.7 + 0.3 * min(1.0, e / 6); op = min(1.0, e / 4) * uscita
+                im = img.resize((int(img.width * s_), int(img.height * s_)))
+                if op < 1: im.putalpha(im.getchannel("A").point(lambda v: int(v * op)))
+                cx = x0c + k * sp
+                frame.alpha_composite(im, (int(cx - im.width // 2 + 12), int(cyc - im.height // 2)))
+            # freccia verde sotto la catena, che si allunga mentre compaiono le tessere
+            if tot >= 2:
+                ultimo = sc_["tessere"][-1]["t"]; primo = sc_["tessere"][0]["t"]
+                p_ = min(1.0, max(0.0, (t - primo) / max(0.3, ultimo - primo + 0.4)))
+                xa, xb = x0c - 90, x0c + sp * (tot - 1) + 90
+                xe = int(xa + (xb - xa) * p_); yl = cyc + 130
+                d0 = ImageDraw.Draw(frame)
+                op = uscita
+                col = (46, 204, 113, int(255 * op))
+                d0.line((xa, yl, xe, yl), fill=col, width=6)
+                if p_ >= 1: d0.polygon([(xb + 14, yl), (xb - 10, yl - 14), (xb - 10, yl + 14)], fill=col)
         r = next((r for r in righe if r["a"] <= t < r["b"]), None)
         if r: frame.alpha_composite(r["img"], ((W - r["img"].width) // 2, SUB_Y - 45))
         d = ImageDraw.Draw(frame)
