@@ -916,15 +916,30 @@ class SplitGrafico(TalkingHead):
                 continue
             pos = tutte.index(w) + 1
             da = max(gancio, w["t0"] - 0.08)
-            dur = min(float(b.get("durata") or 2.5), 3.5, fine - da)
-            if dur < 1.2 or len(out) >= 6 or (out and da < out[-1]["a"] + 1.5):  # con Johnny nel cerchio il b-roll non e' "grafica": basta 1,5 s di stacco
+            # la ripresa resta finche' Johnny la SPIEGA: su una mossa fino alla mossa dopo (si passa da una ripresa all'altra
+            # senza tornare in camera), altrimenti fino a fine frase
+            cap = next(((i, c) for i, c in enumerate(caps) if da - 0.6 <= c["da"] <= da + 1.5), None)
+            if out and da < out[-1]["a"] - 0.05:
+                continue
+            if out and not cap and da < out[-1]["a"] + 1.5:  # fuori dalle mosse: 1,5 s di stacco
+                continue
+            if cap:
+                dopo = [c["da"] - 0.08 for c in caps if c["da"] > cap[1]["da"] + 0.5] + [fine]
+                spiega = dopo[0]
+            else:
+                k0 = tutte.index(w)
+                spiega = next((x["t1"] for j, x in enumerate(tutte[k0:], k0)
+                               if re.search(r"[.!?]$", x["testo"]) or (j + 1 < len(tutte) and tutte[j + 1]["t0"] - x["t1"] > 0.4)), fine)
+            info = self.probe(b["file"])
+            resta = max(0.0, float(info.get("dur") or 99) - float(b.get("in") or 0) - 0.1)
+            dur = min(6.0, resta, fine - da, max(float(b.get("durata") or 2.5), spiega - da))
+            if dur < 1.2 or len(out) >= 6:
                 continue
             k = len(out)
-            f = self.pezzo(200 + k, dict(b, durata=dur, effetto="nessuno", _info=self.probe(b["file"])), lut, set())
+            f = self.pezzo(200 + k, dict(b, durata=dur, effetto="nessuno", _info=info), lut, set())
             dest = os.path.join(pub, f"{sigla}_broll{k}.mp4")
             shutil.copy(f, dest)
             it = {"src": os.path.basename(dest), "da": round(da, 3), "a": round(da + dur, 3)}
-            cap = next(((i, c) for i, c in enumerate(caps) if da - 0.6 <= c["da"] <= da + dur), None)
             if cap:
                 d = cap[1].get("dati") or {}
                 it.update(n=cap[0] + 1, titolo=str(d.get("etichetta") or d.get("titolo") or d.get("testo") or "")[:22], sotto=str(d.get("sotto") or "")[:44])
