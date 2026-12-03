@@ -34,7 +34,12 @@ class Volti:
     def __init__(self):
         self.f = None
         try:
-            import mediapipe as mp
+            try:
+                import mediapipe as mp
+            except ImportError:
+                import sys
+                subprocess.run([sys.executable, "-m", "pip", "install", "-q", "mediapipe==0.10.14"], capture_output=True, timeout=600)
+                import mediapipe as mp
             if hasattr(mp, "solutions"):
                 d = mp.solutions.face_detection.FaceDetection(model_selection=0, min_detection_confidence=0.5)
                 def f(img):
@@ -57,7 +62,7 @@ class Volti:
                     self.f = f
         except Exception:
             self.f = None
-        if self.f is None:
+        if self.f is None and hasattr(cv2, "CascadeClassifier"):
             cc = cv2.CascadeClassifier(os.path.join(cv2.data.haarcascades, "haarcascade_frontalface_default.xml"))
             def f(img):
                 g = cv2.cvtColor(cv2.resize(img, (W // 3, H // 3)), cv2.COLOR_BGR2GRAY)
@@ -66,6 +71,8 @@ class Volti:
                 x, y, w, h = max(r, key=lambda q: q[2] * q[3])
                 return (x * 3, y * 3, (x + w) * 3, (y + h) * 3)
             self.f = f
+        if self.f is None:  # nessun rilevatore: zona del volto prudente (primo piano dell'avatar), le scritte restano sotto
+            self.f = lambda img: (300, 120, 780, 880)
 
     def __call__(self, img):
         b = self.f(img)
