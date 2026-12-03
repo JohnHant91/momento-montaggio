@@ -45,6 +45,8 @@ def voci_da_parole(parole, brs):
             q = K.pulisci(x["testo"]).strip("?")
             if q in K.VUOTE and not nome:
                 continue
+            if nome and x["testo"].strip()[:1].isupper():  # parola maiuscola = frase nuova ("La zenitale. Camera dritta...")
+                break
             nome.append(re.sub(r"[.,;:!?]+$", "", x["testo"].strip()))
             if len(nome) >= 2 or re.search(r"[.,;:!?]$", x["testo"]):
                 break

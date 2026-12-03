@@ -1206,7 +1206,7 @@ class ParoleCinetiche(TalkingHead):
                 visti.add(c["titolo"].lower()); caps.append(c)
         parole = [{"testo": w["testo"], "t0": w["t0"], "t1": w["t1"]} for w in tutte]
         muto = os.path.join(self.tmp, "cinetiche.mp4")
-        self.avvisa("vfx", "stile parole cinetiche: parole in maiuscolo, riprese, icone a tema e clip di riepilogo")
+        if self.NOME == "parole_cinetiche": self.avvisa("vfx", "stile parole cinetiche: parole in maiuscolo, riprese, icone a tema e clip di riepilogo")
         rep_c = self.motore_stile().render(video, parole, totale, broll, caps, evid, muto, self.tmp, self.avvisa)
         for v in rep_c["violazioni"]:
             self.report.append("controllo grafiche: " + v)
