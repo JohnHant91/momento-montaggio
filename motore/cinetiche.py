@@ -405,3 +405,53 @@ def _render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=
     rep["violazioni"] = sorted(set(rep["violazioni"]))[:12]
     rep["blocchi"] = len(B)
     return rep
+
+
+def _finale_factory(caps, T_FIN, tmp, parole):
+    """Clip di riepilogo riusabile dagli altri stili: torna finale(t) -> fotogramma PIL."""
+    kfile = []
+    for k, c in enumerate(caps):
+        o = os.path.join(tmp, f"riepF_{k}.mp4")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", c["file"], "-an", "-vf", "crop=1080:360:0:780,scale=900:300,fps=30", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", o], check=False)
+        kfile.append(cv2.VideoCapture(o))
+    g = np.linspace(0, 1, H)[:, None, None]
+    SF = Image.fromarray((np.array([20, 33, 61]) * (1 - g) + np.array([12, 20, 40]) * g).repeat(W, axis=1).astype(np.uint8), "RGB").convert("RGBA")
+    ft, fl, fn = ImageFont.truetype(FB, 84), ImageFont.truetype(FB, 44), ImageFont.truetype(FB, 40)
+    testo = " ".join(w["testo"] for w in parole).lower()
+    m = re.search(r"\b(?:le|i|gli)\s+(due|tre|quattro|cinque|\d)\s+([a-zàèéìòù']+)", testo)
+    titolo = f"LE {NUMERI.get(m.group(1), m.group(1))} {m.group(2).upper()}" if m else None
+    TIT = None
+    if titolo:
+        TIT = Image.new("RGBA", (900, 120), (0, 0, 0, 0)); d = ImageDraw.Draw(TIT); x = 0
+        for pz in re.split(r"(\d)", titolo):
+            if not pz: continue
+            d.text((x, 60), pz, font=ft, fill=AR if pz.isdigit() else BI, anchor="lm"); x += d.textlength(pz, font=ft)
+    n_caps = len(caps); ch_ = 300 if n_caps <= 3 else 230
+    CY = [(330 if TIT else 240) + k * (ch_ + 20) for k in range(n_caps)]
+
+    def scheda(k, fr):
+        im = Image.fromarray(cv2.cvtColor(fr, cv2.COLOR_BGR2RGB)).convert("RGBA").resize((900, ch_))
+        mm = Image.new("L", (900, ch_), 0); ImageDraw.Draw(mm).rounded_rectangle((0, 0, 899, ch_ - 1), 26, fill=255); im.putalpha(mm)
+        d = ImageDraw.Draw(im); nome = str(caps[k]["titolo"]).upper()[:24]; w = d.textlength(nome, font=fl)
+        d.rounded_rectangle((22, ch_ - 86, 22 + 80 + w + 40, ch_ - 22), 16, fill=(20, 33, 61, 235))
+        d.rounded_rectangle((22, ch_ - 86, 96, ch_ - 22), 16, fill=AR); d.text((59, ch_ - 54), f"0{k + 1}", font=fn, fill=BI, anchor="mm")
+        d.text((116, ch_ - 54), nome, font=fl, fill=BI, anchor="lm")
+        d.rounded_rectangle((0, 0, 899, ch_ - 1), 26, outline=AR, width=5)
+        return im
+
+    def finale(t):
+        fr = SF.copy(); e = (t - T_FIN) * FPS
+        p = 1 - (1 - min(1.0, e / 6)) ** 3
+        if TIT:
+            tt = TIT.copy(); tt.putalpha(tt.getchannel("A").point(lambda v: int(v * p))); fr.alpha_composite(tt, (90, 190 + int(30 * (1 - p))))
+        for k in range(n_caps):
+            ok, f = kfile[k].read()
+            if not ok:
+                kfile[k].set(cv2.CAP_PROP_POS_FRAMES, 0); ok, f = kfile[k].read()
+            q = 1 - (1 - min(1.0, max(0.0, (e - 4 - 5 * k) / 7))) ** 3
+            if q <= 0 or not ok: continue
+            sc = scheda(k, f)
+            if q < 1: sc.putalpha(sc.getchannel("A").point(lambda v: int(v * q)))
+            fr.alpha_composite(sc, (90, CY[k] + int(60 * (1 - q))))
+        return fr
+    return finale
