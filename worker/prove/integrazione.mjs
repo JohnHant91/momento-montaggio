@@ -81,7 +81,7 @@ await chiama('/api/riunioni/' + rid2 + '/scegli', { method: 'POST', body: { indi
 ok((await chiama('/api/riunioni/' + rid2)).j.stato === 'decisa', 'seconda richiesta: scelta e partita');
 
 console.log('\n6) richiesta con reel e copioni');
-r = await chiama('/api/capo', { method: 'POST', body: { testo: 'Reel e copioni' } }); const rid4 = r.j.riunione;
+r = await chiama('/api/capo', { method: 'POST', body: { testo: 'Reel e copioni, stile classico' } }); const rid4 = r.j.riunione;
 await cron();
 await chiama('/api/riunioni/' + rid4 + '/scegli', { method: 'POST', body: { indice: 0 } });  await cron();
 r = await chiama('/api/riunioni/' + rid4);
@@ -153,11 +153,14 @@ r = await chiama('/api/avatar/' + aid + '/video', { method: 'POST', body: { vide
 console.log('\n13) "per il mio profilo personale" → parte tutto, poi Instagram');
 // percorso normale: anche il profilo passa dalla riunione (ricerca, stile, briefing), sul cliente "profilo di Johnny"
 r = await chiama('/api/capo', { method: 'POST', body: { testo: 'Per il mio profilo: 3 post + 1 reel su come scegliere il primo drone' } });
+ok(r.j.domanda_stile && /classico/.test(r.j.risposta), 'reel senza stile: Alba chiede classico o cinetico');
+r = await chiama('/api/capo', { method: 'POST', body: { testo: 'cinetico' } });
+ok(/\[STILE REEL: cinetico\]/.test(env.DB._db.prepare('SELECT richiesta FROM riunioni WHERE id=?').get(r.j.riunione).richiesta), 'la risposta fa ripartire la richiesta con lo stile');
 ok(r.status === 200 && r.j.riunione && !r.j.avatar && !r.j.post, 'il profilo passa dalla riunione (#' + r.j.riunione + ')');
 ok(env.DB._db.prepare('SELECT cliente_id FROM riunioni WHERE id=?').get(r.j.riunione).cliente_id === 3, 'la riunione è sul profilo di Johnny');
 env.DB._db.prepare('DELETE FROM riunioni WHERE id=?').run(r.j.riunione);
 env.DB._db.prepare("INSERT OR REPLACE INTO impostazioni (chiave, valore) VALUES ('PROFILO_DIRETTO','si')").run(); // da qui in giù la suite copre la scorciatoia senza riunione
-r = await chiama('/api/capo', { method: 'POST', body: { testo: 'Alba, per il mio profilo personale preparami 2 reel sul perché i preventivi bassi uccidono le agenzie' } });
+r = await chiama('/api/capo', { method: 'POST', body: { testo: 'Alba, per il mio profilo personale preparami 2 reel sul perché i preventivi bassi uccidono le agenzie, stile base' } });
 ok(r.status === 200 && r.j.avatar && !r.j.riunione, 'niente riunione: parte subito il piano del profilo (#' + r.j.avatar + ')');
 const pid = r.j.avatar;
 r = await chiama('/api/avatar/' + pid); ok(r.j.numero === 2 && r.j.argomento.startsWith('perché i preventivi') && r.j.fase === 'ricerca', 'numero e argomento capiti: ' + r.j.argomento);

@@ -1229,7 +1229,8 @@ async function azienda() {
     try {
       const r = await chiama('/api/capo', { method: 'POST', body: { testo: t, cliente_id: $('#k_cli').value || null } });
       $('#k_t').value = '';
-      $('#k_r').innerHTML = '<div class="card">🧭 <b>Alba:</b> ' + e(r.risposta) + (r.riunione ? '<div style="margin-top:8px" class="mut">Quando le proposte sono pronte ti arrivano in <a href="#/approvazioni">Approvazioni</a>.</div>' : r.avatar ? '<div style="margin-top:8px"><a class="btn" href="#/profilo/' + r.avatar + '">Segui il lavoro sul profilo ▸</a></div>' : r.post ? '<div style="margin-top:8px"><a class="btn" href="#/post/' + r.post + '">Segui i caroselli ▸</a></div>' : '') + '</div>';
+      $('#k_r').innerHTML = '<div class="card">🧭 <b>Alba:</b> ' + e(r.risposta) + (r.domanda_stile ? '<div class="riga" style="gap:8px;margin-top:8px"><button class="k_st" data-v="classico" style="width:auto">Classico</button><button class="k_st" data-v="cinetico" style="width:auto">Cinetico</button></div>' : r.riunione ? '<div style="margin-top:8px" class="mut">Quando le proposte sono pronte ti arrivano in <a href="#/approvazioni">Approvazioni</a>.</div>' : r.avatar ? '<div style="margin-top:8px"><a class="btn" href="#/profilo/' + r.avatar + '">Segui il lavoro sul profilo ▸</a></div>' : r.post ? '<div style="margin-top:8px"><a class="btn" href="#/post/' + r.post + '">Segui i caroselli ▸</a></div>' : '') + '</div>';
+      document.querySelectorAll('.k_st').forEach((b) => { b.onclick = () => { $('#k_t').value = b.dataset.v; $('#k_go').click(); }; });
     } catch (x) { $('#k_r').innerHTML = '<div class="err">' + e(x.message) + '</div>'; }
     $('#k_go').disabled = false;
   };
@@ -1608,7 +1609,7 @@ async function nuovoArgomento() {
   document.querySelectorAll('.na_k,.na_q,#na_s').forEach((x) => { x.addEventListener('change', mostraConti); x.addEventListener('input', mostraConti); });
   mostraConti();
   // EVENTI E PROMOZIONI: prima di partire l'agenzia chiede i dati pratici che servono (quelli letti dalla copertina sono già scritti: Johnny controlla e completa)
-  let copLetta = null, datiEv = null;
+  let copLetta = null, datiEv = null, stileR = null;
   $('#na_go').onclick = async () => {
     // se nel campo è finita una richiesta già composta (copiata da un lavoro), tengo solo l'argomento vero
     const arg = $('#na_t').value.trim().replace(/^brief\\s*\\n+/i, '').replace(/^per il mio profilo \\d+ \\w+ su /i, '').trim(), c = $('#na_c').value, pc = ($('#na_p').value || '').trim(), conStorie = $('#na_s').checked;
@@ -1668,14 +1669,23 @@ async function nuovoArgomento() {
         $('#na_ev_ok').onclick = () => parti(true); $('#na_ev_no').onclick = () => parti(false);
         $('#na_go').disabled = false; $('#na_r').scrollIntoView({ behavior: 'smooth', block: 'start' }); return;
       }
+      // reel senza stile scritto: lo chiedo a Johnny prima di partire (classico o cinetico)
+      if (richieste.some((x) => /\\breel\\b/i.test(x)) && !/stile\\s+(classic|base|cinetic|parole)/i.test(arg) && !(stileR && stileR.per === arg)) {
+        $('#na_r').innerHTML = '<div class="card" style="margin:0"><b>Che stile di montaggio per i reel?</b><p class="mut" style="margin:6px 0 10px">Classico: tu a tutto schermo, riquadri con le icone, finestre per i passaggi. Cinetico: le parole grandi che si muovono.</p>' +
+          '<div class="riga" style="gap:8px;flex-wrap:wrap"><button id="na_st_c" style="width:auto">Classico</button><button id="na_st_k" style="width:auto">Cinetico</button></div></div>';
+        const via = (v) => { stileR = { per: arg, v }; $('#na_go').click(); };
+        $('#na_st_c').onclick = () => via('classico'); $('#na_st_k').onclick = () => via('cinetico');
+        $('#na_go').disabled = false; $('#na_r').scrollIntoView({ behavior: 'smooth', block: 'start' }); return;
+      }
+      const stB = stileR && stileR.per === arg ? '\\n[STILE REEL: ' + stileR.v + ']' : '';
       const dati = datiEv && datiEv.per === arg ? datiEv.testo : '';
       const risposte = [];
       for (const [i, testo] of richieste.entries()) {
         $('#na_r').innerHTML = '<p class="mut">Avvio il lavoro' + (richieste.length > 1 ? ' ' + (i + 1) + ' di ' + richieste.length : '') + '…</p>';
-        const r = await chiama('/api/capo', { method: 'POST', body: { testo: testo.replace('§DATI§', dati) + evB + (stile ? '\\n' + stile : ''), cliente_id: c === 'mio' ? null : Number(c) } });
+        const r = await chiama('/api/capo', { method: 'POST', body: { testo: testo.replace('§DATI§', dati) + evB + (stile ? '\\n' + stile : '') + stB, cliente_id: c === 'mio' ? null : Number(c) } });
         risposte.push(r.risposta || '');
       }
-      $('#na_i').value = ''; $('#na_t').value = ''; $('#na_d1').value = ''; $('#na_d2').value = ''; delete toccati.date; delete toccati.freq; delete toccati.storie; delete toccati.evento; copLetta = null; datiEv = null; if ($('#na_e')) $('#na_e').value = '';
+      $('#na_i').value = ''; $('#na_t').value = ''; $('#na_d1').value = ''; $('#na_d2').value = ''; delete toccati.date; delete toccati.freq; delete toccati.storie; delete toccati.evento; copLetta = null; datiEv = null; stileR = null; if ($('#na_e')) $('#na_e').value = '';
       $('#na_r').innerHTML = '<div class="card" style="margin:0"><b>Partito' + (stile ? ', con lo stile della copertina' : '') + '.</b>' + risposte.map((x) => '<p style="margin:6px 0">' + e(x) + '</p>').join('') + '<div style="margin-top:8px"><a class="btn" href="#/">Guarda a che punto è nella Dashboard ▸</a></div></div>';
     } catch (x) { $('#na_r').innerHTML = '<div class="err">' + (/load failed|failed to fetch|network/i.test(x.message) ? 'La connessione è caduta mentre partiva il lavoro. Guarda in <a href="#/lavorazione">In lavorazione</a>: se il lavoro non c’è, premi di nuovo Avvia.' : e(x.message)) + '</div>'; }
     $('#na_go').disabled = false;

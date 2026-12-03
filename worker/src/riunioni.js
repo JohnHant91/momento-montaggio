@@ -61,8 +61,36 @@ async function settimanaleSeServe(env) {
   if (!u) await convocaSettimanale(env);
 }
 
+// STILE DEI REEL (Johnny, 3 dic 2026): "chiedimelo tu lo stile quando devi fare i reel". Se la richiesta contiene reel e non dice lo stile,
+// la richiesta resta in attesa e gli chiedo in chat "classico o cinetico?"; la sua risposta la fa ripartire con [STILE REEL: …].
+export const STILI_REEL = { classico: /\b(classic\w*|base)\b/i, cinetico: /\b(cinetic\w*|parole)\b/i };
+export function stileDaTesto(t) {
+  const m = String(t || '').match(/\[STILE REEL: (\w+)\]/); if (m) return m[1];
+  const s = String(t || '').match(/stile\s+(classic\w*|base|cinetic\w*|parole)/i); if (s) return /cinetic|parole/i.test(s[1]) ? 'cinetico' : 'classico';
+  return null;
+}
+const DOMANDA_STILE = 'Che stile di montaggio per i reel? Rispondimi «classico» (lo stile base: tu a tutto schermo, riquadri con le icone, finestre per i passaggi) oppure «cinetico» (le parole grandi che si muovono).';
+
 export async function chiediDirettrice(env, testo, clienteId) {
-  await run(env, 'INSERT INTO chat (canale, ruolo, testo, quando) VALUES (?,?,?,?)', 'capo', 'user', testo, ora());
+  const attesa = J((await one(env, "SELECT valore FROM impostazioni WHERE chiave='REEL_ATTESA_STILE'").catch(__att(() => null)))?.valore, null);
+  if (attesa?.testo && String(testo).trim().length < 60) {
+    const scelto = STILI_REEL.cinetico.test(testo) ? 'cinetico' : STILI_REEL.classico.test(testo) ? 'classico' : null;
+    if (scelto) {
+      await run(env, 'INSERT INTO chat (canale, ruolo, testo, quando) VALUES (?,?,?,?)', 'capo', 'user', testo, ora());
+      await run(env, "DELETE FROM impostazioni WHERE chiave='REEL_ATTESA_STILE'");
+      await log(env, null, 'capo', `🎞️ stile dei reel scelto da Johnny: ${scelto}`);
+      return chiediDirettrice(env, `${attesa.testo}\n[STILE REEL: ${scelto}]`, attesa.cliente_id || clienteId);
+    }
+  }
+  const profSenzaArg = (() => { const x = richiestaProfilo(testo); return x && !x.argomento; })(); // prima Alba chiede l'argomento
+  if (/\breel\b/i.test(testo) && !stileDaTesto(testo) && !/DECIDE L.AGENZIA/i.test(testo) && !profSenzaArg) {
+    await run(env, 'INSERT INTO chat (canale, ruolo, testo, quando) VALUES (?,?,?,?)', 'capo', 'user', testo, ora());
+    await run(env, "INSERT INTO impostazioni (chiave, valore) VALUES ('REEL_ATTESA_STILE', ?) ON CONFLICT(chiave) DO UPDATE SET valore=excluded.valore", JSON.stringify({ testo, cliente_id: clienteId || null, quando: ora() }));
+    await run(env, 'INSERT INTO chat (canale, ruolo, testo, quando) VALUES (?,?,?,?)', 'capo', 'assistant', DOMANDA_STILE, ora());
+    return { risposta: DOMANDA_STILE, domanda_stile: true, incarichi: [] };
+  }
+  if (attesa?.testo) await run(env, "DELETE FROM impostazioni WHERE chiave='REEL_ATTESA_STILE'"); // nuova richiesta diversa: quella in attesa decade
+  await run(env, 'INSERT INTO chat (canale, ruolo, testo, quando) VALUES (?,?,?,?)', 'capo', 'user', testo.replace(/\n\[STILE REEL: \w+\]$/, ''), ora());
   await settimanaleSeServe(env);
   // contenuti per il profilo personale di Johnny: niente riunione preventiva, parte subito tutta la catena del Profilo IG
   // se Johnny dice di avere clip sue, niente scorciatoia dell'avatar: si passa dalla riunione e il reel si monta dal suo girato
