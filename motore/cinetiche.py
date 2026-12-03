@@ -176,7 +176,7 @@ def anim(img, t, t0, fine):
     else:
         return img
     im = img.resize((int(img.width * sc), int(img.height * sc)), Image.BICUBIC) if sc != 1.0 else img
-    if blur > 0.5: im = im.filter(ImageFilter.GaussianBlur(blur))
+    if blur > 0.5: im = im.filter(ImageFilter.GaussianBlur(float(blur)))
     if op < 1:
         im = im.copy(); im.putalpha(im.getchannel("A").point(lambda v: int(v * op)))
     return im
@@ -197,6 +197,10 @@ def _render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=
     """video: parlato 1080x1920; parole: [{testo,t0,t1}]; broll: [{file(1080x1920), da, a}]; capitoli: [{titolo, file}] per la
     clip di riepilogo. Scrive out_muto (senza audio) e torna il resoconto dei controlli."""
     rep = {"violazioni": [], "icone": [], "riepilogo": None}
+    # i tempi di Whisper arrivano come numpy.float32: con Pillow (GaussianBlur) e i confronti danno "truth value of an array"
+    totale = float(totale)
+    parole = [dict(w, t0=float(w["t0"]), t1=float(w["t1"])) for w in parole]
+    broll = [dict(x, da=float(x["da"]), a=float(x["a"])) for x in broll]
     B = blocchi_da_parole(parole, evid)
     for i, b in enumerate(B):
         nxt = B[i + 1]["parole"][0]["a"] if i + 1 < len(B) else totale
@@ -380,7 +384,7 @@ def _render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=
                     op = min(1.0, e / 4) * min(1.0, x / 4)
                     im = ic.resize((int(ic.width * sc), int(ic.height * sc)), Image.BICUBIC) if sc != 1.0 else ic
                     if op < 1: im = im.copy(); im.putalpha(im.getchannel("A").point(lambda v: int(v * op)))
-                    strato.alpha_composite(im, (ix - (im.width - ic.width) // 2, iy - (im.height - ic.height) // 2 + int(6 * math.sin(2 * math.pi * 0.8 * (t - t0)))))
+                    strato.alpha_composite(im, (int(ix - (im.width - ic.width) // 2), int(iy - (im.height - ic.height) // 2 + int(6 * math.sin(2 * math.pi * 0.8 * (t - t0))))))
             bx = b["box"]
             if bx[0] < SAFE[0] - 1 or bx[1] < SAFE[1] - 1 or bx[2] > SAFE[2] + 1 or bx[3] > SAFE[3] + 1:
                 rep["violazioni"].append(f"{t:.1f}s fuori zona sicura")
