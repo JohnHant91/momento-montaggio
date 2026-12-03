@@ -1,0 +1,26 @@
+name: loghi
+on:
+  push:
+    branches: [loghi-src]
+permissions:
+  contents: write
+jobs:
+  l:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          git clone -q --depth 1 https://github.com/simple-icons/simple-icons.git si
+          mkdir -p out/svg && cp si/icons/*.svg out/svg/ && cp si/LICENSE.md out/LICENSE_simple_icons_CC0.md
+          python3 - <<'PY'
+          import json
+          d = json.load(open("si/data/simple-icons.json")) if __import__("os").path.exists("si/data/simple-icons.json") else json.load(open("si/_data/simple-icons.json"))
+          icons = d["icons"] if isinstance(d, dict) else d
+          out = {}
+          for i in icons:
+              slug = i.get("slug") or i["title"].lower().replace(" ", "").replace(".", "dot").replace("+", "plus")
+              out[slug] = {"titolo": i["title"], "hex": i["hex"]}
+          json.dump(out, open("out/colori.json", "w"))
+          print(len(out))
+          PY
+          ls out/svg | wc -l
+          cd out && git init -q && git checkout -q -b loghi && git add . && git -c user.name=m -c user.email=m@m commit -qm "Simple Icons (CC0)" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" loghi
