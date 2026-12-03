@@ -78,7 +78,10 @@ const ParoleBox: React.FC<{ parole: Parola[]; righe: Riga[]; t: number; pal: Pal
 
 // Etichetta del capitolo: numero nel riquadro d'accento + nome, a sinistra, resta fino al capitolo dopo.
 // B-ROLL: la ripresa che MOSTRA quello che si dice, a tutto schermo per 2-3 s, senza zoom. Se cade su una mossa, sopra c'è il suo titolo.
-const BRoll: React.FC<{ b: NonNullable<DietroProps["broll"]>[number]; pal: Palette }> = ({ b, pal }) => {
+// Durante il b-roll Johnny resta visibile in un CERCHIO piccolo in alto a destra (dentro la zona sicura di Instagram):
+// il parlato continua, i sottotitoli restano in basso, il titolo della mossa sta a sinistra e non tocca il cerchio.
+const D_CERCHIO = 300;
+const BRoll: React.FC<{ b: NonNullable<DietroProps["broll"]>[number]; pal: Palette; video: string; volto: { cx: number; cy: number } }> = ({ b, pal, video, volto }) => {
   const f = useCurrentFrame();
   const { fps } = useVideoConfig();
   const dur = Math.round((b.a - b.da) * fps);
@@ -87,11 +90,16 @@ const BRoll: React.FC<{ b: NonNullable<DietroProps["broll"]>[number]; pal: Palet
   return (
     <AbsoluteFill style={{ opacity: op }}>
       <OffthreadVideo src={staticFile(b.src)} muted style={{ position: "absolute", inset: 0, width: 1080, height: 1920, objectFit: "cover" }} />
+      <div style={{ position: "absolute", top: 250, right: 160, width: D_CERCHIO, height: D_CERCHIO, borderRadius: "50%", overflow: "hidden", border: `7px solid ${pal.accento}`,
+        boxShadow: "0 14px 40px rgba(0,0,0,.45)", transform: `scale(${0.6 + 0.4 * s})`, opacity: s }}>
+        <OffthreadVideo src={staticFile(video)} muted startFrom={Math.round(b.da * fps)} style={{ position: "absolute", width: 600, height: 1067,
+          left: D_CERCHIO / 2 - volto.cx * 600, top: D_CERCHIO / 2 - volto.cy * 1067 + 40 }} />
+      </div>
       {b.titolo ? <>
         <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,0) 45%)" }} />
-        <div style={{ position: "absolute", left: 70, right: 160, top: 260, transform: `translateY(${(1 - s) * 40}px)`, opacity: s }}>
+        <div style={{ position: "absolute", left: 70, right: 160 + D_CERCHIO + 30, top: 260, transform: `translateY(${(1 - s) * 40}px)`, opacity: s }}>
           <div style={{ fontFamily: COND, fontSize: 64, color: pal.accento, letterSpacing: 2 }}>{String(b.n || "").padStart(2, "0")}</div>
-          <div style={{ fontFamily: COND, fontSize: 150, lineHeight: 0.95, color: "#fff", textTransform: "uppercase", textShadow: "0 8px 30px rgba(0,0,0,.5)" }}>{b.titolo}</div>
+          <div style={{ fontFamily: COND, fontSize: Math.min(150, 560 / (0.46 * Math.max(4, (b.titolo || "").length))), lineHeight: 0.95, color: "#fff", textTransform: "uppercase", textShadow: "0 8px 30px rgba(0,0,0,.5)" }}>{b.titolo}</div>
           {b.sotto ? <div style={{ fontFamily: SANS, fontWeight: 800, fontSize: 42, color: "#fff", marginTop: 14, textShadow: "0 3px 14px rgba(0,0,0,.7)" }}>{b.sotto}</div> : null}
         </div>
       </> : null}
@@ -374,7 +382,7 @@ export const Dietro: React.FC<DietroProps> = (P) => {
       {P.ritaglio ? strato(<OffthreadVideo src={staticFile(P.ritaglio)} transparent style={stileV} />) : null}
       {/* b-roll sopra la persona, sotto sottotitoli ed etichette */}
       {(P.broll || []).map((b, i) => (
-        <Sequence key={"br" + i} from={Math.round(b.da * fps)} durationInFrames={Math.max(6, Math.round((b.a - b.da) * fps))} layout="none"><BRoll b={b} pal={P.palette} /></Sequence>
+        <Sequence key={"br" + i} from={Math.round(b.da * fps)} durationInFrames={Math.max(6, Math.round((b.a - b.da) * fps))} layout="none"><BRoll b={b} pal={P.palette} video={P.video} volto={P.volto} /></Sequence>
       ))}
       {/* la parola detta, piccola, sul petto */}
       {cin ? <>

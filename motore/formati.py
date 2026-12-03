@@ -901,7 +901,7 @@ class SplitGrafico(TalkingHead):
 
     def broll_dietro(self, P, righe, totale, lut, scene, pub, sigla):
         """B-roll a tutto schermo sulle parole che si possono MOSTRARE (le mosse, gli oggetti di cui si parla): mai nel gancio,
-        mai sulla chiusura, almeno 3 s tra uno e l'altro (respiro del regolamento), al massimo 4, senza zoom.
+        mai sulla chiusura, almeno 1,5 s tra uno e l'altro, al massimo 6, senza zoom. Johnny resta in un cerchio piccolo in alto.
         Se cade su un capitolo (una mossa), sopra il b-roll compare il titolo grande della mossa."""
         tutte = [w for r in righe for w in r]
         gancio = self.fine_gancio(righe)
@@ -917,7 +917,7 @@ class SplitGrafico(TalkingHead):
             pos = tutte.index(w) + 1
             da = max(gancio, w["t0"] - 0.08)
             dur = min(float(b.get("durata") or 2.5), 3.5, fine - da)
-            if dur < 1.2 or len(out) >= 4 or (out and da < out[-1]["a"] + 3.0):
+            if dur < 1.2 or len(out) >= 6 or (out and da < out[-1]["a"] + 1.5):  # con Johnny nel cerchio il b-roll non e' "grafica": basta 1,5 s di stacco
                 continue
             k = len(out)
             f = self.pezzo(200 + k, dict(b, durata=dur, effetto="nessuno", _info=self.probe(b["file"])), lut, set())
