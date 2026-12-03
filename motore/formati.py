@@ -282,7 +282,7 @@ class TalkingHead(_Base):
         if corr:
             filtri.append(corr)
         filtri.append(self.filtro_colore(lut))
-        if p["flash"]:  # un fotogramma più luminoso sul salto: il jump cut diventa un accento voluto
+        if p["flash"] and getattr(self, "FLASH_SUI_TAGLI", True):  # un fotogramma più luminoso sul salto: il jump cut diventa un accento voluto
             filtri.append(f"eq=brightness=0.18:contrast=1.05:enable='lt(t,{FOTOGRAMMA * 1.5:.3f})'")
         if "vignettatura" in set(self.p.get("effetti_globali") or []):
             filtri.append("vignette=PI/6")
@@ -1170,6 +1170,7 @@ class ParoleDietro(SplitGrafico):
 
 
 class ParoleCinetiche(TalkingHead):
+    FLASH_SUI_TAGLI = False  # niente lampo bianco sui tagli: Johnny non lo vuole (cinetico e classico)
     """STILE APPROVATO N.1 (Johnny, 3 dic 2026): parole cinetiche in maiuscolo sopra di lui a tutto schermo, riprese a tutto
     schermo dove il discorso mostra qualcosa, icone a tema, stacchi netti larga/stretta, clip di riepilogo in chiusura.
     Il lavoro vero lo fa motore/cinetiche.py; qui si preparano parlato, riprese e capitoli dal piano del Regista."""
