@@ -183,7 +183,17 @@ def anim(img, t, t0, fine):
 
 
 # ------------------------------------------------------------------ render
-def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=lambda *a: None):
+def render(*a, **k):
+    import traceback
+    try:
+        return _render(*a, **k)
+    except Exception as e:
+        tb = traceback.extract_tb(e.__traceback__)
+        dove = "; ".join(f"riga {f.lineno} {f.line}" for f in tb[-3:])
+        raise RuntimeError(f"parole cinetiche: {e} [{dove}]"[:600])
+
+
+def _render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=lambda *a: None):
     """video: parlato 1080x1920; parole: [{testo,t0,t1}]; broll: [{file(1080x1920), da, a}]; capitoli: [{titolo, file}] per la
     clip di riepilogo. Scrive out_muto (senza audio) e torna il resoconto dei controlli."""
     rep = {"violazioni": [], "icone": [], "riepilogo": None}
