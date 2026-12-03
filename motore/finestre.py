@@ -174,6 +174,16 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
             if nome and nome not in visti and len(tess) < 3:
                 visti.add(nome); tess.append({"t": w["t0"], "nome": nome, "lab": p})
         sc["tessere"] = tess
+    # DOSAGGIO (Johnny: "troppe icone"): le tessere solo sui momenti che contano — il gancio, l'elenco numerato, le catene
+    # di almeno 2 cose — e mai a meno di 7 s l'una dall'altra; le frasi con una sola icona restano pulite
+    ultima = -99.0
+    for k, sc in enumerate(SCN):
+        t_ = sc["tessere"]
+        conta = (k == 0 and t_) or any(x.get("num") for x in t_) or len(t_) >= 2
+        if not conta or sc["a"] - ultima < 7.0:
+            sc["tessere"] = []
+        else:
+            ultima = sc["a"]
     # finestre "impostazione": frasi all'imperativo (vola dopo l'alba, un comando alla volta...) senza ripresa -> interruttore che si accende
     for s in SCN:
         testi = [K.pulisci(w["testo"]) for w in s["parole"]]
