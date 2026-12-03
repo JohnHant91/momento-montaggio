@@ -116,7 +116,7 @@ class TalkingHead(_Base):
         """Parole (Whisper, con tempi) del tratto scelto dal Regista, sui tempi della clip."""
         from faster_whisper import WhisperModel
         if not hasattr(TalkingHead, "_mod"):
-            TalkingHead._mod = WhisperModel(os.environ.get("WHISPER_MODELLO") or ("small" if getattr(self, "NOME", "") == "parole_cinetiche" else "medium"), device="cpu", compute_type="int8")  # avatar: voce pulita, il modello piccolo basta ed è 3 volte più veloce
+            TalkingHead._mod = WhisperModel(os.environ.get("WHISPER_MODELLO", "medium"), device="cpu", compute_type="int8")  # medium: con small uscivano parole sbagliate ("voli imposti")
         raw = os.path.join(self.tmp, f"voce_{s['_k']}.raw")
         self.ff(["-ss", f"{s['in']:.3f}", "-t", f"{s['durata']:.3f}", "-i", s["file"], "-vn", "-ac", "1", "-ar", "16000", "-f", "s16le", raw], "voce")
         y = np.fromfile(raw, dtype=np.int16).astype(np.float32) / 32768.0
@@ -1178,6 +1178,7 @@ class ParoleCinetiche(TalkingHead):
 
     def monta(self, out_finale):
         import cinetiche
+        self.p["intensita_look"] = 0  # niente grade: il volto dell'avatar va lasciato com'è (col grade usciva slavato)
         t0, P, segmenti, righe, tratti, totale, video, voce, lut = self.parlato()
         tutte = [w for r in righe for w in r]
         evid = {norm(x) for x in (P.get("evidenzia") or []) if norm(x)}
