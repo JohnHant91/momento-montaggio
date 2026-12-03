@@ -1197,7 +1197,7 @@ class ParoleCinetiche(TalkingHead):
             scene.append({"tipo": g.get("tipo"), "pieno": bool(g.get("pieno")) or g.get("tipo") == "riepilogo", "da": tutte[k]["t0"], "dati": g.get("dati") or {}})
         pub = os.path.join(self.tmp, "riprese"); os.makedirs(pub, exist_ok=True)
         br = self.broll_dietro(P, righe, totale, lut, scene, pub, "c") if P.get("broll") else []
-        broll = [{"file": os.path.join(pub, x["src"]), "da": x["da"], "a": x["a"]} for x in br]
+        broll = [{"file": os.path.join(pub, x["src"]), "da": x["da"], "a": x["a"], "n": x.get("n"), "titolo": x.get("titolo")} for x in br]
         capitoli = [{"titolo": x.get("titolo"), "file": os.path.join(pub, x["src"])} for x in br if x.get("n") and x.get("titolo")]
         visti, caps = set(), []
         for c in capitoli:
@@ -1226,6 +1226,9 @@ class ParoleCinetiche(TalkingHead):
 
 ParoleCinetiche.broll_dietro = SplitGrafico.broll_dietro
 ParoleCinetiche.motore_stile = lambda self: __import__("cinetiche")
+# il volto dell'avatar va lasciato com'e' esce da HeyGen: niente LUT, niente correzione automatica dell'esposizione
+ParoleCinetiche.filtro_colore = lambda self, lut: "null"
+ParoleCinetiche.correzione = lambda self, q: ""
 
 
 class StileClassico(ParoleCinetiche):
