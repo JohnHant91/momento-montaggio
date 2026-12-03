@@ -1,0 +1,45 @@
+# Prova dello stile "titoli cinetici" (composizione Dietro): fotogrammi con props di esempio su un fondo finto (nessun volto, nessun
+# materiale di clienti), pubblicati in chiaro sul ramo prove-cinetico per il controllo a occhio.
+name: prova-cinetico
+on:
+  workflow_dispatch: {}
+  push:
+    paths: ['prova-cinetico.txt']
+permissions:
+  contents: write
+jobs:
+  prova:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            grafiche/node_modules
+            ~/.cache/remotion
+          key: remotion-${{ hashFiles('grafiche/package.json') }}
+      - name: Strumenti
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          cd grafiche && [ -d node_modules/remotion ] || npm install --no-audit --no-fund --loglevel=error
+      - name: Fotogrammi
+        working-directory: grafiche
+        run: |
+          mkdir -p public /tmp/c
+          ffmpeg -loglevel error -f lavfi -i "color=c=0x9a7a5a:s=1080x1920:d=16:r=30" -vf "drawbox=x=340:y=420:w=400:h=420:color=0x3a2a20:t=fill,drawbox=x=200:y=840:w=680:h=1080:color=0x1a2238:t=fill" -pix_fmt yuv420p public/base.mp4
+          for f in 12 40 75 105 130 195 230 290 380 415 470 500; do
+            npx remotion still src/index.ts Dietro /tmp/c/f_$(printf %03d $f).png --frame=$f --props=prova_cinetico.json --log=error 2>&1 | tail -5 || echo "ERRORE fotogramma $f" >> /tmp/c/errori.txt
+          done
+          ls -la /tmp/c
+      - name: Pubblica
+        run: |
+          cd /tmp/c && for p in f_*.png; do ffmpeg -loglevel error -y -i $p -vf scale=432:-2 ${p%.png}.jpg && rm $p; done
+          ffmpeg -loglevel error -y -pattern_type glob -i 'f_*.jpg' -vf "tile=6x2" tavola.jpg || true
+          date > fatto.txt
+          git init -q && git checkout -q -b prove-cinetico && git add . \
+            && git -c user.name=motore -c user.email=motore@momento commit -qm prova \
+            && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" prove-cinetico

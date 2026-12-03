@@ -1,0 +1,20 @@
+# Diagnostica AnyDesk sul Mac: se arrivano i tentativi di connessione e se c'è l'accesso non presidiato. Nessuna password nei log.
+name: diag-anydesk-mac
+on:
+  workflow_dispatch:
+jobs:
+  diag:
+    runs-on: [self-hosted, momento-mac]
+    timeout-minutes: 3
+    steps:
+      - name: Diagnostica
+        run: |
+          pgrep -x AnyDesk >/dev/null && echo "processo: attivo" || echo "processo: spento"
+          # l'ID dato dal servizio
+          CLI="$(ls -d /Applications/AnyDesk*.app 2>/dev/null | head -1)/Contents/MacOS/AnyDesk"
+          [ -x "$CLI" ] && echo "id-servizio: $("$CLI" --get-id 2>/dev/null)"
+          # c'è una password di accesso non presidiato impostata?
+          "$CLI" --get-status 2>/dev/null | sed 's/^/stato: /' || true
+          L="$HOME/.anydesk/connection_trace.txt"
+          [ -f "$L" ] || L="$(find "$HOME/Library/Application Support" "$HOME/.anydesk" -name 'connection_trace.txt' 2>/dev/null | head -1)"
+          if [ -f "$L" ]; then echo "--- ultimi tentativi in arrivo ---"; grep -i "incoming\|Login\|Session" "$L" 2>/dev/null | tail -6 | sed -E 's/[0-9]{9,}/<id>/g'; else echo "nessun registro connessioni trovato"; fi

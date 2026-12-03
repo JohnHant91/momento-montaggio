@@ -1,0 +1,18 @@
+# Chiude e riapre AnyDesk sul Mac di Johnny. A richiesta di Johnny.
+name: riavvia-anydesk-mac
+on:
+  workflow_dispatch:
+jobs:
+  riavvia:
+    runs-on: [self-hosted, momento-mac]
+    timeout-minutes: 3
+    steps:
+      - name: Chiudi e riapri AnyDesk
+        run: |
+          APP="$(ls -d /Applications/AnyDesk*.app 2>/dev/null | head -1)"
+          [ -n "$APP" ] || { echo "AnyDesk non trovato"; exit 1; }
+          pkill -x AnyDesk 2>/dev/null && echo "chiuso" || echo "non era aperto"
+          sleep 3
+          open "$APP"
+          for i in 1 2 3 4 5 6 7 8; do sleep 2; pgrep -x AnyDesk >/dev/null && { echo "AnyDesk: riaperto, in esecuzione"; exit 0; }; done
+          echo "AnyDesk: non rilevato dopo la riapertura"

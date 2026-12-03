@@ -1,0 +1,23 @@
+name = "momento-reel"
+main = "src/index.js"
+compatibility_date = "2025-10-01"
+account_id = "608de24cab8194f995e09e76369e5b65"
+workers_dev = true
+keep_vars = true
+
+[triggers]
+crons = ["* * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "momento-reel"
+database_id = "bda2fd60-c0eb-44d6-92e7-54ad3846e393"
+
+[[kv_namespaces]]
+binding = "VIDEO"
+id = "a0a0abcdb7ab4d4c89929628dee137b1"
+
+# archivio interno dell'agenzia (cartelle clienti, clip, musica, grafiche): serve R2 attivo sull'account
+[[r2_buckets]]
+binding = "ARCHIVIO"
+bucket_name = "momento-archivio"
