@@ -1168,6 +1168,64 @@ class ParoleDietro(SplitGrafico):
     NOME = "parole_dietro"
 
 
+
+class ParoleCinetiche(TalkingHead):
+    """STILE APPROVATO N.1 (Johnny, 3 dic 2026): parole cinetiche in maiuscolo sopra di lui a tutto schermo, riprese a tutto
+    schermo dove il discorso mostra qualcosa, icone a tema, stacchi netti larga/stretta, clip di riepilogo in chiusura.
+    Il lavoro vero lo fa motore/cinetiche.py; qui si preparano parlato, riprese e capitoli dal piano del Regista."""
+    ZOOM = [1.0]
+    NOME = "parole_cinetiche"
+
+    def monta(self, out_finale):
+        import cinetiche
+        t0, P, segmenti, righe, tratti, totale, video, voce, lut = self.parlato()
+        tutte = [w for r in righe for w in r]
+        evid = {norm(x) for x in (P.get("evidenzia") or []) if norm(x)}
+        for g in P.get("grafiche") or []:
+            d = g.get("dati") or {}
+            if g.get("tipo") == "titolo" and d.get("dietro"):
+                evid |= {norm(str(d.get("dietro") or "")), norm(str(d.get("accento") or ""))} - {""}
+        # capitoli (le mosse/passaggi) dalle grafiche "pieno" del Regista, sulle parole dette
+        scene, pos = [], 0
+        for g in (P.get("grafiche") or [])[:40]:
+            chiave = norm(str(g.get("sulla_parola", "")).split(" ")[0])
+            k = next((i for i in range(pos, len(tutte)) if chiave and norm(tutte[i]["testo"]).startswith(chiave)), None)
+            if k is None:
+                continue
+            pos = k + 1
+            scene.append({"tipo": g.get("tipo"), "pieno": bool(g.get("pieno")) or g.get("tipo") == "riepilogo", "da": tutte[k]["t0"], "dati": g.get("dati") or {}})
+        pub = os.path.join(self.tmp, "riprese"); os.makedirs(pub, exist_ok=True)
+        br = self.broll_dietro(P, righe, totale, lut, scene, pub, "c") if P.get("broll") else []
+        broll = [{"file": os.path.join(pub, x["src"]), "da": x["da"], "a": x["a"]} for x in br]
+        capitoli = [{"titolo": x.get("titolo"), "file": os.path.join(pub, x["src"])} for x in br if x.get("n") and x.get("titolo")]
+        visti, caps = set(), []
+        for c in capitoli:
+            if c["titolo"].lower() not in visti:
+                visti.add(c["titolo"].lower()); caps.append(c)
+        parole = [{"testo": w["testo"], "t0": w["t0"], "t1": w["t1"]} for w in tutte]
+        muto = os.path.join(self.tmp, "cinetiche.mp4")
+        self.avvisa("vfx", "stile parole cinetiche: parole in maiuscolo, riprese, icone a tema e clip di riepilogo")
+        rep_c = cinetiche.render(video, parole, totale, broll, caps, evid, muto, self.tmp, self.avvisa)
+        for v in rep_c["violazioni"]:
+            self.report.append("controllo grafiche: " + v)
+        ass = os.path.join(self.tmp, "vuoto.ass")
+        with open(ass, "w", encoding="utf-8") as f:
+            f.write(self.intestazione_ass(["Vuoto,Arial,20,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1"]))
+        self.fine_nero = 0
+        self.finale(muto, ass, voce, totale, out_finale)
+        rep = self.revisiona(out_finale)
+        rep["secondi_di_lavoro"] = round(time.time() - t0)
+        rep["formato"] = self.NOME
+        rep["cinetiche"] = {k: rep_c[k] for k in ("blocchi", "icone", "riepilogo")}
+        if rep_c["violazioni"]:
+            rep.setdefault("problemi", []).extend(rep_c["violazioni"][:3])
+        self.avvisa("revisore", f"controllo: {rep['durata']}s · {rep_c['blocchi']} blocchi · {len(rep_c['icone'])} icone" + (" · clip di riepilogo" if rep_c["riepilogo"] else "") + (" · ⚠ " + "; ".join(rep["problemi"]) if rep.get("problemi") else " · tutto ok"))
+        return rep
+
+
+ParoleCinetiche.broll_dietro = SplitGrafico.broll_dietro
+ParoleCinetiche.fine_gancio = TalkingHead.fine_gancio if hasattr(TalkingHead, "fine_gancio") else SplitGrafico.fine_gancio
+
 class HyperTalking(TalkingHead):
     """Talking-head col motore HyperFrames (catalogo HeyGen): la persona a tutto schermo con punch zoom a ogni frase e grade,
     il gancio che sbatte sopra la testa, sottotitoli a pillola karaoke sotto il mento, numeri che scorrono, grana e
@@ -1884,7 +1942,7 @@ class MontatoreCompleto(TalkingHead):
         return rep
 
 
-FORMATI = {"talking_head": TalkingHead, "carosello": Carosello, "split_grafico": SplitGrafico, "parole_dietro": ParoleDietro, "hf_talking": HyperTalking,
+FORMATI = {"talking_head": TalkingHead, "carosello": Carosello, "split_grafico": SplitGrafico, "parole_dietro": ParoleCinetiche, "parole_cinetiche": ParoleCinetiche, "parole_dietro_vecchio": ParoleDietro, "hf_talking": HyperTalking,
            "montatore": MontatoreCompleto}
 
 
