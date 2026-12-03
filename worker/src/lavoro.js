@@ -1097,6 +1097,25 @@ almeno metà dei pezzi da clip diverse o da momenti diversi delle stesse clip (l
     const durata = Math.min(Math.max(Number(b.durata) || 2, 1), 3.5);
     return { clip: b.clip, ...sorg(c), in: Math.max(0, Math.min(Number(b.in) || 0, Math.max(0, (Number(c.tecnico?.durata_sec) || 9999) - durata * (b.rallenty ? 0.5 : 1) - 0.05))), durata, rallenty: !!b.rallenty, sulla_parola: String(b.sulla_parola).slice(0, 40) };
   });
+  // reel avatar senza b-roll dal Regista (succede: li ignora): il sistema li mette da solo sulle mosse (grafiche "pieno"), scegliendo
+  // per ogni mossa la clip la cui descrizione (quello che l'occhio ha VISTO) ha piu parole in comune con la mossa e poi col tema.
+  if (formato === 'parole_dietro' && J(L.stile, null)?.avatar && !broll.length) {
+    const parole = (x) => new Set(String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z]+/).filter((w) => w.length >= 4));
+    const tema = parole(L.prompt);
+    const cand = tutte.map((c, i) => ({ c, i, d: parole(c.analisi?.descrizione || c.analisi?.sintesi || '') }))
+      .filter(({ c }) => c?.stato === 'fatto' && !eImm(c) && c.tipo !== 'musica' && c.tecnico?.tipo !== 'musica' && !/^avatar_/.test(c.nome || ''));
+    const usate = new Set();
+    for (const g of (p.grafiche || []).filter((g) => g?.pieno && g.tipo !== 'riepilogo' && g.sulla_parola).slice(0, 4)) {
+      const mossa = parole([g.sulla_parola, g.dati?.etichetta, g.dati?.testo, g.dati?.titolo, g.dati?.sotto].join(' '));
+      const voto = ({ d }) => 3 * [...mossa].filter((w) => d.has(w)).length + [...tema].filter((w) => d.has(w)).length;
+      const best = cand.filter((x) => !usate.has(x.i)).sort((a, b) => voto(b) - voto(a))[0];
+      if (!best || voto(best) < 2) continue;
+      usate.add(best.i);
+      const dur = 2.8, durC = Number(best.c.tecnico?.durata_sec) || 10;
+      broll.push({ clip: best.i, ...sorg(best.c), in: Math.max(0, Math.min(1, durC - dur - 0.1)), durata: dur, rallenty: false, sulla_parola: String(g.sulla_parola).slice(0, 40) });
+    }
+    if (broll.length) await log(env, L.id, 'regista', `🎞 b-roll messi dal sistema sulle mosse (il Regista non li aveva messi): ${broll.map((b) => tutte[b.clip].nome + '@' + b.sulla_parola).join(', ')}`);
+  }
   // talking head: cartelli con le parole chiave e cartoline (foto/screenshot) sulle parole dette
   const cartelli = formato !== 'talking_head' ? [] : (p.cartelli || []).filter((c) => c?.testo && c?.sulla_parola).slice(0, 12).map((c) => ({
     testo: String(c.testo).slice(0, 34), sulla_parola: String(c.sulla_parola).slice(0, 40), colore: /^(blu|rosa|verde|#[0-9a-f]{6})$/i.test(c.colore || '') ? c.colore : null,

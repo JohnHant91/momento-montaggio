@@ -942,7 +942,8 @@ class SplitGrafico(TalkingHead):
         # chiave per il titolo dietro la testa, NON schedine (altrimenti escono cartellini minuscoli, tagliati e sovrapposti).
         for g in P.get("grafiche") or []:
             if g.get("tipo") == "titolo" and (g.get("dati") or {}).get("dietro"):
-                evid |= {norm(str(g.get("sulla_parola", "")).split(" ")[0]), norm(str(g["dati"].get("accento") or ""))} - {""}
+                # solo la parola chiave scritta dal Regista (dietro/accento), MAI la parola d'aggancio: era spesso "il", "ecco"...
+                evid |= {norm(str(g["dati"].get("dietro") or "")), norm(str(g["dati"].get("accento") or ""))} - {""}
         ultima_big = -9.0  # fine dell'ultimo titolo gigante: così i titoli non si accavallano e restano dosati
         for n, r in enumerate(righe):
             idx = []
