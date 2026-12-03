@@ -14,6 +14,8 @@ W, H, FPS = 1080, 1920, 30
 SC, OY = 0.8, 640                      # persona all'80%, testa intorno a y 680: sopra resta lo spazio delle finestre
 ZONA = (70, 300, 1010, 650)            # dove vivono le finestre (cambia con lo scambio)
 ZONA_SOPRA, ZONA_SOTTO = (70, 300, 1010, 650), (70, 1000, 1010, 1340)
+ZONA_PETTO = (70, 975, 1010, 1330)    # avatar in primo piano: grafiche sul petto, sotto il mento
+VOLTO_CY = 520
 OY_SOTTO, OY_SOPRA = 640, 190          # persona in basso (grafiche sopra) / persona in alto (grafiche sotto)
 SUB_Y, BAR_Y = 1420, 1468
 VERDE = (46, 204, 113, 255)
@@ -251,25 +253,22 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
         ok, src = cap.read()
         if not ok: break
         if src.shape[1] != W: src = cv2.resize(src, (W, H))
-        # sfondo: la stanza allargata (stessa ripresa, piu' grande e sfocata), sopra la persona all'80% con i bordi sfumati
-        big = cv2.resize(src, (int(W * 1.25), int(H * 1.25)))
-        y0 = 0; x0 = (big.shape[1] - W) // 2
-        sf = cv2.GaussianBlur(big[y0:y0 + H, x0:x0 + W], (0, 0), 18)
-        frame = Image.fromarray(cv2.cvtColor(sf, cv2.COLOR_BGR2RGB)).convert("RGBA")
+        # NIENTE sfocatura (Johnny 3 dic): lui a tutto schermo; gli scambi sono stacchi netti tra inquadratura piena e stretta
+        # (zoom leggero 1,00 / 1,12 sul viso), le grafiche stanno sul petto sotto il mento
         lay, prog = disposizione(t)
         if T_FIN and t >= T_FIN: lay, prog = "sopra", 0.0
-        globals()["ZONA"] = ZONA_SOPRA if lay == "sopra" else ZONA_SOTTO
-        z = 1.0 + 0.06 * prog
-        qw, qh = int(pw * z), int(ph * z)
-        per = Image.fromarray(cv2.cvtColor(cv2.resize(src, (qw, qh), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2RGB)).convert("RGBA")
-        per.putalpha(PM.resize((qw, qh)))
-        oy = (OY_SOTTO if lay == "sopra" else OY_SOPRA) - int((qh - ph) * 0.25)
-        frame.alpha_composite(per, ((W - qw) // 2, oy))
+        z = (1.0 if lay == "sopra" else 1.12) + 0.03 * prog
+        if z > 1.001:
+            cw_, ch_ = int(W / z), int(H / z)
+            x0 = (W - cw_) // 2; y0 = 80  # il mento resta sopra le grafiche
+            src = cv2.resize(src[y0:y0 + ch_, x0:x0 + cw_], (W, H), interpolation=cv2.INTER_LANCZOS4)
+        frame = Image.fromarray(cv2.cvtColor(src, cv2.COLOR_BGR2RGB)).convert("RGBA")
+        globals()["ZONA"] = ZONA_PETTO
         if T_FIN and t >= T_FIN:
             e = (t - T_FIN) * FPS; q = 1 - (1 - min(1.0, e / 6)) ** 3
             rt = RIEP_T.copy(); rt.putalpha(rt.getchannel("A").point(lambda v: int(v * q)))
-            frame.alpha_composite(rt, ((W - rt.width) // 2, 150))
-            tot = len(RIEP); sp = 230; x0c = W // 2 - (sp * (tot - 1)) // 2; cyc = 420
+            frame.alpha_composite(rt, ((W - rt.width) // 2, ZONA_PETTO[1] - 40))
+            tot = len(RIEP); sp = 230; x0c = W // 2 - (sp * (tot - 1)) // 2; cyc = ZONA_PETTO[1] + 140
             for k, (nome, lab) in enumerate(RIEP):
                 ek = e - 5 - 6 * k
                 if ek <= 0: continue
@@ -282,14 +281,13 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
             d0 = ImageDraw.Draw(frame); d0.line((xa, yl, xe, yl), fill=VERDE, width=6)
             if p_ >= 1: d0.polygon([(xb + 14, yl), (xb - 10, yl - 14), (xb - 10, yl + 14)], fill=VERDE)
             if CTA is not None and t >= cta_w[0]["t0"]:
-                frame.alpha_composite(CTA, ((W - CTA.width) // 2, yl + 40))
+                frame.alpha_composite(CTA, ((W - CTA.width) - 70, ZONA_PETTO[1] - 40))
             r = next((r for r in righe if r["a"] <= t < r["b"]), None)
             if r: frame.alpha_composite(r["img"], ((W - r["img"].width) // 2, SUB_Y - 45))
             d = ImageDraw.Draw(frame)
             d.rounded_rectangle((300, BAR_Y, 780, BAR_Y + 6), 3, fill=(255, 255, 255, 60))
             d.rounded_rectangle((300, BAR_Y, 300 + int(480 * min(1, t / totale)), BAR_Y + 6), 3, fill=VERDE)
             ff.stdin.write(frame.convert("RGB").tobytes()); continue
-        frame.alpha_composite(TIT, ((W - TIT.width) // 2, 130 if lay == "sopra" else 70))
         br = in_broll(t)
         sc_ = next((s for s in SCN if s["a"] <= t < s["fine"]), None)
         if br:
@@ -297,10 +295,10 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
             ok2, bf = bcap[br["file"]].read()
             if ok2 and not br.get("n"):
                 if bf.shape[1] != W: bf = cv2.resize(bf, (W, H))
-                ph_ = telefono(bf, 200)
+                ph_ = telefono(bf, 170)
                 e = (t - br["da"]) * FPS; q = 1 - (1 - min(1.0, e / 8)) ** 3
                 ph_.putalpha(ph_.getchannel("A").point(lambda v: int(v * q)))
-                frame.alpha_composite(ph_, ((W - ph_.width) // 2, (ZONA[1] - 60 if ZONA[1] < 600 else ZONA[1] - 40) + int(30 * (1 - q))))
+                frame.alpha_composite(ph_, ((W - ph_.width) // 2, ZONA[1] - 20 + int(30 * (1 - q))))
                 ok2 = False
             if ok2:
                 if bf.shape[1] != W: bf = cv2.resize(bf, (W, H))
