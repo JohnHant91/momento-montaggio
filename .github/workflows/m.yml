@@ -1,0 +1,19 @@
+name: modelli-mp
+on:
+  push:
+    branches: [modelli-mp]
+permissions:
+  contents: write
+jobs:
+  m:
+    runs-on: ubuntu-latest
+    if: "!contains(github.event.head_commit.message, '[modelli]')"
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p mod
+          curl -fsSL -o mod/selfie_multiclass.tflite https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite
+          curl -fsSL -o mod/selfie_segmenter.tflite https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite
+          curl -fsSL -o mod/face.tflite https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/latest/blaze_face_short_range.tflite
+          ls -la mod
+          git config user.name m; git config user.email m@m; git add mod && git commit -qm "[modelli]" && git push -q
