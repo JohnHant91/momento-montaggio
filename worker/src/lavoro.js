@@ -1007,8 +1007,11 @@ almeno metà dei pezzi da clip diverse o da momenti diversi delle stesse clip (l
   // reel avatar con clip di b-roll: il Regista le mette sulle parole che si possono MOSTRARE (prima le clip di Johnny, poi lo stock)
   const brollDisp = eAvatar ? (clip || []).map((c, i) => ({ c, i })).filter(({ c }) => c?.stato === 'fatto' && c.tipo !== 'musica' && c.tecnico?.tipo !== 'musica' && !/^avatar_/.test(c.nome || '')) : [];
   const extraBroll = brollDisp.length ? `\n\nB-ROLL (OBBLIGATORIO in questo reel): le clip ${brollDisp.map(({ i }) => i).join(', ')} NON sono l'avatar: sono riprese da mettere a tutto schermo 2-3 s sopra il parlato. Usane 3-4 in "broll": [{"clip": indice, "in": secondi, "durata": 2-3, "sulla_parola": "parola DETTA su cui entra"}], solo dove il discorso nomina qualcosa che la clip MOSTRA davvero (leggi cosa si vede in ogni clip), mai nel gancio (primi 3 s), mai sulla chiusura, almeno 3 s tra un b-roll e l'altro. Se il discorso ha delle mosse/passaggi, metti il b-roll sulla parola del capitolo (lo stesso "sulla_parola" della grafica "pieno"): sopra il b-roll comparira il titolo della mossa. Prima le clip con nome che NON inizia con pixabay_/coverr_ (sono di Johnny), poi le altre. Una clip che non c'entra col punto non va messa.` : '';
+  // REEL BASE DI JOHNNY (reel 39, approvato il 3 dic 2026): struttura, colori e dosaggio da replicare in ogni reel avatar
+  const base = eAvatar ? (await one(env, "SELECT valore FROM impostazioni WHERE chiave='BASE_REEL_AVATAR'"))?.valore : null;
+  const extraBase = base ? `\n\nREEL BASE APPROVATO DA JOHNNY (vincolante, vince sulle tue idee di stile): replica la sua STRUTTURA per il nuovo copione. Stesso formato, stessi colori/palette/font, stesso dosaggio: 5-8 parole chiave in "evidenzia" (solo parole forti dette), un capitolo "pieno" per ogni mossa/passaggio con "etichetta" di 1-2 parole e "sotto" di poche parole, un "riepilogo" finale con domanda e voci, al massimo 2 altre grafiche. Cambiano solo i contenuti, presi dal nuovo copione. Piano base: ${base}` : '';
   const chiediPiano = (agg = '') => eAvatar
-    ? S.claude(cfg, sistema, pianoMontaggio(scheda, clip) + extraLinea + extraA + extraRegole + extraBroll + agg, { maxTokens: 8000 })
+    ? S.claude(cfg, sistema, pianoMontaggio(scheda, clip) + extraLinea + extraA + extraRegole + extraBase + extraBroll + agg, { maxTokens: 8000 })
     : S.claude(cfg, sistema, pianoMontaggio(scheda, clip) + '\n\n' + regoleSettore(L.prompt.slice(0, 1500)) + stileSettore + stileLibreria(L.prompt.slice(0, 2500), scheda?.settore, scheda?.titolo_lavoro) + extraMusica + extraStile + extraLinea + extra + extraScarti + extraArchivio + extraRegole + extraDisposizioni + agg, { maxTokens: 12000 });
   let p = await chiediPiano();
   { // regola 4: il reel dura almeno DURATA_MIN_REEL secondi (i reel con l'avatar durano quanto il parlato)
@@ -1136,11 +1139,17 @@ almeno metà dei pezzi da clip diverse o da momenti diversi delle stesse clip (l
   }
   // split: grafiche animate sopra la persona, colori e font per l'argomento
   const hex = (v) => (typeof v === 'string' && /^(#[0-9a-f]{6}|rgba?\([0-9., ]+\))$/i.test(v.trim()) ? v.trim() : undefined);
-  const grafiche = !SPLITTISH(formato) ? [] : (p.grafiche || []).filter((g) => g && TIPI_GRAFICA.includes(g.tipo) && g.sulla_parola).slice(0, 40)
+  let grafiche = !SPLITTISH(formato) ? [] : (p.grafiche || []).filter((g) => g && TIPI_GRAFICA.includes(g.tipo) && g.sulla_parola).slice(0, 40)
     .map((g) => ({ tipo: g.tipo, sulla_parola: String(g.sulla_parola).slice(0, 40), pieno: g.pieno === true, dati: g.dati && typeof g.dati === 'object' ? JSON.parse(JSON.stringify(g.dati).slice(0, 3000) || '{}') : {},
       ...(Array.isArray(g.effetti) && g.effetti.length ? { effetti: g.effetti.filter((e) => EFFETTI_SPLIT.includes(e)).slice(0, 5) } : {}) }))
     .map((g) => (g.pieno && g.effetti ? { ...g, effetti: g.effetti.filter((e) => !['dietro', 'esce', 'adesivo'].includes(e)) } : g)) // con la grafica a tutto schermo la persona non si vede
     .map((g) => (g.tipo === 'sito' && !/^https:\/\/[\w.-]+\.[a-z]{2,}/i.test(g.dati.url || '') ? { ...g, tipo: 'card', dati: { titolo: g.dati.titolo || g.dati.url || 'sito', testo: g.dati.testo || '' } } : g));
+  // reel avatar: la base approvata da Johnny (reel 39) ha le mosse, il riepilogo e le parole chiave; niente pioggia di schedine.
+  // Il Regista a volte ne mette 20 (reel 40): si tengono capitoli, riepilogo, titoli-parola chiave e al massimo 2 grafiche in piu.
+  if (formato === 'parole_dietro' && J(L.stile, null)?.avatar) {
+    let altre = 0;
+    grafiche = grafiche.filter((g) => g.pieno || g.tipo === 'riepilogo' || (g.tipo === 'titolo' && g.dati?.dietro) || ++altre <= 2);
+  }
   // un reel a grafiche senza grafiche è da rifare subito: non si spreca un montaggio di 15 minuti
   if (formato === 'split_grafico' && grafiche.length < 4) throw new Error('piano senza grafiche (' + grafiche.length + '): lo riscrivo');
   const palette = !SPLITTISH(formato) ? null : Object.fromEntries(['fondo', 'inchiostro', 'accento', 'secondario', 'tenue'].map((k) => [k, hex(p.palette?.[k])]).filter(([, v]) => v));
