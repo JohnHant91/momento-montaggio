@@ -18,7 +18,7 @@ ZONA_PETTO = (70, 975, 1010, 1330)    # avatar in primo piano: grafiche sul pett
 VOLTO_CY = 520
 OY_SOTTO, OY_SOPRA = 640, 190          # persona in basso (grafiche sopra) / persona in alto (grafiche sotto)
 SUB_Y, BAR_Y = 1420, 1468
-VERDE = (46, 204, 113, 255)
+VERDE = (255, 107, 26, 255)   # accento: arancio del profilo (prima verde come il riferimento)
 FIN_BG, FIN_BORDO = (28, 31, 38, 240), (70, 76, 90, 255)
 TITOLO_GRAD = ((236, 64, 160), (255, 107, 26))
 _LIN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "linee")
@@ -128,7 +128,7 @@ def pillola_passo(n, nome):
     w = int(f.getlength(s)) + 96
     im = Image.new("RGBA", (w, 52), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
     d.rounded_rectangle((0, 0, w - 1, 51), 26, fill=(18, 20, 28, 230))
-    d.ellipse((8, 8, 44, 44), fill=VERDE); d.text((26, 26), f"{n:02d}", font=_f(20), fill=(10, 30, 20, 255), anchor="mm")
+    d.ellipse((8, 8, 44, 44), fill=VERDE); d.text((26, 26), f"{n:02d}", font=_f(20), fill=(255, 255, 255, 255), anchor="mm")
     d.text((58, 26), s, font=f, fill=(240, 242, 246, 255), anchor="lm")
     return im
 
@@ -142,6 +142,24 @@ def tessera_numero(n, check=1.0):
         r = int(19 * min(1.0, check)); cx, cy = T - 6, 26
         d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=VERDE)
         if check >= 1: d.line([(cx - 8, cy), (cx - 2, cy + 6), (cx + 9, cy - 6)], fill=(255, 255, 255, 255), width=4)
+    return im
+
+
+def sottotitolo_parole(parole_riga, attiva):
+    """Riga in maiuscolo: parola che sta dicendo dentro il riquadro arancio #FF6B1A, le altre bianche con contorno blu notte."""
+    f = _f(50); gap = 18
+    testi = [re.sub(r"[.,;:!]+$", "", w["testo"]).upper() for w in parole_riga]
+    lw = [int(f.getlength(x)) for x in testi]
+    w = sum(lw) + gap * (len(testi) - 1) + 60
+    im = Image.new("RGBA", (w, 100), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    x = 30
+    for k, (tx, l) in enumerate(zip(testi, lw)):
+        if k == attiva:
+            d.rounded_rectangle((x - 12, 18, x + l + 12, 84), 14, fill=AR)
+            d.text((x, 51), tx, font=f, fill=(255, 255, 255, 255), anchor="lm")
+        else:
+            d.text((x, 51), tx, font=f, fill=K.BIANCO + (255,), anchor="lm", stroke_width=5, stroke_fill=(20, 33, 61, 255))
+        x += l + gap
     return im
 
 
@@ -215,7 +233,7 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
         cur.append(w); nxt = parole[i + 1] if i + 1 < len(parole) else None
         if len(cur) >= 4 or re.search(r"[.?!,]$", w["testo"]) or not nxt or nxt["t0"] - w["t1"] > 0.3:
             righe.append({"a": cur[0]["t0"], "b": (nxt["t0"] if nxt and nxt["t0"] - cur[-1]["t1"] < 0.3 else cur[-1]["t1"] + 0.2),
-                          "img": R.sottotitolo_img(" ".join(re.sub(r"[.,;:!]+$", "", x["testo"]) for x in cur))}); cur = []
+                          "parole": list(cur), "imgs": [sottotitolo_parole(cur, k) for k in range(len(cur))]}); cur = []
     in_broll = lambda t: next((x for x in brs if x["da"] <= t < x["a"]), None)
     caps = [c for c in capitoli if c.get("file") and c.get("titolo")][:4]
     T_FIN, fin = None, None
@@ -283,10 +301,9 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
             if CTA is not None and t >= cta_w[0]["t0"]:
                 frame.alpha_composite(CTA, ((W - CTA.width) - 70, ZONA_PETTO[1] - 40))
             r = next((r for r in righe if r["a"] <= t < r["b"]), None)
-            if r: frame.alpha_composite(r["img"], ((W - r["img"].width) // 2, SUB_Y - 45))
-            d = ImageDraw.Draw(frame)
-            d.rounded_rectangle((300, BAR_Y, 780, BAR_Y + 6), 3, fill=(255, 255, 255, 60))
-            d.rounded_rectangle((300, BAR_Y, 300 + int(480 * min(1, t / totale)), BAR_Y + 6), 3, fill=VERDE)
+            if r:
+                k = max([i for i, w in enumerate(r["parole"]) if w["t0"] <= t] or [0])
+                im = r["imgs"][k]; frame.alpha_composite(im, ((W - im.width) // 2, SUB_Y - 50))
             ff.stdin.write(frame.convert("RGB").tobytes()); continue
         br = in_broll(t)
         sc_ = next((s for s in SCN if s["a"] <= t < s["fine"]), None)
@@ -353,14 +370,13 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
                 xe = int(xa + (xb - xa) * p_); yl = cyc + 130
                 d0 = ImageDraw.Draw(frame)
                 op = uscita
-                col = (46, 204, 113, int(255 * op))
+                col = (255, 107, 26, int(255 * op))
                 d0.line((xa, yl, xe, yl), fill=col, width=6)
                 if p_ >= 1: d0.polygon([(xb + 14, yl), (xb - 10, yl - 14), (xb - 10, yl + 14)], fill=col)
         r = next((r for r in righe if r["a"] <= t < r["b"]), None)
-        if r: frame.alpha_composite(r["img"], ((W - r["img"].width) // 2, SUB_Y - 45))
-        d = ImageDraw.Draw(frame)
-        d.rounded_rectangle((300, BAR_Y, 780, BAR_Y + 6), 3, fill=(255, 255, 255, 60))
-        d.rounded_rectangle((300, BAR_Y, 300 + int(480 * min(1, t / totale)), BAR_Y + 6), 3, fill=VERDE)
+        if r:
+            k = max([i for i, w in enumerate(r["parole"]) if w["t0"] <= t] or [0])
+            im = r["imgs"][k]; frame.alpha_composite(im, ((W - im.width) // 2, SUB_Y - 50))
         ff.stdin.write(frame.convert("RGB").tobytes())
     ff.stdin.close(); ff.wait()
     return rep
