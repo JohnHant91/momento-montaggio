@@ -246,7 +246,7 @@ def _render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=
         ok, fr = cap0.read()
         if not ok: break
         if fr.shape[1] != W: fr = cv2.resize(fr, (W, H))
-        V0.append(volti(fr) if n % 3 == 0 else None)
+        V0.append(volti(fr) if n % 10 == 0 else None)
     cap0.release()
     centri = [((v[0] + v[2]) / 2, (v[1] + v[3]) / 2) for v in V0 if v]
     cx, cy = (float(np.median([c[0] for c in centri])), float(np.median([c[1] for c in centri]))) if centri else (540, 600)
@@ -265,7 +265,9 @@ def _render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=
         if not ok: break
         t = n / FPS
         if fr.shape[1] != W: fr = cv2.resize(fr, (W, H))
-        VOLTI.append(None if (in_broll(t) or (T_FIN and t >= T_FIN)) else volti(inquadra(fr, t)))
+        if in_broll(t) or (T_FIN and t >= T_FIN): VOLTI.append(None)
+        elif n % 3 and VOLTI and VOLTI[-1] is not None and max(c for c in cut_t if c <= t) <= t - 1 / FPS: VOLTI.append(VOLTI[-1])  # veloce: 1 rilevamento ogni 3 fotogrammi
+        else: VOLTI.append(volti(inquadra(fr, t)))
     cap0.release()
     while len(VOLTI) < N: VOLTI.append(None)
 
