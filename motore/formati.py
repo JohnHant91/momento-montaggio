@@ -1206,7 +1206,7 @@ class ParoleCinetiche(TalkingHead):
         parole = [{"testo": w["testo"], "t0": w["t0"], "t1": w["t1"]} for w in tutte]
         muto = os.path.join(self.tmp, "cinetiche.mp4")
         self.avvisa("vfx", "stile parole cinetiche: parole in maiuscolo, riprese, icone a tema e clip di riepilogo")
-        rep_c = cinetiche.render(video, parole, totale, broll, caps, evid, muto, self.tmp, self.avvisa)
+        rep_c = self.motore_stile().render(video, parole, totale, broll, caps, evid, muto, self.tmp, self.avvisa)
         for v in rep_c["violazioni"]:
             self.report.append("controllo grafiche: " + v)
         ass = os.path.join(self.tmp, "vuoto.ass")
@@ -1217,14 +1217,24 @@ class ParoleCinetiche(TalkingHead):
         rep = self.revisiona(out_finale)
         rep["secondi_di_lavoro"] = round(time.time() - t0)
         rep["formato"] = self.NOME
-        rep["cinetiche"] = {k: rep_c[k] for k in ("blocchi", "icone", "riepilogo")}
+        rep["cinetiche"] = {k: rep_c.get(k) for k in ("blocchi", "icone", "riepilogo")}
         if rep_c["violazioni"]:
             rep.setdefault("problemi", []).extend(rep_c["violazioni"][:3])
-        self.avvisa("revisore", f"controllo: {rep['durata']}s · {rep_c['blocchi']} blocchi · {len(rep_c['icone'])} icone" + (" · clip di riepilogo" if rep_c["riepilogo"] else "") + (" · ⚠ " + "; ".join(rep["problemi"]) if rep.get("problemi") else " · tutto ok"))
+        self.avvisa("revisore", f"controllo: {rep['durata']}s · stile {self.NOME}" + (" · riepilogo finale" if rep_c.get("riepilogo") else "") + (" · ⚠ " + "; ".join(rep["problemi"]) if rep.get("problemi") else " · tutto ok"))
         return rep
 
 
 ParoleCinetiche.broll_dietro = SplitGrafico.broll_dietro
+ParoleCinetiche.motore_stile = lambda self: __import__("cinetiche")
+
+
+class StileClassico(ParoleCinetiche):
+    """STILE CLASSICO (Johnny, 3 dic 2026: "bravo questo è lo stile classico"): tutorial a finestre come il riferimento
+    Dfm7yvkKUNO — lui a tutto schermo senza sfocature, sul petto le tessere scure con le icone a linea (dosate), il telefono
+    che registra, le finestre stile computer con le riprese dei passaggi e l'etichetta "01 NOME", l'interruttore col cursore,
+    gli stacchi pieno/stretta, i sottotitoli in maiuscolo con la parola detta nel riquadro arancio, il riepilogo finale."""
+    NOME = "classico"
+    motore_stile = lambda self: __import__("finestre")
 ParoleCinetiche.fine_gancio = TalkingHead.fine_gancio if hasattr(TalkingHead, "fine_gancio") else SplitGrafico.fine_gancio
 
 class HyperTalking(TalkingHead):
@@ -1943,7 +1953,7 @@ class MontatoreCompleto(TalkingHead):
         return rep
 
 
-FORMATI = {"talking_head": TalkingHead, "carosello": Carosello, "split_grafico": SplitGrafico, "parole_dietro": ParoleCinetiche, "parole_cinetiche": ParoleCinetiche, "parole_dietro_vecchio": ParoleDietro, "hf_talking": HyperTalking,
+FORMATI = {"talking_head": TalkingHead, "carosello": Carosello, "split_grafico": SplitGrafico, "parole_dietro": StileClassico, "classico": StileClassico, "parole_cinetiche": ParoleCinetiche, "parole_dietro_vecchio": ParoleDietro, "hf_talking": HyperTalking,
            "montatore": MontatoreCompleto}
 
 
