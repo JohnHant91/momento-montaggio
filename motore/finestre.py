@@ -12,7 +12,9 @@ from icone import AR, BI
 
 W, H, FPS = 1080, 1920, 30
 SC, OY = 0.8, 640                      # persona all'80%, testa intorno a y 680: sopra resta lo spazio delle finestre
-ZONA = (70, 300, 1010, 650)            # dove vivono le finestre
+ZONA = (70, 300, 1010, 650)            # dove vivono le finestre (cambia con lo scambio)
+ZONA_SOPRA, ZONA_SOTTO = (70, 300, 1010, 650), (70, 1000, 1010, 1340)
+OY_SOTTO, OY_SOPRA = 640, 190          # persona in basso (grafiche sopra) / persona in alto (grafiche sotto)
 SUB_Y, BAR_Y = 1420, 1468
 VERDE = (46, 204, 113, 255)
 FIN_BG, FIN_BORDO = (28, 31, 38, 240), (70, 76, 90, 255)
@@ -179,6 +181,16 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
         if testi and (testi[0] in IMPERATIVI or "comando" in testi) and not any(x["da"] <= s["a"] < x["a"] for x in brs):
             etich = " ".join(w["testo"] for w in s["parole"]).rstrip(".,!?").upper()
             s["impost"] = {"testo": etich[:30], "t_on": s["parole"][min(len(s["parole"]) - 1, 1)]["t0"] + 0.4}
+    # SCAMBI per tenere l'attenzione: ogni >= 4 s, su un cambio di scena, grafiche sopra <-> sotto (stacco netto);
+    # dentro ogni tratto la persona si avvicina piano (zoom leggero 0,80 -> 0,85)
+    scambi, ultimo = [0.0], 0.0
+    for sc in SCN[1:]:
+        if sc["a"] - ultimo >= 4.0 and (T_FIN_GUESS := None) is None:
+            scambi.append(sc["a"]); ultimo = sc["a"]
+    def disposizione(t):
+        k = max(i for i, c in enumerate(scambi) if c <= t)
+        fine = scambi[k + 1] if k + 1 < len(scambi) else totale
+        return ("sopra" if k % 2 == 0 else "sotto"), (t - scambi[k]) / max(0.5, fine - scambi[k])
     if titolo is None:
         frase = []
         for w in parole:
@@ -234,8 +246,15 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
         y0 = 0; x0 = (big.shape[1] - W) // 2
         sf = cv2.GaussianBlur(big[y0:y0 + H, x0:x0 + W], (0, 0), 18)
         frame = Image.fromarray(cv2.cvtColor(sf, cv2.COLOR_BGR2RGB)).convert("RGBA")
-        per = Image.fromarray(cv2.cvtColor(cv2.resize(src, (pw, ph), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2RGB)).convert("RGBA")
-        per.putalpha(PM); frame.alpha_composite(per, ((W - pw) // 2, OY))
+        lay, prog = disposizione(t)
+        if T_FIN and t >= T_FIN: lay, prog = "sopra", 0.0
+        globals()["ZONA"] = ZONA_SOPRA if lay == "sopra" else ZONA_SOTTO
+        z = 1.0 + 0.06 * prog
+        qw, qh = int(pw * z), int(ph * z)
+        per = Image.fromarray(cv2.cvtColor(cv2.resize(src, (qw, qh), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2RGB)).convert("RGBA")
+        per.putalpha(PM.resize((qw, qh)))
+        oy = (OY_SOTTO if lay == "sopra" else OY_SOPRA) - int((qh - ph) * 0.25)
+        frame.alpha_composite(per, ((W - qw) // 2, oy))
         if T_FIN and t >= T_FIN:
             e = (t - T_FIN) * FPS; q = 1 - (1 - min(1.0, e / 6)) ** 3
             rt = RIEP_T.copy(); rt.putalpha(rt.getchannel("A").point(lambda v: int(v * q)))
@@ -260,7 +279,7 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
             d.rounded_rectangle((300, BAR_Y, 780, BAR_Y + 6), 3, fill=(255, 255, 255, 60))
             d.rounded_rectangle((300, BAR_Y, 300 + int(480 * min(1, t / totale)), BAR_Y + 6), 3, fill=VERDE)
             ff.stdin.write(frame.convert("RGB").tobytes()); continue
-        frame.alpha_composite(TIT, ((W - TIT.width) // 2, 130))
+        frame.alpha_composite(TIT, ((W - TIT.width) // 2, 130 if lay == "sopra" else 70))
         br = in_broll(t)
         sc_ = next((s for s in SCN if s["a"] <= t < s["fine"]), None)
         if br:
@@ -271,7 +290,7 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
                 ph_ = telefono(bf, 200)
                 e = (t - br["da"]) * FPS; q = 1 - (1 - min(1.0, e / 8)) ** 3
                 ph_.putalpha(ph_.getchannel("A").point(lambda v: int(v * q)))
-                frame.alpha_composite(ph_, ((W - ph_.width) // 2, ZONA[1] - 60 + int(30 * (1 - q))))
+                frame.alpha_composite(ph_, ((W - ph_.width) // 2, (ZONA[1] - 60 if ZONA[1] < 600 else ZONA[1] - 40) + int(30 * (1 - q))))
                 ok2 = False
             if ok2:
                 if bf.shape[1] != W: bf = cv2.resize(bf, (W, H))
