@@ -1,0 +1,18 @@
+name: icone3d
+on:
+  push:
+    branches: [icone3d-src]
+permissions:
+  contents: write
+jobs:
+  i:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/microsoft/fluentui-emoji.git fe
+          cd fe && git sparse-checkout set --no-cone '/assets/*/3D/*' '/LICENSE' && cd ..
+          mkdir -p out/png
+          for d in fe/assets/*/3D; do f=$(ls "$d"/*.png 2>/dev/null | head -1); [ -n "$f" ] || continue; n=$(basename "$(dirname "$d")" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9]\+/_/g;s/^_//;s/_$//'); cp "$f" "out/png/$n.png"; done
+          cp fe/LICENSE out/LICENSE_fluentui_emoji_MIT.txt
+          ls out/png | wc -l; ls out/png > out/elenco.txt
+          cd out && git init -q && git checkout -q -b icone3d && git add . && git -c user.name=m -c user.email=m@m commit -qm "Fluent Emoji 3D (Microsoft, MIT)" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" icone3d
