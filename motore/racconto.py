@@ -6,7 +6,46 @@ import math, re, subprocess
 import numpy as np, cv2
 from PIL import Image, ImageDraw, ImageFont
 import cinetiche as K
-from icone import AR, BI, scena_per, numero
+import os
+from icone import AR, BI, drone
+from PIL import Image as _I
+
+# ICONE 3D (Microsoft Fluent Emoji 3D, licenza MIT: icone3d/LICENSE_fluentui_emoji_MIT.txt). Il drone non esiste nel set: e' disegnato.
+_D3 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "icone3d")
+SCENE3D = [
+    (("drone", "voli", "volo", "vola"), "DRONE"), (("decoll",), "airplane_departure"), (("turist",), "camera_with_flash"),
+    (("foto", "fotocam", "scatto"), "camera"), (("video", "riprese", "ripresa", "reel"), "movie_camera"), (("film", "cinema"), "clapper_board"),
+    (("errore", "sbagli"), "cross_mark"), (("problema", "attenzione"), "warning"), (("nervos", "scatt", "strapp", "fretta"), "high_voltage"),
+    (("stick", "comand", "radiocom"), "joystick"), (("partono", "parti", "corre"), "rocket"), (("frenano", "fren", "ferm"), "stop_sign"),
+    (("ruotano", "ruot", "gira"), "counterclockwise_arrows_button"), (("salgono", "sali", "alto"), "up_arrow"), (("basso", "zenital"), "down_arrow"),
+    (("occhio", "vedere", "guardi", "riguardi"), "eye"), (("montaggio", "ritmo"), "film_frames"), (("professionist",), "glowing_star"),
+    (("scelgono", "lista", "passi"), "clipboard"), (("rivelaz", "paesagg", "luogo", "posti", "dettaglio"), "snow_capped_mountain"),
+    (("spiaggia", "mare"), "beach_with_umbrella"), (("d'oro", "oro", "alba"), "sunrise_over_mountains"), (("tramont", "sole"), "sunrise"),
+    (("lento", "costante", "piano"), "snail"), (("salva",), "bookmark"), (("direct", "scrivi", "messagg"), "incoming_envelope"),
+    (("idea", "trucco", "segreto"), "light_bulb"), (("tempo", "second", "minut"), "stopwatch"), (("soldi", "prezzo", "costa"), "money_bag"),
+    (("telefono", "smartphone", "app"), "mobile_phone"), (("casa", "domotica"), "house"), (("ai", "intelligenza", "chatgpt", "claude"), "robot"),
+    (("giusto", "funziona", "perfett"), "check_mark_button"), (("bellissim", "magia", "wow"), "sparkles"), (("crescita", "follower", "visual"), "chart_increasing"),
+]
+
+
+def _png(nome):
+    if nome == "DRONE":
+        return drone()
+    return _I.open(os.path.join(_D3, nome + ".png")).convert("RGBA")
+
+
+def scena_per(parola):
+    p = parola.lower().strip("?!.,")
+    for radici, nome in SCENE3D:
+        if any(p == r or (len(r) >= 4 and p.startswith(r)) for r in radici):
+            if nome == "DRONE" or os.path.exists(os.path.join(_D3, nome + ".png")):
+                return nome, (lambda n=nome: _png(n))
+    return None, None
+
+
+def numero(n):
+    f = os.path.join(_D3, f"keycap_{n}.png")
+    return _I.open(f).convert("RGBA") if os.path.exists(f) else drone()
 
 W, H, FPS = 1080, 1920, 30
 SC = 0.62
@@ -15,7 +54,7 @@ ZONA = (60, 330, 1020, 760)            # sopra la testa
 SUB_Y, BAR_Y = 1400, 1452
 NUM = {"due": 2, "tre": 3, "quattro": 4, "cinque": 5}
 TILE = 290
-AZIONI = {"partono", "frenano", "ruotano", "salgono", "drone", "decoll"}
+AZIONI = {"rocket", "stop_sign", "counterclockwise_arrows_button", "up_arrow", "DRONE", "airplane_departure"}
 
 
 def _f(n):
