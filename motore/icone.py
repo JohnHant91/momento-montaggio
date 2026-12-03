@@ -1,6 +1,8 @@
 # Icone a tema (disegnate in codice, colori del profilo), 4x supercampionate.
 from PIL import Image, ImageDraw, ImageFilter
-import math
+import math, os
+from PIL import ImageFont
+_FB = next((f for f in (os.path.join(os.path.dirname(os.path.abspath(__file__)), "font", "Poppins-Bold.ttf"), "/usr/share/fonts/truetype/google-fonts/Poppins-Bold.ttf") if os.path.exists(f)), None)
 
 AR = (255, 107, 26, 255); GI = (255, 176, 32, 255); BI = (255, 248, 240, 255); BL = (20, 33, 61, 255)
 S = 4  # supercampionamento
@@ -168,6 +170,113 @@ TEMI = [
 def icona_per(parola):
     p = parola.lower().strip("?!.,")
     for radici, f in TEMI:
+        if any(p == r or (len(r) >= 4 and p.startswith(r)) for r in radici):
+            return radici[0], f
+    return None, None
+
+
+# ---------------------------------------------------------------- icone per le scene "racconto" (stile n.2)
+def occhio():
+    im = _tela(); d = ImageDraw.Draw(im)
+    d.ellipse((10 * S, 50 * S, 190 * S, 150 * S), fill=BI)
+    d.ellipse((66 * S, 66 * S, 134 * S, 134 * S), fill=AR); d.ellipse((88 * S, 88 * S, 112 * S, 112 * S), fill=BL)
+    return _fine(im)
+
+
+def radiocomando():
+    im = _tela(); d = ImageDraw.Draw(im)
+    d.rounded_rectangle((10 * S, 70 * S, 190 * S, 170 * S), 40 * S, fill=BI)
+    for cx in (60, 140):
+        d.ellipse(((cx - 26) * S, 94 * S, (cx + 26) * S, 146 * S), fill=BL); d.ellipse(((cx - 10) * S, 110 * S, (cx + 10) * S, 130 * S), fill=AR)
+    d.line((100 * S, 70 * S, 100 * S, 20 * S), fill=BI, width=8 * S); d.ellipse((90 * S, 12 * S, 110 * S, 32 * S), fill=AR)
+    return _fine(im)
+
+
+def stop():
+    im = _tela(); d = ImageDraw.Draw(im)
+    pts = [(100 * S + 88 * S * math.cos(math.pi / 8 + k * math.pi / 4), 100 * S + 88 * S * math.sin(math.pi / 8 + k * math.pi / 4)) for k in range(8)]
+    d.polygon(pts, fill=AR); d.rectangle((52 * S, 88 * S, 148 * S, 112 * S), fill=BI)
+    return _fine(im)
+
+
+def ruota():
+    im = _tela(); d = ImageDraw.Draw(im)
+    d.arc((24 * S, 24 * S, 176 * S, 176 * S), 30, 300, fill=BI, width=20 * S)
+    d.polygon([(150 * S, 30 * S), (186 * S, 74 * S), (128 * S, 82 * S)], fill=AR)
+    return _fine(im)
+
+
+def freccia_dx():
+    im = _tela(); d = ImageDraw.Draw(im)
+    d.rectangle((14 * S, 84 * S, 120 * S, 116 * S), fill=BI)
+    d.polygon([(190 * S, 100 * S), (112 * S, 40 * S), (112 * S, 160 * S)], fill=AR)
+    return _fine(im)
+
+
+def timeline():
+    im = _tela(); d = ImageDraw.Draw(im)
+    d.rounded_rectangle((10 * S, 30 * S, 190 * S, 170 * S), 18 * S, fill=(20, 33, 61, 255), outline=BI, width=6 * S)
+    for k, (x0, x1, c) in enumerate([(26, 110, AR), (60, 170, GI), (30, 140, BI)]):
+        d.rounded_rectangle((x0 * S, (52 + k * 36) * S, x1 * S, (76 + k * 36) * S), 8 * S, fill=c)
+    d.line((96 * S, 40 * S, 96 * S, 160 * S), fill=AR, width=6 * S)
+    return _fine(im)
+
+
+def lista():
+    im = _tela(); d = ImageDraw.Draw(im)
+    d.rounded_rectangle((26 * S, 10 * S, 174 * S, 190 * S), 18 * S, fill=BI)
+    for k in range(3):
+        y = (50 + k * 46) * S
+        d.line([(46 * S, y), (58 * S, y + 12 * S), (78 * S, y - 12 * S)], fill=AR, width=8 * S)
+        d.rounded_rectangle((92 * S, y - 8 * S, 156 * S, y + 8 * S), 6 * S, fill=(20, 33, 61, 255))
+    return _fine(im)
+
+
+def stella():
+    im = _tela(); d = ImageDraw.Draw(im)
+    pts = [(100 * S + (90 if k % 2 == 0 else 38) * S * math.cos(-math.pi / 2 + k * math.pi / 5), 104 * S + (90 if k % 2 == 0 else 38) * S * math.sin(-math.pi / 2 + k * math.pi / 5)) for k in range(10)]
+    d.polygon(pts, fill=GI)
+    return _fine(im)
+
+
+def onda():
+    im = _tela(); d = ImageDraw.Draw(im)
+    pts = [(x * S, (100 + 34 * math.sin(x / 190 * 2 * math.pi)) * S) for x in range(10, 191, 4)]
+    d.line(pts, fill=AR, width=16 * S, joint="curve")
+    return _fine(im)
+
+
+def spiaggia():
+    im = _tela(); d = ImageDraw.Draw(im)
+    d.ellipse((120 * S, 20 * S, 176 * S, 76 * S), fill=GI)
+    for k in range(3):
+        pts = [(x * S, (110 + k * 26 + 10 * math.sin(x / 40)) * S) for x in range(10, 191, 4)]
+        d.line(pts, fill=BI if k < 2 else AR, width=10 * S)
+    return _fine(im)
+
+
+def numero(n):
+    im = _tela(); d = ImageDraw.Draw(im)
+    f = ImageFont.truetype(_FB, 150 * S)
+    d.text((100 * S, 104 * S), str(n), font=f, fill=AR, anchor="mm")
+    return _fine(im)
+
+
+SCENE = [
+    (("drone", "decoll", "volo", "voli", "vola"), drone), (("turist",), fotocamera), (("video", "riprese", "ripresa", "film"), play),
+    (("errore", "sbagli", "problema"), croce), (("nervos", "scatt", "strapp", "fretta"), zigzag), (("stick", "comand", "radiocom"), radiocomando),
+    (("partono", "parti", "corre"), freccia_dx), (("frenano", "fren", "ferm"), stop), (("ruotano", "ruot", "gira"), ruota),
+    (("salgono", "sali", "alto", "su"), freccia_su), (("occhio", "vedere", "guardi", "riguardi"), occhio), (("cinema",), ciak),
+    (("montaggio", "ritmo"), timeline), (("professionist",), stella), (("scelgono", "lista", "passi"), lista),
+    (("rivelaz", "luogo", "posti", "dettaglio"), rivelazione), (("zenital", "basso"), zenitale), (("spiaggia", "mare"), spiaggia),
+    (("d'oro", "oro", "alba", "tramont", "sole"), sole), (("lento", "costante", "piano"), onda), (("salva",), segnalibro),
+    (("direct", "scrivi", "messagg"), aeroplanino),
+]
+
+
+def scena_per(parola):
+    p = parola.lower().strip("?!.,")
+    for radici, f in SCENE:
         if any(p == r or (len(r) >= 4 and p.startswith(r)) for r in radici):
             return radici[0], f
     return None, None
