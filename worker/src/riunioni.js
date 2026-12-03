@@ -9,6 +9,7 @@ import * as S from './servizi.js';
 import { SQUADRA, DELEGABILI, agId, cliente, eseguiPiano, HA_CLIP } from './agenzia.js';
 import { GENERI } from './stili.js';
 import { nuovoPianoAvatar, richiestaProfilo, claudeWeb } from './avatar.js';
+import { STILI_REEL, stileDaTesto } from './stile_reel.js';
 import { chi } from './consumi.js';
 import { nuovaSeriePost } from './post.js';
 
@@ -63,18 +64,12 @@ async function settimanaleSeServe(env) {
 
 // STILE DEI REEL (Johnny, 3 dic 2026): "chiedimelo tu lo stile quando devi fare i reel". Se la richiesta contiene reel e non dice lo stile,
 // la richiesta resta in attesa e gli chiedo in chat "classico o cinetico?"; la sua risposta la fa ripartire con [STILE REEL: …].
-export const STILI_REEL = { classico: /\b(classic\w*|base)\b/i, cinetico: /\b(cinetic\w*|parole)\b/i };
-export function stileDaTesto(t) {
-  const m = String(t || '').match(/\[STILE REEL: (\w+)\]/); if (m) return m[1];
-  const s = String(t || '').match(/stile\s+(classic\w*|base|cinetic\w*|parole)/i); if (s) return /cinetic|parole/i.test(s[1]) ? 'cinetico' : 'classico';
-  return null;
-}
-const DOMANDA_STILE = 'Che stile di montaggio per i reel? Rispondimi «classico» (lo stile base: tu a tutto schermo, riquadri con le icone, finestre per i passaggi) oppure «cinetico» (le parole grandi che si muovono).';
+const DOMANDA_STILE = 'Che stile di montaggio per i reel? «Classico» (tu a tutto schermo, riquadri con le icone, finestre per i passaggi), «cinetico» (le parole grandi che si muovono), «lista» (elenco numerato a destra e scheda col telefono per ogni voce: per i reel tipo "le 5 cose"), «studio» (sfondo blu, finestra che scrive quello che dici, tu nel riquadro sotto).';
 
 export async function chiediDirettrice(env, testo, clienteId) {
   const attesa = J((await one(env, "SELECT valore FROM impostazioni WHERE chiave='REEL_ATTESA_STILE'").catch(__att(() => null)))?.valore, null);
   if (attesa?.testo && String(testo).trim().length < 60) {
-    const scelto = STILI_REEL.cinetico.test(testo) ? 'cinetico' : STILI_REEL.classico.test(testo) ? 'classico' : null;
+    const scelto = ['cinetico', 'lista', 'studio', 'classico'].find((k) => STILI_REEL[k].test(testo)) || null;
     if (scelto) {
       await run(env, 'INSERT INTO chat (canale, ruolo, testo, quando) VALUES (?,?,?,?)', 'capo', 'user', testo, ora());
       await run(env, "DELETE FROM impostazioni WHERE chiave='REEL_ATTESA_STILE'");

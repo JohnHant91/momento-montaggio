@@ -1229,7 +1229,7 @@ async function azienda() {
     try {
       const r = await chiama('/api/capo', { method: 'POST', body: { testo: t, cliente_id: $('#k_cli').value || null } });
       $('#k_t').value = '';
-      $('#k_r').innerHTML = '<div class="card">🧭 <b>Alba:</b> ' + e(r.risposta) + (r.domanda_stile ? '<div class="riga" style="gap:8px;margin-top:8px"><button class="k_st" data-v="classico" style="width:auto">Classico</button><button class="k_st" data-v="cinetico" style="width:auto">Cinetico</button></div>' : r.riunione ? '<div style="margin-top:8px" class="mut">Quando le proposte sono pronte ti arrivano in <a href="#/approvazioni">Approvazioni</a>.</div>' : r.avatar ? '<div style="margin-top:8px"><a class="btn" href="#/profilo/' + r.avatar + '">Segui il lavoro sul profilo ▸</a></div>' : r.post ? '<div style="margin-top:8px"><a class="btn" href="#/post/' + r.post + '">Segui i caroselli ▸</a></div>' : '') + '</div>';
+      $('#k_r').innerHTML = '<div class="card">🧭 <b>Alba:</b> ' + e(r.risposta) + (r.domanda_stile ? '<div class="riga" style="gap:8px;margin-top:8px;flex-wrap:wrap">' + ['Classico', 'Cinetico', 'Lista', 'Studio'].map((x) => '<button class="k_st" data-v="' + x.toLowerCase() + '" style="width:auto">' + x + '</button>').join('') + '</div>' : r.riunione ? '<div style="margin-top:8px" class="mut">Quando le proposte sono pronte ti arrivano in <a href="#/approvazioni">Approvazioni</a>.</div>' : r.avatar ? '<div style="margin-top:8px"><a class="btn" href="#/profilo/' + r.avatar + '">Segui il lavoro sul profilo ▸</a></div>' : r.post ? '<div style="margin-top:8px"><a class="btn" href="#/post/' + r.post + '">Segui i caroselli ▸</a></div>' : '') + '</div>';
       document.querySelectorAll('.k_st').forEach((b) => { b.onclick = () => { $('#k_t').value = b.dataset.v; $('#k_go').click(); }; });
     } catch (x) { $('#k_r').innerHTML = '<div class="err">' + e(x.message) + '</div>'; }
     $('#k_go').disabled = false;
@@ -1670,11 +1670,10 @@ async function nuovoArgomento() {
         $('#na_go').disabled = false; $('#na_r').scrollIntoView({ behavior: 'smooth', block: 'start' }); return;
       }
       // reel senza stile scritto: lo chiedo a Johnny prima di partire (classico o cinetico)
-      if (richieste.some((x) => /\\breel\\b/i.test(x)) && !/stile\\s+(classic|base|cinetic|parole)/i.test(arg) && !(stileR && stileR.per === arg)) {
-        $('#na_r').innerHTML = '<div class="card" style="margin:0"><b>Che stile di montaggio per i reel?</b><p class="mut" style="margin:6px 0 10px">Classico: tu a tutto schermo, riquadri con le icone, finestre per i passaggi. Cinetico: le parole grandi che si muovono.</p>' +
-          '<div class="riga" style="gap:8px;flex-wrap:wrap"><button id="na_st_c" style="width:auto">Classico</button><button id="na_st_k" style="width:auto">Cinetico</button></div></div>';
-        const via = (v) => { stileR = { per: arg, v }; $('#na_go').click(); };
-        $('#na_st_c').onclick = () => via('classico'); $('#na_st_k').onclick = () => via('cinetico');
+      if (richieste.some((x) => /\\breel\\b/i.test(x)) && !/stile\\s+(classic|base|cinetic|parole|lista|elenco|catalogo|studio)/i.test(arg) && !(stileR && stileR.per === arg)) {
+        $('#na_r').innerHTML = '<div class="card" style="margin:0"><b>Che stile di montaggio per i reel?</b><p class="mut" style="margin:6px 0 10px"><b>Classico</b>: tu a tutto schermo, riquadri con le icone, finestre per i passaggi. <b>Cinetico</b>: le parole grandi che si muovono. <b>Lista</b>: elenco numerato a destra e scheda col telefono per ogni voce (per i reel tipo “le 5 cose”). <b>Studio</b>: sfondo blu, finestra che scrive quello che dici, tu nel riquadro sotto.</p>' +
+          '<div class="riga" style="gap:8px;flex-wrap:wrap">' + ['Classico', 'Cinetico', 'Lista', 'Studio'].map((x) => '<button class="na_st" data-v="' + x.toLowerCase() + '" style="width:auto">' + x + '</button>').join('') + '</div></div>';
+        document.querySelectorAll('.na_st').forEach((b) => { b.onclick = () => { stileR = { per: arg, v: b.dataset.v }; $('#na_go').click(); }; });
         $('#na_go').disabled = false; $('#na_r').scrollIntoView({ behavior: 'smooth', block: 'start' }); return;
       }
       const stB = stileR && stileR.per === arg ? '\\n[STILE REEL: ' + stileR.v + ']' : '';

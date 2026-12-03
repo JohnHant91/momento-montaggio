@@ -153,9 +153,9 @@ r = await chiama('/api/avatar/' + aid + '/video', { method: 'POST', body: { vide
 console.log('\n13) "per il mio profilo personale" → parte tutto, poi Instagram');
 // percorso normale: anche il profilo passa dalla riunione (ricerca, stile, briefing), sul cliente "profilo di Johnny"
 r = await chiama('/api/capo', { method: 'POST', body: { testo: 'Per il mio profilo: 3 post + 1 reel su come scegliere il primo drone' } });
-ok(r.j.domanda_stile && /classico/.test(r.j.risposta), 'reel senza stile: Alba chiede classico o cinetico');
-r = await chiama('/api/capo', { method: 'POST', body: { testo: 'cinetico' } });
-ok(/\[STILE REEL: cinetico\]/.test(env.DB._db.prepare('SELECT richiesta FROM riunioni WHERE id=?').get(r.j.riunione).richiesta), 'la risposta fa ripartire la richiesta con lo stile');
+ok(r.j.domanda_stile && /classico/i.test(r.j.risposta) && /studio/i.test(r.j.risposta), 'reel senza stile: Alba chiede lo stile (classico, cinetico, lista, studio)');
+r = await chiama('/api/capo', { method: 'POST', body: { testo: 'lista' } });
+ok(/\[STILE REEL: lista\]/.test(env.DB._db.prepare('SELECT richiesta FROM riunioni WHERE id=?').get(r.j.riunione).richiesta), 'la risposta fa ripartire la richiesta con lo stile');
 ok(r.status === 200 && r.j.riunione && !r.j.avatar && !r.j.post, 'il profilo passa dalla riunione (#' + r.j.riunione + ')');
 ok(env.DB._db.prepare('SELECT cliente_id FROM riunioni WHERE id=?').get(r.j.riunione).cliente_id === 3, 'la riunione è sul profilo di Johnny');
 env.DB._db.prepare('DELETE FROM riunioni WHERE id=?').run(r.j.riunione);

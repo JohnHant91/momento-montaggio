@@ -1963,7 +1963,21 @@ FORMATI = {"talking_head": TalkingHead, "carosello": Carosello, "split_grafico":
 
 # STILI CON IL NOME per i reel avatar: Johnny scrive "stile classico" / "stile cinetico" nella richiesta e l'agenzia lo passa
 # nel piano come "stile_reel". Per aggiungere uno stile: classe qui + sinonimo in worker/src/avatar.js (stileReel).
-STILI_REEL = {"classico": StileClassico, "base": StileClassico, "cinetico": ParoleCinetiche}
+class StileLista(ParoleCinetiche):
+    """STILE LISTA (riferimenti DgSso8CThGm, DfcJIAlo1Hu): titolo "3 mosse in 55 secondi", elenco numerato a destra con la
+    voce in corso in arancio, scheda-telefono sul petto con la ripresa della voce. Senza elenco detto -> stile classico."""
+    NOME = "lista"
+    motore_stile = lambda self: __import__("lista")
+
+
+class StileStudio(ParoleCinetiche):
+    """STILE STUDIO (riferimento DdXX4Llv8Pn): sfondo blu notte a grana, titolo col pallino arancio, finestra scura che
+    scrive da sola il parlato (o mostra la ripresa del passaggio), Johnny nel riquadro sotto, riepilogo con le spunte."""
+    NOME = "studio"
+    motore_stile = lambda self: __import__("studio")
+
+
+STILI_REEL = {"classico": StileClassico, "base": StileClassico, "cinetico": ParoleCinetiche, "lista": StileLista, "studio": StileStudio}
 
 
 def montatore_per(piano):
