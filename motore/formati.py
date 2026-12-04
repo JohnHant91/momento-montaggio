@@ -307,6 +307,13 @@ class TalkingHead(_Base):
             s["_info"] = self.probe(s["file"])
             s["durata"] = min(float(s["durata"]), max(0.5, s["_info"]["dur"] - float(s.get("in", 0))))
             s["in"] = float(s.get("in", 0))
+        # 4 dic (lavori 42, 55: "finisce a metà frase"): l'ultimo tratto arriva fino in fondo alla sua clip se ne mancano
+        # pochi secondi (il Regista stima i tempi del copione; il video avatar vero dura un po' di più)
+        if segmenti:
+            u = segmenti[-1]; resto = u["_info"]["dur"] - u["in"] - u["durata"]
+            if 0 < resto <= 4.0:
+                u["durata"] = round(u["_info"]["dur"] - u["in"], 3)
+                P["segmenti"][-1]["durata"] = u["durata"]
         # un tratto senza audio (es. una ripresa di stock messa per sbaglio dal Regista tra il parlato) non è parlato: si toglie
         # (4 dic 2026: "ffmpeg voce: Output file does not contain any stream")
         muti = [s for s in segmenti if not s["_info"].get("audio")]
