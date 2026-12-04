@@ -1216,6 +1216,14 @@ class ParoleCinetiche(TalkingHead):
         import cinetiche
         self.p["intensita_look"] = 0  # niente grade: il volto dell'avatar va lasciato com'è (col grade usciva slavato)
         t0, P, segmenti, righe, tratti, totale, video, voce, lut = self.parlato()
+        # il Regista, quando rimonta con le correzioni del revisore, a volte scrive grafiche/b-roll come semplici frasi:
+        # si tengono solo gli oggetti veri (4 dic 2026: "'str' object has no attribute 'get'" su 4 reel)
+        for chiave in ("grafiche", "broll"):
+            if isinstance(P.get(chiave), list):
+                P[chiave] = [g for g in P[chiave] if isinstance(g, dict)]
+            elif P.get(chiave) is not None:
+                P[chiave] = []
+        P["evidenzia"] = [x for x in (P.get("evidenzia") or []) if isinstance(x, str)]
         tutte = [w for r in righe for w in r]
         evid = {norm(x) for x in (P.get("evidenzia") or []) if norm(x)}
         for g in P.get("grafiche") or []:

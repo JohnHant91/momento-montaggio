@@ -861,7 +861,8 @@ def monta(lavoro):
         import traceback  # nel log pubblico solo file/riga/funzione, niente dati dei clienti
         log("dove:", " > ".join(f"{os.path.basename(f.filename)}:{f.lineno}:{f.name}" for f in traceback.extract_tb(e.__traceback__)[-4:]))
         try:
-            regia(lavoro, "esito", corpo={"errore": str(e)[:500]})
+            dove = " > ".join(f"{os.path.basename(f.filename)}:{f.lineno}:{f.name}" for f in traceback.extract_tb(e.__traceback__)[-3:])
+            regia(lavoro, "esito", corpo={"errore": (str(e)[:380] + " [" + dove + "]")[:500]})
         except Exception as e2:
             log("esito non comunicato:", e2)
     finally:
