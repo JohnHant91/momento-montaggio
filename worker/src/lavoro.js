@@ -17,6 +17,7 @@ import { rilevaStile, ricetta, ricercaStile } from './stili.js';
 import { LUT, LUT_NOMI, lutPerStile, descriviLut, voceLut } from './lut.js';
 import { MANUALE_AUDIO, MANUALE_COPY, MANUALE_DIRETTORE, MANUALE_FORMATI, MANUALE_IRIS, MANUALE_MODELLO, MANUALE_PUBBLICAZIONE, MANUALE_REGISTA, MANUALE_SPOT, MANUALE_BOX } from './manuali.js';
 import { chi } from './consumi.js';
+import * as RP from './riparatore.js';
 
 const FASI = ['piano', 'ricerca', 'riferimenti', 'clip', 'scheda', 'regia', 'montaggio', 'fatto'];
 const BLOCCO_MIN = 5;        // un lavoro "preso" resta riservato 5 minuti. Erano 15 (per le risposte lunghe di Claude a pagamento): ora le risposte
@@ -1514,7 +1515,11 @@ async function faseMontaggio(env, cfg, L) {
     return false;
   }
   if (m.stato === 'fatto') return true;
-  if (m.stato === 'errore') throw new Error('montaggio non riuscito: ' + (m.errore || ''));
+  if (m.stato === 'riparazione') return RP.controllaRiparazione(env, cfg, L, m); // il meccanico aspetta i test della correzione
+  if (m.stato === 'errore') {
+    if (await RP.ripara(env, cfg, L, m)) return false; // il meccanico prova a ripararlo da solo prima di fermarsi
+    throw new Error('montaggio non riuscito: ' + (m.errore || ''));
+  }
   return avvisoMotore(env, L);
 }
 
@@ -1567,7 +1572,18 @@ export async function avanza(env) {
       } catch (e) {
         const msg = String(e?.message || e).slice(0, 500);
         const credito = /credit balance|billing|ATTESA_CERVELLO/i.test(msg); // credito Claude finito: pausa senza bruciare i tentativi
-        const stop = !credito && (L.tentativi >= 3 || /manca la chiave/.test(msg)); // senza chiave è inutile riprovare
+        let stop = !credito && (L.tentativi >= 3 || /manca la chiave/.test(msg)); // senza chiave è inutile riprovare
+        // AUTONOMIA (4 dic 2026): prima di fermarsi del tutto il lavoro riprova da solo altre 2 volte, a 30 minuti di distanza
+        // (servizi esterni giù, quote finite, risposte sbagliate dell'AI passano quasi sempre da sole). Johnny vede l'errore solo dopo.
+        if (stop && !/manca la chiave|montaggio non riuscito/.test(msg)) {
+          const k = 'RIPRESE_LAVORO_' + L.id, giri = Number((await one(env, 'SELECT valore FROM impostazioni WHERE chiave=?', k).catch(__att(() => null)))?.valore || 0);
+          if (giri < 2) {
+            await run(env, 'INSERT INTO impostazioni (chiave, valore) VALUES (?,?) ON CONFLICT(chiave) DO UPDATE SET valore=excluded.valore', k, String(giri + 1));
+            await run(env, "UPDATE lavori SET stato='in_corso', errore=?, blocco_fino=?, tentativi=0, aggiornato=? WHERE id=?", 'riprovo da solo: ' + msg.slice(0, 200), new Date(Date.now() + 30 * 60e3).toISOString(), ora(), L.id);
+            await log(env, L.id, 'meccanico', `🔧 fermo nella fase ${L.fase} (${msg.slice(0, 140)}): riprovo da solo fra 30 minuti (${giri + 1} di 2)`, 'warn');
+            continue;
+          }
+        }
         // pausa prima del nuovo tentativo (prima ripartiva subito e bruciava i 3 tentativi in un secondo)
         const pausa = new Date(Date.now() + (/ATTESA_CERVELLO/.test(msg) ? 0.6 : credito ? 10 : 2) * 60e3).toISOString();
         await run(env, 'UPDATE lavori SET stato=?, errore=?, blocco_fino=?, tentativi=?, aggiornato=? WHERE id=?', stop ? 'errore' : 'in_corso', /ATTESA_CERVELLO/.test(msg) ? 'In attesa del cervello (Claude in abbonamento)' : credito ? 'Credito Claude esaurito: riparto da solo quando lo ricarichi' : msg, stop ? null : pausa, credito ? 0 : L.tentativi, ora(), L.id);
