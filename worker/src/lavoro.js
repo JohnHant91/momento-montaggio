@@ -1477,7 +1477,7 @@ async function faseMontaggio(env, cfg, L) {
     m.qa = { ...q, quando: ora(), giro: giri + 1 };
     // REGOLA DI JOHNNY (4 dic 2026): "se non sono almeno 8/10 non me li devi proprio proporre". Dopo 2 rimontaggi un reel
     // ancora sotto 8 NON arriva in Approvazioni: resta in pausa col voto e i difetti, e non viene mai programmato.
-    if (!q.passa && q.voto != null && giri >= 2) {
+    if (!q.passa && q.voto != null && (giri >= 2 || m.piano?.stile_reel)) { // 4 dic: reel avatar = una sola revisione, niente giri di Regista che bruciano API
       await run(env, "UPDATE lavori SET montaggio=?, stato='pausa', errore=?, aggiornato=? WHERE id=?", JSON.stringify(m), `voto ${q.voto}/10, sotto 8: non proposto a Johnny`, ora(), L.id);
       await log(env, L.id, 'revisore', `⛔ dopo ${giri + 1} montaggi il voto è ${q.voto}/10 (sotto 8): non te lo propongo. Difetti: ${q.difetti.map((x) => x.problema).join('; ').slice(0, 220)}`, 'warn');
       return false;
