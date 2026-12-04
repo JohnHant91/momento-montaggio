@@ -262,8 +262,8 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
     ultima = -99.0
     for k, sc in enumerate(SCN):
         t_ = sc["tessere"]
-        conta = (k == 0 and t_) or any(x.get("num") for x in t_) or len(t_) >= 2
-        if not conta or sc["a"] - ultima < 7.0:
+        conta = bool(t_)  # 4 dic: le icone ora sono tutte a tema, quindi una basta; un cambio visivo ogni ~4 s
+        if not conta or sc["a"] - ultima < 4.0:
             sc["tessere"] = []
         else:
             ultima = sc["a"]
@@ -271,7 +271,7 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
     for s in SCN:
         testi = [K.pulisci(w["testo"]) for w in s["parole"]]
         s["impost"] = None
-        if testi and (testi[0] in IMPERATIVI or "comando" in testi) and not any(x["da"] <= s["a"] < x["a"] for x in brs):
+        if False and testi and (testi[0] in IMPERATIVI or "comando" in testi) and not any(x["da"] <= s["a"] < x["a"] for x in brs):
             etich = " ".join(w["testo"] for w in s["parole"]).rstrip(".,!?").upper()
             corto, fnt_i = [], _f(34)
             for p_ in etich.split():  # entra nella riga della finestra: si taglia tra le parole, mai a metà
@@ -288,7 +288,7 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
     for i, w in enumerate(parole[1:], 1):
         prima = parole[i - 1]
         pausa = re.search(r"[.?!,;:]$", prima["testo"].strip()) or w["t0"] - prima["t1"] > 0.15
-        if (w["t0"] - ultimo >= 3.2 and pausa) or w["t0"] - ultimo >= 5.0:
+        if (w["t0"] - ultimo >= 3.2 and pausa) or w["t0"] - ultimo >= 4.0:
             scambi.append(w["t0"]); ultimo = w["t0"]
     def disposizione(t):
         k = max(i for i, c in enumerate(scambi) if c <= t)
@@ -342,7 +342,7 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
     if GANCIO_TESTO and len(GANCIO_TESTO.split()) <= 9:
         g_txt = re.sub(r"[.,;:!]+$", "", re.sub(r",\s*parte\s+\d+$", "", GANCIO_TESTO.strip(), flags=re.I))
     GANCIO = gancio_img(g_txt)  # titolo del gancio sul petto nei primi 2-3 s (stesso carattere dei sottotitoli)
-    T_GANCIO = min(3.2, max(2.0, float(g_fine) + 0.4))
+    T_GANCIO = min(3.6, max(3.0, float(g_fine) + 0.4))  # il revisore: il titolo del gancio deve restare almeno 3 s
     if GANCIO is not None:
         avvisa("vfx", f"titolo del gancio: \"{g_txt.upper()}\" per {T_GANCIO:.1f} s")
     prec_win = None

@@ -14,6 +14,7 @@ from icone import icona_per, AR, BI
 from iconetema import linea_per as linea_tema, badge
 
 W, H, FPS = 1080, 1920, 30
+GANCIO_TESTO = None  # lo imposta formati.py: titolo del gancio a tutta pagina nei primi ~3 s (4 dic)
 QUI = os.path.dirname(os.path.abspath(__file__))
 FB = next((f for f in (os.path.join(QUI, "font", "Poppins-Bold.ttf"), "/usr/share/fonts/truetype/google-fonts/Poppins-Bold.ttf") if os.path.exists(f)), None)
 BIANCO = (255, 248, 240)
@@ -199,10 +200,8 @@ def prepara(b):
 def anim(img, t, t0, fine):
     if t < t0 or t >= fine: return None
     e, x = (t - t0) * FPS, (fine - t) * FPS
-    if e < 6:
-        p = 1 - (1 - e / 6.0) ** 3; blur, sc, op = 18 * (1 - p), 1.12 - 0.12 * p, p
-    elif x < 4:
-        q = x / 4.0; blur, sc, op = 10 * (1 - q), 1.0, q
+    if e < 4:  # entrata netta e piena (il revisore segnava parole semitrasparenti); uscita a taglio, senza dissolvenza
+        p = 1 - (1 - e / 4.0) ** 3; blur, sc, op = 8 * (1 - p), 1.12 - 0.12 * p, min(1.0, 0.35 + p)
     else:
         return img
     im = img.resize((int(img.width * sc), int(img.height * sc)), Image.BICUBIC) if sc != 1.0 else img
@@ -232,10 +231,21 @@ def _render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=
     parole = [dict(w, t0=float(w["t0"]), t1=float(w["t1"])) for w in parole]
     broll = [dict(x, da=float(x["da"]), a=float(x["a"])) for x in broll]
     B = blocchi_da_parole(parole, evid)
+    # GANCIO: nei primi ~3 s il titolo grande (2 righe maiuscole, parola chiave arancio) al posto delle prime parole piccole
+    GI, T_G = None, 0.0
+    if GANCIO_TESTO and len(GANCIO_TESTO.split()) <= 9:
+        import finestre as _F
+        GI = _F.gancio_img(re.sub(r"[.,;:!]+$", "", GANCIO_TESTO.strip()), 92)
+        fine_g = next((w["t1"] for w in parole if re.search(r"[.?!]$", w["testo"].strip())), 2.6)
+        T_G = min(3.6, max(3.0, float(fine_g) + 0.3))
+        B = [b for b in B if b["parole"][0]["a"] >= T_G - 0.05] or B
+        if B and 0 < B[0]["parole"][0]["a"] - T_G < 1.2: T_G = B[0]["parole"][0]["a"]  # nessun buco tra titolo e prima frase
+        avvisa("vfx", f"titolo del gancio: \"{GANCIO_TESTO.upper()}\" per {T_G:.1f} s")
     for i, b in enumerate(B):
         nxt = B[i + 1]["parole"][0]["a"] if i + 1 < len(B) else totale
         b["a"] = b["parole"][0]["a"]
-        b["fine"] = min(max(min(b["parole"][-1]["b"] + 0.6, nxt - 0.1), b["parole"][-1]["a"] + 0.25), totale)
+        # il blocco resta fino al prossimo (niente schermo vuoto tra due frasi, il revisore segnava i buchi), mai due blocchi insieme
+        b["fine"] = min(totale, nxt) if i + 1 < len(B) and nxt - b["parole"][-1]["b"] <= 2.5 else min(totale, b["parole"][-1]["b"] + 1.2, nxt - 1.0 / FPS if i + 1 < len(B) else totale)
         b["colore"] = "arancio" if (i % 2 == 0 or any(p["big"] and re.match(r"(salv|segu|scriv|comment)", p["w"]) for p in b["parole"])) else "blu"
         b["alline"] = "sx" if i % 2 == 0 else "dx"
     brs = [dict(x) for x in broll]
@@ -404,6 +414,12 @@ def _render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=
                 base = inquadra(src, t)
             frame = Image.fromarray(cv2.cvtColor(base, cv2.COLOR_BGR2RGB)).convert("RGBA")
         strato = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        if GI is not None and t < T_G:
+            q = 1 - (1 - min(1.0, t * FPS / 5)) ** 3; s_ = 0.86 + 0.14 * q
+            gi = GI.resize((int(GI.width * s_), int(GI.height * s_)))
+            if q < 1: gi.putalpha(gi.getchannel("A").point(lambda v: int(v * (0.35 + 0.65 * q))))
+            gy = int(min(1250, max(900, cy + 430)))  # sul petto, sotto il mento
+            strato.alpha_composite(gi, ((W - gi.width) // 2, gy - gi.height // 2))
         for b in (b for b in B if b["a"] <= t < b["fine"]):
             for img, t0, xy in ((b["small_img"], b["small_t"], b["xy_small"]), (b["big_img"], b["big_t"], b["xy_big"])):
                 if img is None: continue
@@ -415,7 +431,7 @@ def _render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=
                 if t0 <= t < b["fine"]:
                     e, x = (t - t0) * FPS, (b["fine"] - t) * FPS
                     sc = 0.5 + 0.6 * (e / 6) if e < 6 else (1.1 - 0.1 * ((e - 6) / 4) if e < 10 else 1.0)
-                    op = min(1.0, e / 4) * min(1.0, x / 4)
+                    op = min(1.0, 0.35 + e / 3)
                     im = ic.resize((int(ic.width * sc), int(ic.height * sc)), Image.BICUBIC) if sc != 1.0 else ic
                     if op < 1: im = im.copy(); im.putalpha(im.getchannel("A").point(lambda v: int(v * op)))
                     strato.alpha_composite(im, (int(ix - (im.width - ic.width) // 2), int(iy - (im.height - ic.height) // 2 + int(6 * math.sin(2 * math.pi * 0.8 * (t - t0))))))
