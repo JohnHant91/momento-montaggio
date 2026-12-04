@@ -2190,8 +2190,8 @@ async function calendarioPagina() {
   const daMettere = V.filter((v) => !v.data && ['approvato', 'da_approvare'].includes(v.stato));
   const inLav = V.filter((v) => !v.data && ['in_lavorazione', 'pausa'].includes(v.stato)).slice(0, 12);
   const mini = (v, piccola) => '<div class="cal-voce' + (piccola ? ' p' : '') + '" draggable="' + (!v.fisso) + '" data-k="' + chiave(v) + '">' +
-    '<a class="cal-img" href="' + v.link + '">' + (v.img ? '<img loading="lazy" src="' + v.img + '">' : '<span>' + (v.tipo === 'reel' ? '🎬' : v.tipo === 'post' ? '🗂️' : '📝') + '</span>') + '</a>' +
-    '<div class="cal-tx"><b>' + e(v.titolo) + '</b><small>' + (v.cliente ? e(v.cliente) + ' · ' : '') + (v.tipo === 'reel' ? 'reel' : v.tipo === 'post' ? 'carosello' : 'post') + (v.ora ? ' · ' + v.ora : '') + '</small>' +
+    '<a class="cal-img" href="' + v.link + '">' + (v.img ? '<img loading="lazy" src="' + v.img + '">' : '<span>' + (v.tipo === 'reel' ? '🎬' : v.tipo === 'storie' ? '📱' : v.tipo === 'post' ? (v.formato === 'post' ? '🖼️' : '🗂️') : '📝') + '</span>') + '</a>' +
+    '<div class="cal-tx"><b>' + e(v.titolo) + '</b><small>' + (v.cliente ? e(v.cliente) + ' · ' : '') + (v.tipo === 'reel' ? 'reel' : v.tipo === 'storie' ? 'storie' : v.tipo === 'post' ? (v.formato || 'carosello') : 'post') + (v.previsto ? ' · previsto' : '') + (v.ora ? ' · ' + v.ora : '') + '</small>' +
     (ST_CAL[v.stato] ? '<span class="pill ' + ST_CAL[v.stato][1] + '">' + ST_CAL[v.stato][0] + '</span>' : '') + '</div>' +
     (v.data && !v.fisso ? '<button class="cal-x" data-k="' + chiave(v) + '" title="Togli dal giorno">×</button>' : '') + '</div>';
   const settimana = (off, titolo) => '<h2 class="cal-h">' + titolo + '</h2><div class="cal-sett">' + [0, 1, 2, 3, 4, 5, 6].map((k) => {
@@ -2202,7 +2202,10 @@ async function calendarioPagina() {
     '<div class="cal"><aside class="cal-lato"><h2 class="cal-h">I tuoi contenuti</h2>' +
       '<div class="cal-gr">Da mettere in un giorno <span class="pill">' + daMettere.length + '</span></div>' + (daMettere.map((v) => mini(v)).join('') || '<div class="cal-vuoto">Niente di pronto da programmare.</div>') +
       '<div class="cal-gr">In lavorazione <span class="pill">' + inLav.length + '</span></div>' + (inLav.map((v) => mini(v)).join('') || '<div class="cal-vuoto">Niente in lavorazione.</div>') +
-    '</aside><section class="cal-dx">' + settimana(0, 'Questa settimana') + settimana(7, 'La prossima') + '</section></div>' +
+    '</aside><section class="cal-dx">' + (() => { // tutte le settimane fino all'ultimo contenuto in calendario (max 6)
+      const ultima = V.filter((v) => v.data).map((v) => v.data).sort().pop();
+      const nS = ultima ? Math.min(6, Math.max(2, Math.ceil((new Date(ultima + 'T12:00:00') - lun) / (7 * 864e5)))) : 2;
+      return Array.from({ length: nS }, (_, s) => settimana(7 * s, s === 0 ? 'Questa settimana' : s === 1 ? 'La prossima' : 'Settimana dal ' + giorno(7 * s).getDate() + '/' + (giorno(7 * s).getMonth() + 1))).join(''); })() + '</section></div>' +
     '<div id="cal_sc" class="cal-scegli" hidden></div>';
   const metti = async (k, data) => { const [tipo, rif, n] = k.split(':'); try { await chiama('/api/calendario', { method: 'POST', body: { tipo, rif: Number(rif), n: Number(n), data } }); rotta(); } catch (x) { alert(x.message); } };
   document.querySelectorAll('.cal-voce[draggable="true"]').forEach((el) => { el.ondragstart = (ev) => { ev.dataTransfer.setData('text/plain', el.dataset.k); el.classList.add('trascino'); }; el.ondragend = () => el.classList.remove('trascino'); });

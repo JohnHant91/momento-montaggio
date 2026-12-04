@@ -18,13 +18,14 @@ export async function apiCalendario(req, env, p, m, json) {
     const fissata = (tipo, rif, n = 0) => U.find((u) => u.tipo === tipo && u.rif === rif && (u.n || 0) === n) || null;
     const voci = [];
     // reel
-    const R = await all(env, "SELECT id, prompt, stato, fase, approvato, aggiornato, json_extract(scheda, '$.titolo_lavoro') AS titolo, json_extract(montaggio, '$.copertina') AS copertina, json_extract(montaggio, '$.stato') AS mstato FROM lavori ORDER BY id DESC LIMIT 80");
+    const R = await all(env, "SELECT id, prompt, stato, fase, approvato, aggiornato, data_proposta, json_extract(scheda, '$.titolo_lavoro') AS titolo, json_extract(montaggio, '$.copertina') AS copertina, json_extract(montaggio, '$.stato') AS mstato FROM lavori ORDER BY id DESC LIMIT 80");
     for (const l of R) {
       const pronto = l.stato === 'pronto';
       const u = fissata('reel', l.id);
-      voci.push({ tipo: 'reel', rif: l.id, n: 0, titolo: l.titolo || String(l.prompt || '').slice(0, 60), link: '#/lavoro/' + l.id,
+      const titoloPrompt = (String(l.prompt || '').match(/\nTitolo: ([^\n]*?)\. Gancio:/) || [])[1];
+      voci.push({ tipo: 'reel', rif: l.id, n: 0, titolo: l.titolo || titoloPrompt || String(l.prompt || '').slice(0, 60), link: '#/lavoro/' + l.id,
         img: l.copertina ? `/api/lavori/${l.id}/copertina.jpg` : null, stato: pronto ? (l.approvato ? 'approvato' : 'da_approvare') : l.stato === 'errore' ? 'errore' : l.stato === 'pausa' ? 'pausa' : 'in_lavorazione',
-        fase: l.fase, data: u?.data || null, ora: u?.ora || null });
+        fase: l.fase, data: u?.data || (l.data_proposta ? String(l.data_proposta).slice(0, 10) : null), ora: u?.ora || (l.data_proposta ? String(l.data_proposta).slice(11, 16) || null : null), previsto: !u && !!l.data_proposta });
     }
     // caroselli e post (uno per contenuto)
     const P = await all(env, "SELECT id, cliente, stato, fase, contenuti, slide_file FROM post_lavori ORDER BY id DESC LIMIT 40").catch(__att(() => []));
@@ -35,8 +36,14 @@ export async function apiCalendario(req, env, p, m, json) {
       for (const x of post) {
         const u = fissata('post', q.id, x.n);
         const pronta = file[`post-${q.id}/${x.n}-1.png`];
-        voci.push({ tipo: 'post', rif: q.id, n: x.n, titolo: x.titolo || 'Carosello', cliente: q.cliente, link: '#/post/' + q.id, img: pronta ? `/api/post/${q.id}/slide/${x.n}-1.png` : null,
-          stato: x.ig_id ? 'programmato' : pronta ? (q.stato === 'da_vedere' ? 'da_approvare' : 'approvato') : q.stato === 'da_approvare' ? 'da_approvare' : 'in_lavorazione', data: u?.data || (x.ig_quando ? x.ig_quando.slice(0, 10) : null), ora: u?.ora || null });
+        const quando = u?.data ? null : (x.ig_quando || x.data_proposta || null);
+        const dataV = u?.data || (quando ? String(quando).slice(0, 10) : null), oraV = u?.ora || (quando && String(quando).length > 10 ? String(quando).slice(11, 16) : null);
+        const statoV = x.ig_id ? 'programmato' : pronta ? (q.stato === 'da_vedere' ? 'da_approvare' : 'approvato') : q.stato === 'da_approvare' ? 'da_approvare' : 'in_lavorazione';
+        voci.push({ tipo: 'post', formato: x.tipo === 'post' ? 'post' : 'carosello', rif: q.id, n: x.n, titolo: x.titolo || (x.tipo === 'post' ? 'Post' : 'Carosello'), cliente: q.cliente, link: '#/post/' + q.id, img: pronta ? `/api/post/${q.id}/slide/${x.n}-1.png` : null,
+          stato: statoV, data: dataV, ora: oraV, previsto: !u && !x.ig_id && !!x.data_proposta });
+        // le storie del contenuto escono lo stesso giorno: si vedono nel calendario come voce a parte
+        const nSt = (x.ig_storie || []).length || (Array.isArray(x.storie) ? x.storie.length : 0);
+        if (nSt && dataV) voci.push({ tipo: 'storie', rif: q.id, n: x.n, titolo: `${nSt} storie · ${x.titolo || ''}`.slice(0, 70), cliente: q.cliente, link: '#/post/' + q.id, img: null, stato: x.ig_storie?.length ? 'programmato' : statoV, data: dataV, ora: null, fisso: true });
       }
     }
     // contenuti del calendario dell'agenzia (post scritti dagli agenti con una data)
