@@ -583,7 +583,7 @@ def monta(lavoro):
         import importlib, sys as _s
         qui = os.path.dirname(os.path.abspath(__file__))
         subprocess.run(["git", "-C", qui, "pull", "-q", "--ff-only"], capture_output=True, timeout=60)
-        for nome in ("icone", "cinetiche", "racconto", "spiega", "finestre", "lista", "studio", "montatore", "formati"):
+        for nome in ("icone", "iconetema", "cinetiche", "racconto", "spiega", "finestre", "lista", "studio", "montatore", "formati"):
             if nome in _s.modules:
                 importlib.reload(_s.modules[nome])
     except Exception:
