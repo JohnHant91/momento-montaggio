@@ -252,10 +252,14 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
             s["impost"] = {"testo": etich[:30], "t_on": s["parole"][min(len(s["parole"]) - 1, 1)]["t0"] + 0.4}
     # SCAMBI per tenere l'attenzione: ogni >= 4 s, su un cambio di scena, grafiche sopra <-> sotto (stacco netto);
     # dentro ogni tratto la persona si avvicina piano (zoom leggero 0,80 -> 0,85)
+    # 4 dic 2026 (revisore: "dal secondo 3 al 47 sempre la stessa inquadratura"): gli stacchi non dipendono più dalle scene,
+    # cadono sulle pause tra le frasi almeno ogni 2,8 s, e comunque su una parola entro 4,5 s
     scambi, ultimo = [0.0], 0.0
-    for sc in SCN[1:]:
-        if sc["a"] - ultimo >= 2.5 and (T_FIN_GUESS := None) is None:  # stacco larga/stretta almeno ogni 2,5 s (niente tratti morti)
-            scambi.append(sc["a"]); ultimo = sc["a"]
+    for i, w in enumerate(parole[1:], 1):
+        prima = parole[i - 1]
+        pausa = re.search(r"[.?!,;:]$", prima["testo"].strip()) or w["t0"] - prima["t1"] > 0.15
+        if (w["t0"] - ultimo >= 2.8 and pausa) or w["t0"] - ultimo >= 4.5:
+            scambi.append(w["t0"]); ultimo = w["t0"]
     def disposizione(t):
         k = max(i for i, c in enumerate(scambi) if c <= t)
         fine = scambi[k + 1] if k + 1 < len(scambi) else totale
@@ -321,10 +325,15 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
         # (zoom leggero 1,00 / 1,12 sul viso), le grafiche stanno sul petto sotto il mento
         lay, prog = disposizione(t)
         if T_FIN and t >= T_FIN: lay, prog = "sopra", 0.0
-        z = (1.0 if lay == "sopra" else 1.12) + 0.03 * prog
+        # tre inquadrature a rotazione: larga, stretta al centro, stretta di lato (destra/sinistra alternate), stacco netto
+        k_sc = max(i for i, c in enumerate(scambi) if c <= t) if not (T_FIN and t >= T_FIN) else 0
+        tipo = k_sc % 4
+        z = (1.0 if tipo in (0, 2) else (1.2 if tipo == 1 else 1.14)) + 0.03 * prog
+        lato = 0 if tipo != 3 else (70 if (k_sc // 4) % 2 == 0 else -70)
+        if tipo == 2 and k_sc: z = 1.08 + 0.03 * prog  # la "larga" del secondo giro è appena più stretta: mai due fotogrammi uguali
         if z > 1.001:
             cw_, ch_ = int(W / z), int(H / z)
-            x0 = (W - cw_) // 2; y0 = 80  # il mento resta sopra le grafiche
+            x0 = max(0, min(W - cw_, (W - cw_) // 2 + lato)); y0 = 80  # il mento resta sopra le grafiche
             src = cv2.resize(src[y0:y0 + ch_, x0:x0 + cw_], (W, H), interpolation=cv2.INTER_LANCZOS4)
         frame = Image.fromarray(cv2.cvtColor(src, cv2.COLOR_BGR2RGB)).convert("RGBA")
         globals()["ZONA"] = ZONA_PETTO

@@ -149,6 +149,10 @@ def testo_img(s, size, colore=None):
     if colore:
         m = Image.new("L", (w, h), 0); ImageDraw.Draw(m).text((12 - l, 12 - t), s, font=f, fill=255)
         im = gradiente(w, h, *GRAD[colore]).convert("RGBA"); im.putalpha(m)
+        # contorno blu notte sotto la parola colorata: sulla maglia chiara si leggeva poco (revisore, 4 dic 2026)
+        bordo = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        ImageDraw.Draw(bordo).text((12 - l, 12 - t), s, font=f, fill=(20, 33, 61, 255), stroke_width=max(3, size // 28), stroke_fill=(20, 33, 61, 255))
+        bordo.alpha_composite(im); im = bordo; m = im.getchannel("A")
     else:
         im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         ImageDraw.Draw(im).text((12 - l, 12 - t), s, font=f, fill=BIANCO + (255,), stroke_width=4, stroke_fill=(20, 33, 61, 255))
