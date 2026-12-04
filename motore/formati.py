@@ -118,6 +118,8 @@ class TalkingHead(_Base):
         if not hasattr(TalkingHead, "_mod"):
             TalkingHead._mod = WhisperModel(os.environ.get("WHISPER_MODELLO", "medium"), device="cpu", compute_type="int8")  # medium: con small uscivano parole sbagliate ("voli imposti")
         raw = os.path.join(self.tmp, f"voce_{s['_k']}.raw")
+        if not (s.get("_info") or self.probe(s["file"])).get("audio"):
+            return []
         self.ff(["-ss", f"{s['in']:.3f}", "-t", f"{s['durata']:.3f}", "-i", s["file"], "-vn", "-ac", "1", "-ar", "16000", "-f", "s16le", raw], "voce")
         y = np.fromfile(raw, dtype=np.int16).astype(np.float32) / 32768.0
         if len(y) < 8000:
@@ -305,6 +307,13 @@ class TalkingHead(_Base):
             s["_info"] = self.probe(s["file"])
             s["durata"] = min(float(s["durata"]), max(0.5, s["_info"]["dur"] - float(s.get("in", 0))))
             s["in"] = float(s.get("in", 0))
+        # un tratto senza audio (es. una ripresa di stock messa per sbaglio dal Regista tra il parlato) non è parlato: si toglie
+        # (4 dic 2026: "ffmpeg voce: Output file does not contain any stream")
+        muti = [s for s in segmenti if not s["_info"].get("audio")]
+        if muti and len(muti) < len(segmenti):
+            segmenti = [s for s in segmenti if s["_info"].get("audio")]
+            P["segmenti"] = [x for x in P["segmenti"] if self.probe(x["file"]).get("audio")]
+            self.avvisa("editor", f"{len(muti)} tratti senza voce tolti dal parlato (erano riprese mute)")
         self.avvisa("sottotitoli", f"trascrivo parola per parola {len(segmenti)} tratti di parlato")
         parole = []
         for s in segmenti:
