@@ -88,6 +88,7 @@ export async function claudeWeb(cfg, sistema, domanda, maxUses = 5) { // 5 ricer
     const out = await S.claude(cfg, sistema, domanda + '\n\nNON hai la ricerca sul web: usa solo i dati che trovi qui sopra e conoscenze certe. Non inventare numeri, statistiche, fonti o link: se un dato non lo hai, lascia il campo vuoto.');
     return { out, fonti: new Map() };
   }
+  await S.controllaTetto(cfg);
   const r = await S.richiesta('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'x-api-key': cfg.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },

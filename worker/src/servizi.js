@@ -3,6 +3,20 @@
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// TETTO DI SPESA API (4 dic 2026: 36 $ in mezza giornata, Johnny furioso). Oltre il tetto del giorno (default 3 $, impostazione
+// TETTO_API_GIORNO) ogni chiamata a pagamento si ferma con un errore chiaro: il lavoro va in pausa invece di spendere.
+let _tetto = { t: 0, speso: 0, max: 3 };
+export async function controllaTetto(cfg) {
+  const env = cfg?._rec; if (!env?.DB) return;
+  if (Date.now() - _tetto.t > 60e3) {
+    const oggi = new Date().toISOString().slice(0, 10);
+    const r = await env.DB.prepare("SELECT COALESCE(SUM(costo),0) AS s FROM consumi WHERE quando >= ? AND servizio != 'heygen'").bind(oggi).first().catch(() => null);
+    const m = await env.DB.prepare("SELECT valore FROM impostazioni WHERE chiave='TETTO_API_GIORNO'").first().catch(() => null);
+    _tetto = { t: Date.now(), speso: Number(r?.s) || 0, max: Number(m?.valore) || 3 };
+  }
+  if (_tetto.speso >= _tetto.max) throw new Error(`tetto di spesa API del giorno raggiunto (${_tetto.speso.toFixed(2)} $ su ${_tetto.max} $): riprendo domani o quando Johnny alza il tetto`);
+}
+
 // a capo e tabulazioni non protetti dentro le stringhe (capita con le risposte spezzate dalle citazioni)
 function riparaJson(t) {
   let out = '', dentro = false, esc = false;
@@ -98,6 +112,7 @@ export async function cervelloRifai(cfg, chiave, nota) {
 export async function claude(cfg, sistema, messaggio, { maxTokens = 8000, json = true } = {}) {
   if (zeroSpesa(cfg)) return cervello(cfg, 'testo', sistema, messaggio, [], json);
   if (!cfg.ANTHROPIC_API_KEY) throw new Error('manca la chiave Claude (Impostazioni)');
+  await controllaTetto(cfg);
   // in streaming (le risposte lunghe non vanno in timeout). Se la risposta non ci sta NON si ricomincia da capo
   // (si ripagava tutto lo scritto): Claude continua da dove si era fermato, fino a 2 volte.
   let testo = '';
@@ -150,6 +165,7 @@ export async function geminiVisione(cfg, sistema, testo, immagini) {
 export async function claudeVisione(cfg, modello, sistema, testo, immagini, maxTokens = 4000) {
   if (zeroSpesa(cfg)) return geminiVisione(cfg, sistema, testo, immagini);
   if (!cfg.ANTHROPIC_API_KEY) throw new Error('manca la chiave Claude (Impostazioni)');
+  await controllaTetto(cfg);
   const content = [];
   for (const im of immagini) {
     content.push({ type: 'text', text: `Immagine: ${im.cosa}` });
@@ -320,6 +336,7 @@ const durataIso = (iso) => {
 // Senza chiave YouTube: Claude cerca sul web gli Shorts del settore (solo link reali presi dai risultati)
 export async function youtubeDaWeb(cfg, queries) {
   if (zeroSpesa(cfg)) return [];
+  await controllaTetto(cfg);
   const r = await richiesta('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'x-api-key': cfg.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
