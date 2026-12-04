@@ -320,7 +320,18 @@ Le misure sono frazioni dell'immagine (0,0 = in alto a sinistra). "trovato": fal
       // reel di riferimento = video pubblici: li guarda Gemini col piano gratuito (zero costi); Claude solo se Gemini non risponde.
       // Le clip dei CLIENTI restano a Claude: il piano gratuito di Gemini usa i dati per addestrarsi.
       let analisi = null;
-      if (rif && cfg.GEMINI_API_KEY) {
+      // CLIP DELL'AVATAR (il parlato di Johnny fatto da HeyGen): non serve l'occhio. È sempre lui a mezzo busto che parla in camera,
+      // e il parlato lo misura Whisper sul motore. Niente chiamata all'AI: così 27 reel insieme non bruciano la quota di Gemini
+      // (4 dic 2026: tutti i reel del piano di dicembre fermi perché l'occhio di Gemini era esaurito sui video dell'avatar).
+      if (!rif && /^avatar_\d+_\d+\.mp4$/.test(el.nome || '')) {
+        const dur = Number(mis.tecnico?.durata_sec) || 30;
+        const cosa = 'Johnny (avatar) a mezzo busto, frontale, parla in camera alla scrivania';
+        const testoParlato = String(mis.parlato?.testo || mis.parlato?.trascrizione || (Array.isArray(mis.parlato?.parole) ? mis.parlato.parole.map((w) => w.w || w.testo || '').join(' ') : '')).slice(0, 400);
+        analisi = { descrizione: cosa, luogo_luce: 'interno, luce morbida', momenti: [{ da: 0, a: Math.round(dur * 10) / 10, cosa_succede: cosa, inquadratura: 'mezzo_busto', piano: 'medium', movimento_camera: 'statico', direzione_movimento: 'statico' }],
+          problemi: [], parlato: { presente: true, sintesi: testoParlato || null }, adatta_al_verticale: 'si', rotazione: 0, note_montaggio: 'clip dell\'avatar: analisi fissa senza AI, il parlato lo misura Whisper' };
+        await log(env, id, agente, `${el.nome}: è il parlato dell'avatar, lo preparo senza occhio AI (${Math.round(dur)} s)`);
+      }
+      if (!analisi && rif && cfg.GEMINI_API_KEY) {
         try { analisi = await S.geminiVisione(cfg, sistema, testo, d.immagini.slice(0, 3)); } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; await log(env, id, agente, 'Gemini gratuito non disponibile (' + String(e.message).slice(0, 80) + '): uso Claude', 'warn'); }
       }
       if (!analisi) {
