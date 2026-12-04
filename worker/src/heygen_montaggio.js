@@ -51,7 +51,7 @@ function rinnovo(cfg) {
   const d = new Date(); const r = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + (d.getUTCDate() >= 19 ? 1 : 0), 19, 6));
   return r.toISOString();
 }
-const senzaCrediti = (e) => /402|credit|insufficient/i.test(String(e?.message || e));
+const senzaCrediti = (e) => /402|credit|insufficient|quota|balance|crediti/i.test(String(e?.message || e));
 
 export async function faseHeygen(env, cfg, L) {
   try { return await _faseHeygen(env, cfg, L); } catch (e) {
