@@ -1443,7 +1443,7 @@ async function revisione(env, cfg, L, m) {
   // testa") e dava 3-5 a tutti. Ora sa quale stile ha scelto Johnny e giudica solo rispetto a quello.
   const stR = J(L.stile, null)?.avatar ? (J(L.stile, null)?.montaggio || 'classico') : null;
   const DESCR_STILI = {
-    classico: 'STILE CLASSICO: Johnny a tutto schermo; titolo del gancio in maiuscolo nei primi 2-3 secondi; riquadri scuri con icone a linee e finestre stile app sul petto quando elenca o spiega i passaggi; riprese in un telefono o in una finestra; sottotitoli in maiuscolo in basso con la parola detta in arancio; stacchi netti tra inquadratura larga e stretta; riepilogo finale con le spunte. NON ci sono titoli dietro la testa né parole giganti.',
+    classico: 'STILE CLASSICO: Johnny a tutto schermo; riquadri scuri con icone a linee e finestre stile app sul petto quando elenca o spiega i passaggi; riprese in un telefono o in una finestra; sottotitoli in maiuscolo in basso con la parola detta in arancio; stacchi netti tra inquadratura larga e stretta; riepilogo finale con le spunte. NON ci sono titoli dietro la testa né parole giganti.',
     cinetico: 'STILE CINETICO: Johnny a tutto schermo con parole grandi in maiuscolo che entrano a blocchi sopra/sotto di lui, icone a tema sulle parole chiave, riprese a tutto schermo dove il discorso mostra qualcosa, clip di riepilogo finale.',
     lista: 'STILE LISTA: titolo in alto con i numeri in arancio, elenco numerato a destra con la voce in corso in arancio, scheda a forma di telefono sul petto con la ripresa della voce.',
     studio: 'STILE STUDIO: sfondo blu a grana, titolo col pallino arancio, finestra scura che scrive il parlato o mostra la ripresa, Johnny nel riquadro sotto.',
@@ -1474,7 +1474,14 @@ async function faseMontaggio(env, cfg, L) {
     const q = await revisione(env, cfg, L, m).catch(__att((e) => ({ passa: true, voto: null, nota: 'revisione non riuscita: ' + String(e?.message || e).slice(0, 80) })));
     const giri = m.qa_giri || 0;
     m.qa = { ...q, quando: ora(), giro: giri + 1 };
-    if (q.passa || giri >= 1) {
+    // REGOLA DI JOHNNY (4 dic 2026): "se non sono almeno 8/10 non me li devi proprio proporre". Dopo 2 rimontaggi un reel
+    // ancora sotto 8 NON arriva in Approvazioni: resta in pausa col voto e i difetti, e non viene mai programmato.
+    if (!q.passa && q.voto != null && giri >= 2) {
+      await run(env, "UPDATE lavori SET montaggio=?, stato='pausa', errore=?, aggiornato=? WHERE id=?", JSON.stringify(m), `voto ${q.voto}/10, sotto 8: non proposto a Johnny`, ora(), L.id);
+      await log(env, L.id, 'revisore', `⛔ dopo ${giri + 1} montaggi il voto è ${q.voto}/10 (sotto 8): non te lo propongo. Difetti: ${q.difetti.map((x) => x.problema).join('; ').slice(0, 220)}`, 'warn');
+      return false;
+    }
+    if (q.passa || (q.voto == null && giri >= 1)) {
       await run(env, 'UPDATE lavori SET montaggio=? WHERE id=?', JSON.stringify(m), L.id);
       await log(env, L.id, 'revisore', q.passa && q.voto == null && q.nota ? `⚠️ ${q.nota}: il reel ti arriva senza controllo` : q.passa ? `✅ revisione superata${q.voto ? ` (voto ${q.voto}/10)` : ''}${q.nota ? ' · ' + q.nota : ''}` : `⚠️ dopo ${giri + 1} revisioni il voto è ${q.voto}/10: te lo consegno con i difetti segnati (${q.difetti.map((x) => x.problema).join('; ').slice(0, 200)})`, q.passa ? 'info' : 'warn');
       return true;
@@ -1491,7 +1498,7 @@ async function faseMontaggio(env, cfg, L) {
     }
     // reel rotto o molto lontano dal piano (voto sotto 5): non è un taglio da chiedere a Johnny, si rifà da solo
     // reel di clip d'archivio: non c'è girato di Johnny da tagliare, quindi non gli si chiede niente: si rimonta da solo con le correzioni
-    if (Object.keys(pezzi).length && !m.taglio_chiesto && (Number(q.voto) || 0) >= 5 && !m.piano?.clip_una_volta) {
+    if (Object.keys(pezzi).length && !m.taglio_chiesto && (Number(q.voto) || 0) >= 5 && !m.piano?.clip_una_volta && !J(L.stile, null)?.avatar) {
       m.taglio = { pezzi: Object.entries(pezzi).map(([k, problema]) => ({ pezzo: Number(k), nome: tr[k]?.nome, problema })), quando: ora(), voto: q.voto };
       m.taglio_chiesto = true;
       await run(env, "UPDATE lavori SET montaggio=?, stato='pausa', aggiornato=? WHERE id=?", JSON.stringify(m), ora(), L.id);
@@ -1503,7 +1510,7 @@ async function faseMontaggio(env, cfg, L) {
     m.indicazioni_rimonta = { testo: q.correzioni || q.difetti.map((x) => `${x.secondo}s: ${x.problema}`).join('; '), da: 'revisore' };
     m.qa_giri = giri + 1;
     await run(env, "UPDATE lavori SET montaggio=?, fase='regia', aggiornato=? WHERE id=?", JSON.stringify(m), ora(), L.id);
-    await log(env, L.id, 'revisore', `🔁 bocciato (voto ${q.voto}/10): ${q.difetti.map((x) => `${x.secondo}s ${x.problema}`).join('; ').slice(0, 220)}. Lo rimonto da solo (giro ${giri + 1} di 2)`, 'warn');
+    await log(env, L.id, 'revisore', `🔁 bocciato (voto ${q.voto}/10): ${q.difetti.map((x) => `${x.secondo}s ${x.problema}`).join('; ').slice(0, 220)}. Lo rimonto da solo (giro ${giri + 1} di 3)`, 'warn');
     return false;
   }
   if (m.stato === 'fatto') return true;

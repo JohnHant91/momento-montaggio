@@ -176,45 +176,6 @@ def interruttore(on, p=1.0):
     x = 4 + int(42 * (p if on else 0)); d.ellipse((x, 4, x + 46, 50), fill=(255, 255, 255, 255)); return im
 
 
-GANCIO_TESTO = None  # lo imposta formati.py dal copione (testo esatto del gancio)
-
-
-def gancio_testo(parole, massimo=7):
-    """Il titolo del gancio = la prima frase detta (fino al punto o al punto di domanda), al massimo 7 parole."""
-    out = []
-    for w in parole:
-        out.append(w["testo"].strip())
-        if re.search(r"[.?!]$", w["testo"].strip()) or len(out) >= massimo:
-            break
-    t = " ".join(out).strip()
-    return re.sub(r"[.,;:!]+$", "", t), (parole[len(out) - 1]["t1"] if out else 2.5)
-
-
-def gancio_img(testo, corpo=84):
-    """TITOLO DEL GANCIO (4 dic 2026, il revisore bocciava tutti i reel: "nel primo secondo non si capisce di cosa parla").
-    Due righe in MAIUSCOLO sul petto (sotto il mento, dove sullo sfondo chiaro si legge bene), bianco con contorno blu notte,
-    la parola più lunga in arancio. Il testo viene dal copione (esatto), non da Whisper."""
-    parole_t = testo.upper().split()
-    if not parole_t:
-        return None
-    chiave = max(parole_t, key=lambda x: len(re.sub(r"[^\wÀ-Ü]", "", x)))
-    meta = (len(parole_t) + 1) // 2
-    righe = [parole_t[:meta], parole_t[meta:]] if len(parole_t) > 3 else [parole_t]
-    f = _f(corpo)
-    while max(f.getlength(" ".join(r)) for r in righe) > 1000 and f.size > 44:
-        f = _f(f.size - 4)
-    h = 30 + len(righe) * (f.size + 16)
-    im = Image.new("RGBA", (W, h), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
-    for k, r in enumerate(righe):
-        larg = sum(f.getlength(p) for p in r) + f.getlength(" ") * (len(r) - 1)
-        x = (W - larg) / 2; y = 15 + k * (f.size + 16) + f.size / 2
-        for p in r:
-            col = VERDE if p == chiave else (255, 255, 255, 255)
-            d.text((x, y), p, font=f, fill=col, anchor="lm", stroke_width=7, stroke_fill=(20, 33, 61, 255))
-            x += f.getlength(p + " ")
-    return im
-
-
 def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=lambda *a: None, titolo=None):
     rep = {"violazioni": [], "riepilogo": None}
     totale = float(totale)
@@ -252,14 +213,10 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
             s["impost"] = {"testo": etich[:30], "t_on": s["parole"][min(len(s["parole"]) - 1, 1)]["t0"] + 0.4}
     # SCAMBI per tenere l'attenzione: ogni >= 4 s, su un cambio di scena, grafiche sopra <-> sotto (stacco netto);
     # dentro ogni tratto la persona si avvicina piano (zoom leggero 0,80 -> 0,85)
-    # 4 dic 2026 (revisore: "dal secondo 3 al 47 sempre la stessa inquadratura"): gli stacchi non dipendono più dalle scene,
-    # cadono sulle pause tra le frasi almeno ogni 2,8 s, e comunque su una parola entro 4,5 s
     scambi, ultimo = [0.0], 0.0
-    for i, w in enumerate(parole[1:], 1):
-        prima = parole[i - 1]
-        pausa = re.search(r"[.?!,;:]$", prima["testo"].strip()) or w["t0"] - prima["t1"] > 0.15
-        if (w["t0"] - ultimo >= 2.8 and pausa) or w["t0"] - ultimo >= 4.5:
-            scambi.append(w["t0"]); ultimo = w["t0"]
+    for sc in SCN[1:]:
+        if sc["a"] - ultimo >= 4.0 and (T_FIN_GUESS := None) is None:
+            scambi.append(sc["a"]); ultimo = sc["a"]
     def disposizione(t):
         k = max(i for i, c in enumerate(scambi) if c <= t)
         fine = scambi[k + 1] if k + 1 < len(scambi) else totale
@@ -308,13 +265,6 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
     ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
                            "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-c:v", "libx264", "-preset", "veryfast", "-crf", "15", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", out_muto], stdin=subprocess.PIPE)
     avvisa("vfx", f"tutorial a finestre: {len(SCN)} scene, {len(brs)} riprese")
-    g_txt, g_fine = gancio_testo(parole)
-    if GANCIO_TESTO and len(GANCIO_TESTO.split()) <= 9:
-        g_txt = re.sub(r"[.,;:!]+$", "", re.sub(r",\s*parte\s+\d+$", "", GANCIO_TESTO.strip(), flags=re.I))
-    GANCIO = gancio_img(g_txt) if not brs else None  # con le riprese il titolo lo fa l'apertura a tutto schermo (formati.py)
-    T_GANCIO = min(3.2, max(2.0, float(g_fine) + 0.4))
-    if GANCIO is not None:
-        avvisa("vfx", f"titolo del gancio: \"{g_txt.upper()}\" per {T_GANCIO:.1f} s")
     prec_win = None
     for n in range(int(totale * FPS)):
         t = n / FPS
@@ -325,15 +275,10 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
         # (zoom leggero 1,00 / 1,12 sul viso), le grafiche stanno sul petto sotto il mento
         lay, prog = disposizione(t)
         if T_FIN and t >= T_FIN: lay, prog = "sopra", 0.0
-        # tre inquadrature a rotazione: larga, stretta al centro, stretta di lato (destra/sinistra alternate), stacco netto
-        k_sc = max(i for i, c in enumerate(scambi) if c <= t) if not (T_FIN and t >= T_FIN) else 0
-        tipo = k_sc % 4
-        z = (1.0 if tipo in (0, 2) else (1.2 if tipo == 1 else 1.14)) + 0.03 * prog
-        lato = 0 if tipo != 3 else (70 if (k_sc // 4) % 2 == 0 else -70)
-        if tipo == 2 and k_sc: z = 1.08 + 0.03 * prog  # la "larga" del secondo giro è appena più stretta: mai due fotogrammi uguali
+        z = (1.0 if lay == "sopra" else 1.12) + 0.03 * prog
         if z > 1.001:
             cw_, ch_ = int(W / z), int(H / z)
-            x0 = max(0, min(W - cw_, (W - cw_) // 2 + lato)); y0 = 80  # il mento resta sopra le grafiche
+            x0 = (W - cw_) // 2; y0 = 80  # il mento resta sopra le grafiche
             src = cv2.resize(src[y0:y0 + ch_, x0:x0 + cw_], (W, H), interpolation=cv2.INTER_LANCZOS4)
         frame = Image.fromarray(cv2.cvtColor(src, cv2.COLOR_BGR2RGB)).convert("RGBA")
         globals()["ZONA"] = ZONA_PETTO
@@ -359,17 +304,6 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
             if r:
                 k = max([i for i, w in enumerate(r["parole"]) if w["t0"] <= t] or [0])
                 im = r["imgs"][k]; frame.alpha_composite(im, ((W - im.width) // 2, SUB_Y - 50))
-            ff.stdin.write(frame.convert("RGB").tobytes()); continue
-        if GANCIO is not None and t < T_GANCIO:
-            # GANCIO (primi 2-3 s): titolo grande sul petto, niente altre grafiche, sottotitoli sotto
-            e = t * FPS; q = 1 - (1 - min(1.0, e / 6)) ** 3
-            usc = min(1.0, max(0.0, (T_GANCIO - t) * FPS / 5))
-            s_ = 0.86 + 0.14 * q
-            gi = GANCIO.resize((int(GANCIO.width * s_), int(GANCIO.height * s_)))
-            a_ = min(q, usc)
-            if a_ < 1: gi.putalpha(gi.getchannel("A").point(lambda v: int(v * a_)))
-            frame.alpha_composite(gi, ((W - gi.width) // 2, ZONA_PETTO[1] + 20 + (GANCIO.height - gi.height) // 2))
-            # niente sottotitoli sotto il titolo del gancio: dicono le stesse parole (il revisore lo segnava come testo doppio)
             ff.stdin.write(frame.convert("RGB").tobytes()); continue
         br = in_broll(t)
         sc_ = next((s for s in SCN if s["a"] <= t < s["fine"]), None)

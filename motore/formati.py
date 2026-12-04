@@ -1253,15 +1253,11 @@ class ParoleCinetiche(TalkingHead):
             if cambi:
                 self.avvisa("sottotitoli", f"parole corrette col copione: {cambi}")
         mod = self.motore_stile()
-        if hasattr(mod, "GANCIO_TESTO"):
-            mod.GANCIO_TESTO = str(P.get("titolo_reel") or P.get("gancio_testo") or "").strip() or None
         muto = os.path.join(self.tmp, "cinetiche.mp4")
         if self.NOME == "parole_cinetiche": self.avvisa("vfx", "stile parole cinetiche: parole in maiuscolo, riprese, icone a tema e clip di riepilogo")
         rep_c = mod.render(video, parole, totale, broll, caps, evid, muto, self.tmp, self.avvisa)
-        try:
-            muto = self.apertura(muto, broll, parole, P)
-        except Exception as e:  # l'apertura è un di più: se non riesce il reel resta com'è
-            self.avvisa("vfx", f"apertura col titolo non fatta: {str(e)[:120]}", "warn")
+        # (4 dic 2026) l'apertura a tutto schermo col titolo resta disponibile (self.apertura) ma è SPENTA:
+        # Johnny vuole i reel esattamente come gli stili salvati, niente aggiunte.
         for v in rep_c["violazioni"]:
             self.report.append("controllo grafiche: " + v)
         ass = os.path.join(self.tmp, "vuoto.ass")
