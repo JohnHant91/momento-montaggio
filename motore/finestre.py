@@ -32,7 +32,7 @@ def tessera_linea(nome, etichetta, check=1.0):
     d.rounded_rectangle((0, 22, T - 1, 22 + T - 1), 26, fill=(30, 33, 40, 240), outline=(70, 76, 90, 255), width=2)
     ic = Image.open(os.path.join(_LIN, nome + ".png")).convert("RGBA").resize((92, 92))
     im.alpha_composite(ic, ((T - 92) // 2, 22 + 34))
-    f = _f(26); s = etichetta[:12].capitalize()
+    f = _f(26); s = re.sub(r"^(?:l|un|dell|all|d)'", "", str(etichetta), flags=re.I).strip("?!.,")[:14].capitalize()
     while f.getlength(s) > T - 20 and f.size > 16: f = _f(f.size - 2)
     d.text((T // 2, 22 + T - 34), s, font=f, fill=(230, 232, 238, 255), anchor="mm")
     if check > 0:
@@ -283,7 +283,7 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
     for k, sc in enumerate(SCN):
         t_ = sc["tessere"]
         conta = bool(t_)  # 4 dic: le icone ora sono tutte a tema, quindi una basta; un cambio visivo ogni ~4 s
-        if not conta or sc["a"] - ultima < 4.0:
+        if not conta or sc["a"] - ultima < 3.0:
             sc["tessere"] = []
         else:
             ultima = sc["a"]
@@ -370,7 +370,7 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
         rep["riepilogo"] = round(T_FIN, 2)
         testo = " ".join(w["testo"] for w in parole).lower()
         m = None
-        for src_ in (str(GANCIO_TESTO or "") + " " + str(titolo or ""), testo):  # "3 movimenti da film" > "i tre da provare"
+        for src_ in (str(GANCIO_TESTO or "") + " " + str(titolo or ""),) if not PASSI else (str(GANCIO_TESTO or "") + " " + str(titolo or ""), testo):  # "3 movimenti da film" > "i tre da provare"
             for m_ in re.finditer(r"\b(due|tre|quattro|cinque|\d)\s+([a-zàèéìòù']+)", src_.lower()):
                 if m_.group(2) not in K.VUOTE and len(m_.group(2)) >= 4: m = m_; break
             if m: break
@@ -449,7 +449,7 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
         if GANCIO is not None and t < T_GANCIO:
             # GANCIO (primi 2-3 s): titolo grande sul petto, niente altre grafiche, sottotitoli sotto
             e = t * FPS; q = 1 - (1 - min(1.0, e / 6)) ** 3
-            usc = min(1.0, max(0.0, (T_GANCIO - t) * FPS / 5))
+            usc = 1.0  # uscita a taglio: niente titolo mezzo trasparente
             s_ = 0.86 + 0.14 * q
             gi = GANCIO.resize((int(GANCIO.width * s_), int(GANCIO.height * s_)))
             a_ = min(q, usc)
@@ -512,7 +512,7 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
         elif sc_ and sc_["tessere"]:
             tot = len(sc_["tessere"]); sp = 230
             x0c = W // 2 - (sp * (tot - 1)) // 2
-            uscita = min(1.0, (sc_["fine"] - t) * FPS / 5)
+            uscita = min(1.0, (sc_["fine"] - t) * FPS / 2)
             cyc = (ZONA[1] + ZONA[3]) // 2 - 30
             for k, x in enumerate([x for x in sc_["tessere"] if x["t"] <= t]):
                 e = (t - x["t"]) * FPS

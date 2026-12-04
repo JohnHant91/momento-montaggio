@@ -84,11 +84,36 @@
     {
      "icona": "temperature",
      "parole": [
+      "caldo",
+      "calda",
+      "riscaldam",
       "temperatur",
       "gradi"
      ],
      "cinetico": "icone/drone/temperature_cinetico.jpg",
      "classico": "icone/drone/temperature_classico.jpg"
+    },
+    {
+     "icona": "droplet",
+     "parole": [
+      "condensa",
+      "umidità",
+      "appannat",
+      "goccia",
+      "gocce",
+      "bagnat"
+     ],
+     "cinetico": "icone/drone/droplet_cinetico.jpg",
+     "classico": "icone/drone/droplet_classico.jpg"
+    },
+    {
+     "icona": "window",
+     "parole": [
+      "vetro",
+      "finestra"
+     ],
+     "cinetico": "icone/drone/window_cinetico.jpg",
+     "classico": "icone/drone/window_classico.jpg"
     },
     {
      "icona": "satellite",
@@ -373,8 +398,7 @@
      "parole": [
       "bilanciam",
       "bianco",
-      "tonalit",
-      "caldo"
+      "tonalit"
      ],
      "cinetico": "icone/foto/palette_cinetico.jpg",
      "classico": "icone/foto/palette_classico.jpg"
@@ -1019,16 +1043,6 @@
      ],
      "cinetico": "icone/discorso/brand-tiktok_cinetico.jpg",
      "classico": "icone/discorso/brand-tiktok_classico.jpg"
-    },
-    {
-     "icona": "help",
-     "parole": [
-      "domanda",
-      "domande",
-      "perché"
-     ],
-     "cinetico": "icone/discorso/help_cinetico.jpg",
-     "classico": "icone/discorso/help_classico.jpg"
     },
     {
      "icona": "clock",

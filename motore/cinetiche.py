@@ -248,8 +248,9 @@ def _render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=
         GI = _F.gancio_img(_F.titolo_corto(GANCIO_TESTO), 112)  # grande: il revisore lo voleva più grosso nel cinetico
         fine_g = next((w["t1"] for w in parole if re.search(r"[.?!]$", w["testo"].strip())), 2.6)
         T_G = min(3.6, max(3.0, float(fine_g) + 0.3))
-        B = [b for b in B if b["parole"][0]["a"] >= T_G - 0.05] or B
-        if B and 0 < B[0]["parole"][0]["a"] - T_G < 1.2: T_G = B[0]["parole"][0]["a"]  # nessun buco tra titolo e prima frase
+        # sotto il titolo niente blocchi; un blocco che finisce dopo il titolo resta e parte quando il titolo esce (niente buco)
+        B = [b for b in B if b["parole"][-1]["b"] > T_G + 0.3] or B
+        if B and 0 < B[0]["parole"][0]["a"] - T_G < 1.2: T_G = B[0]["parole"][0]["a"]
         avvisa("vfx", f"titolo del gancio: \"{GANCIO_TESTO.upper()}\" per {T_G:.1f} s")
     for i, b in enumerate(B):
         nxt = B[i + 1]["parole"][0]["a"] if i + 1 < len(B) else totale
@@ -258,6 +259,7 @@ def _render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=
         b["fine"] = min(totale, nxt) if i + 1 < len(B) and nxt - b["parole"][-1]["b"] <= 2.5 else min(totale, b["parole"][-1]["b"] + 1.2, nxt - 1.0 / FPS if i + 1 < len(B) else totale)
         b["colore"] = "arancio" if (i % 2 == 0 or any(p["big"] and re.match(r"(salv|segu|scriv|comment)", p["w"]) for p in b["parole"])) else "blu"
         b["alline"] = "sx" if i % 2 == 0 else "dx"
+        if GI is not None and b["a"] < T_G: b["a"] = T_G
     brs = [dict(x) for x in broll]
     in_broll = lambda t: next((x for x in brs if x["da"] <= t < x["a"]), None)
 
