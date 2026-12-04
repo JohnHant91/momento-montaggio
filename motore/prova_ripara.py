@@ -22,3 +22,4 @@ for mod in (finestre, cinetiche, lista, studio):
     assert os.path.getsize(o) > 10000, mod.__name__
     print("ok", mod.__name__)
 print("tutto ok")
+# prova del meccanico 1796380389
