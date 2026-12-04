@@ -1310,6 +1310,9 @@ class ParoleCinetiche(TalkingHead):
         rep["formato"] = self.NOME
         rep["cinetiche"] = {k: rep_c.get(k) for k in ("blocchi", "icone", "riepilogo")}
         rep["stacchi"] = rep_c.get("stacchi") or []  # al revisore: i fotogrammi campionati non sempre mostrano gli stacchi
+        rep["passi"] = rep_c.get("passi") or []
+        rep["icone_mostrate"] = [f"{w}@{t}" for w, t in (rep_c.get("icone") or [])]
+        rep["parlato_fine"] = round(max([float(w["t1"]) for w in parole] or [0]), 1)
         if rep_c["violazioni"]:
             rep.setdefault("problemi", []).extend(rep_c["violazioni"][:3])
         self.avvisa("revisore", f"controllo: {rep['durata']}s · stile {self.NOME}" + (" · riepilogo finale" if rep_c.get("riepilogo") else "") + (" · ⚠ " + "; ".join(rep["problemi"]) if rep.get("problemi") else " · tutto ok"))

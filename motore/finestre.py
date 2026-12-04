@@ -290,6 +290,7 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
             sc["tessere"] = []
         else:
             ultima = sc["a"]
+    rep["icone"] = [(x["lab"], round(x["t"], 1)) for sc in SCN for x in sc["tessere"] if x.get("nome")]
     # finestre "impostazione": frasi all'imperativo (vola dopo l'alba, un comando alla volta...) senza ripresa -> interruttore che si accende
     for s in SCN:
         testi = [K.pulisci(w["testo"]) for w in s["parole"]]
@@ -356,6 +357,20 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
         rep["passi"] = [p_["nome"] for p_ in PASSI]
     else:
         PASSI = []
+    # NUMERI DETTI (4 dic, revisore: "1/60 e 1/120 spiegati solo a parole"): il valore grande in arancio sul petto per 2 s
+    FRAZ = {"sessantesimo": "1/60", "centoventesimo": "1/120", "cinquantesimo": "1/50", "centesimo": "1/100", "duecentocinquantesimo": "1/250",
+            "cinquecentesimo": "1/500", "millesimo": "1/1000", "trentesimo": "1/30", "venticinquesimo": "1/25"}
+    UNITA = r"^(fps|grammi|g|metri|m|mm|km|iso|k|euro|€|secondi|minuti|gradi|%|mah|mbps|gb|tb|ore)$"
+    NUMERI_D = []
+    for i, w in enumerate(parole):
+        p = K.pulisci(w["testo"]).strip(".,:;!?")
+        val = FRAZ.get(p)
+        if not val and re.match(r"^\d+([.,/]\d+)?$", p) and i + 1 < len(parole) and re.match(UNITA, K.pulisci(parole[i + 1]["testo"]).strip(".,:;!?")):
+            val = p + " " + K.pulisci(parole[i + 1]["testo"]).strip(".,:;!?").upper()
+        if not val and re.match(r"^\d+/\d+$", p): val = p
+        if val and not any(abs(w["t0"] - n["da"]) < 2.5 for n in NUMERI_D):
+            NUMERI_D.append({"val": val, "da": w["t0"], "a": min(totale, w["t0"] + 2.2)})
+    rep["numeri"] = [n["val"] for n in NUMERI_D]
     caps = [c for c in capitoli if c.get("titolo")][:4]
     if len(caps) < 2 and PASSI:
         caps = [{"titolo": p_["nome"].capitalize(), "_icona": p_["ic"] or "check"} for p_ in PASSI][:4]
@@ -502,6 +517,16 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
             k = min(1.0, max(0.0, (t - (ip["t_on"] - 0.6)) / 0.6)); k = 1 - (1 - k) ** 3
             cx = int(wx + fw - 60 + 160 * (1 - k)); cy = int(wy + 140 + 180 * (1 - k))
             if t >= ip["t_on"] - 0.8: frame.alpha_composite(CUR, (cx, cy))
+        elif any(n["da"] <= t < n["a"] for n in NUMERI_D):
+            n = next(n for n in NUMERI_D if n["da"] <= t < n["a"])
+            e = (t - n["da"]) * FPS; q = 1 - (1 - min(1.0, e / 5)) ** 3
+            fN = _f(120); tw = int(fN.getlength(n["val"])) + 120
+            card = Image.new("RGBA", (tw, 190), (0, 0, 0, 0)); dN = ImageDraw.Draw(card)
+            dN.rounded_rectangle((0, 0, tw - 1, 189), 34, fill=(20, 33, 61, 235), outline=VERDE, width=4)
+            dN.text((tw // 2, 95), n["val"], font=fN, fill=VERDE, anchor="mm")
+            s_ = 0.8 + 0.2 * q; card = card.resize((int(card.width * s_), int(card.height * s_)))
+            if q < 1: card.putalpha(card.getchannel("A").point(lambda v: int(v * (0.35 + 0.65 * q))))
+            frame.alpha_composite(card, ((W - card.width) // 2, (ZONA[1] + ZONA[3]) // 2 - 30 - card.height // 2))
         elif any(p_["da"] <= t < p_["a"] for p_ in PASSI):
             p_ = next(p_ for p_ in PASSI if p_["da"] <= t < p_["a"])
             e = (t - p_["da"]) * FPS; q = 1 - (1 - min(1.0, e / 6)) ** 3
