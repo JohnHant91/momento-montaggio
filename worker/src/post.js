@@ -657,7 +657,11 @@ export async function apiPost(req, env, p, m, json) {
     await run(env, 'UPDATE post_lavori SET contenuti=?, aggiornato=? WHERE id=?', JSON.stringify(Ct), ora(), P.id);
     const ok = fatti.filter((f) => f.quando);
     if (d.subito && ok.length) await Promise.race([instagram(env, 'POST', '/esegui').catch(__att(() => {})), new Promise((r) => setTimeout(r, 25000))]); // parte adesso, senza aspettare il giro dei 5 minuti
-    if (ok.length) await log(env, null, 'social', `📲 ${ok.length} ${ok.length === 1 ? 'carosello programmato' : 'caroselli programmati'} su Instagram: ${ok.map((f) => `#${f.n} ${f.quando.slice(0, 16).replace('T', ' ')}`).join(', ')}`);
+    if (ok.length) { // il nome giusto per ogni contenuto: post singolo o carosello, più le storie che escono con lui
+      const tipoDi = (n) => { const x = (Ct.post || []).find((y) => y.n === n); return ((J(P.canva, {}).post || []).find((c) => c.n === n)?.png || []).filter((u, k) => k < 100).length > 1 || x?.tipo === 'carosello' ? 'carosello' : 'post'; };
+      const nSto = (Ct.post || []).filter((y) => ok.some((f) => f.n === y.n)).reduce((a, y) => a + (y.ig_storie || []).length, 0);
+      await log(env, null, 'social', `📲 programmato su Instagram: ${ok.map((f) => `${tipoDi(f.n)} #${f.n} ${f.quando.slice(0, 16).replace('T', ' ')}`).join(', ')}${nSto ? ` + ${nSto} storie` : ''}`);
+    }
     return json({ ok: ok.length > 0, fatti });
   }
   if (m === 'POST' && mm[2] === 'riprova') { await run(env, "UPDATE post_lavori SET stato='in_corso', fase=CASE WHEN fase IN ('canva','fatto') AND contenuti IS NOT NULL THEN 'impagina' ELSE fase END, canva=CASE WHEN fase IN ('canva','fatto','impagina') THEN NULL ELSE canva END, errore=NULL, tentativi=0, blocco_fino=NULL, aggiornato=? WHERE id=?", ora(), P.id); return json({ ok: true }); }
