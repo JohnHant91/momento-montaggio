@@ -1546,7 +1546,9 @@ async function lavora(env, cfg, L, scadenza) {
     cfg = chi(cfg, { area: 'reel', lavoro_id: L.id, agente: { piano: 'direttore', ricerca: 'scout_yt', riferimenti: 'occhi', clip: 'analista', scheda: 'regista', regia: 'regista', montaggio: 'editor' }[L.fase] || 'regia' });
     // reel montati da HeyGen (4 dic 2026): niente fasi dell'agenzia, il Video Agent fa tutto e il reel va in Approvazioni
     if (J(L.stile, null)?.heygen && L.fase !== 'fatto') {
-      if (!(await H.faseHeygen(env, cfg, L))) return 'attesa';
+      const e = await H.faseHeygen(env, cfg, L);
+      if (e === 'crediti') return 'crediti';
+      if (!e) return 'attesa';
       await run(env, "UPDATE lavori SET fase='fatto', stato='pronto', tentativi=0, errore=NULL, aggiornato=? WHERE id=?", ora(), L.id);
       return;
     }
@@ -1586,7 +1588,7 @@ export async function avanza(env) {
       try {
         const esito = await lavora(env, cfg, L, inizio + BUDGET_MS);
         // in attesa (es. del motore GitHub): lo rimetto in fila tra un minuto, senza contarlo come tentativo
-        if (esito === 'cancellato') continue;
+        if (esito === 'cancellato' || esito === 'crediti') continue; // crediti HeyGen finiti: il blocco fino al rinnovo l'ha già messo la fase
         if (esito === 'attesa') await run(env, 'UPDATE lavori SET blocco_fino=?, tentativi=0 WHERE id=?', new Date(Date.now() + 50e3).toISOString(), L.id);
         else await run(env, 'UPDATE lavori SET blocco_fino=NULL WHERE id=?', L.id);
       } catch (e) {

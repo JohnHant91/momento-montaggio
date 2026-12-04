@@ -33,7 +33,26 @@ async function hg(cfg, metodo, percorso, corpo) {
 }
 
 // true = reel pronto (montaggio fatto); false = ancora in lavorazione su HeyGen
+// crediti HeyGen finiti: il reel aspetta il rinnovo del piano (il 19 del mese, o HEYGEN_RINNOVO) e riparte da solo
+function rinnovo(cfg) {
+  if (cfg.HEYGEN_RINNOVO) return new Date(cfg.HEYGEN_RINNOVO).toISOString();
+  const d = new Date(); const r = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + (d.getUTCDate() >= 19 ? 1 : 0), 19, 6));
+  return r.toISOString();
+}
+const senzaCrediti = (e) => /402|credit|insufficient/i.test(String(e?.message || e));
+
 export async function faseHeygen(env, cfg, L) {
+  try { return await _faseHeygen(env, cfg, L); } catch (e) {
+    if (!senzaCrediti(e)) throw e;
+    const m = J(L.montaggio, null) || {}; m.heygen = {}; m.stato = 'heygen';
+    const quando = rinnovo(cfg);
+    await run(env, 'UPDATE lavori SET montaggio=?, blocco_fino=?, aggiornato=? WHERE id=?', JSON.stringify(m), quando, ora(), L.id);
+    await log(env, L.id, 'editor', `⏸️ crediti HeyGen finiti: il reel riparte da solo il ${quando.slice(0, 10)} col rinnovo del piano`, 'warn');
+    return 'crediti';
+  }
+}
+
+async function _faseHeygen(env, cfg, L) {
   const m = J(L.montaggio, null) || {};
   const h = m.heygen || {};
   const salva = () => run(env, 'UPDATE lavori SET montaggio=?, aggiornato=? WHERE id=?', JSON.stringify(m), ora(), L.id);
