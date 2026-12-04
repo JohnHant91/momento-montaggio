@@ -1253,6 +1253,8 @@ class ParoleCinetiche(TalkingHead):
             if cambi:
                 self.avvisa("sottotitoli", f"parole corrette col copione: {cambi}")
         mod = self.motore_stile()
+        if hasattr(mod, "GANCIO_TESTO"):
+            mod.GANCIO_TESTO = str(P.get("titolo_reel") or P.get("gancio_testo") or "").strip() or None
         muto = os.path.join(self.tmp, "cinetiche.mp4")
         if self.NOME == "parole_cinetiche": self.avvisa("vfx", "stile parole cinetiche: parole in maiuscolo, riprese, icone a tema e clip di riepilogo")
         rep_c = mod.render(video, parole, totale, broll, caps, evid, muto, self.tmp, self.avvisa)

@@ -1443,7 +1443,7 @@ async function revisione(env, cfg, L, m) {
   // testa") e dava 3-5 a tutti. Ora sa quale stile ha scelto Johnny e giudica solo rispetto a quello.
   const stR = J(L.stile, null)?.avatar ? (J(L.stile, null)?.montaggio || 'classico') : null;
   const DESCR_STILI = {
-    classico: 'STILE CLASSICO: Johnny a tutto schermo; riquadri scuri con icone a linee e finestre stile app sul petto quando elenca o spiega i passaggi; riprese in un telefono o in una finestra; sottotitoli in maiuscolo in basso con la parola detta in arancio; stacchi netti tra inquadratura larga e stretta; riepilogo finale con le spunte. NON ci sono titoli dietro la testa né parole giganti.',
+    classico: 'STILE CLASSICO: Johnny a tutto schermo; titolo del reel in maiuscolo sul petto nei primi 2-3 secondi; riquadri scuri con icone a linee e finestre stile app sul petto quando elenca o spiega i passaggi; riprese in un telefono o in una finestra; sottotitoli in maiuscolo in basso con la parola detta in arancio; stacchi netti tra inquadratura larga e stretta; riepilogo finale con le spunte. NON ci sono titoli dietro la testa né parole giganti.',
     cinetico: 'STILE CINETICO: Johnny a tutto schermo con parole grandi in maiuscolo che entrano a blocchi sopra/sotto di lui, icone a tema sulle parole chiave, riprese a tutto schermo dove il discorso mostra qualcosa, clip di riepilogo finale.',
     lista: 'STILE LISTA: titolo in alto con i numeri in arancio, elenco numerato a destra con la voce in corso in arancio, scheda a forma di telefono sul petto con la ripresa della voce.',
     studio: 'STILE STUDIO: sfondo blu a grana, titolo col pallino arancio, finestra scura che scrive il parlato o mostra la ripresa, Johnny nel riquadro sotto.',

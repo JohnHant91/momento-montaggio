@@ -107,16 +107,29 @@ def blocchi_da_parole(parole, evid):
             out.append(cur); cur = []
     if cur: out.append(cur)
     B = []
-    for par in out:
+    coda = list(out)
+    while coda:
+        par = coda.pop(0)
         cand = [w for w in par if pulisci(w["testo"]).strip("?") not in VUOTE]
         ev = [w for w in par if pulisci(w["testo"]).strip("?") in evid]
         cta = [w for w in par if re.match(r"(salv|segu|scriv|comment|condivid)", pulisci(w["testo"]))]
         piene = [w for w in cand if len(re.sub(r"[^a-zàèéìòù]", "", pulisci(w["testo"]))) >= 3]
         # la parola grande: evidenziata dal Regista > invito (salvalo, seguimi...) > l'ULTIMA parola piena del blocco
         # (in italiano la parola che conta chiude la frase, e cosi la riga piccola si legge prima, nell'ordine giusto)
-        big = (ev or cta or piene[-1:] or cand[-1:] or par[-1:])[-1]
+        lunghe = [w for w in piene if len(re.sub(r"[^a-zàèéìòù]", "", pulisci(w["testo"]))) >= 5]
+        ultima_piena = [par[-1]] if piene and par[-1] is piene[-1] else []  # la parola che chiude la frase vince
+        big = (ev or cta or ultima_piena or lunghe[-1:] or piene[-1:] or cand[-1:] or par[-1:])[-1]
         if len(par) == 1 and e_numero(par[0]):
             big = par[0]
+        # la parola grande chiude sempre il blocco: se sta in mezzo, il blocco si spezza dopo di lei
+        # (4 dic 2026: "PERCHÉ LE TUE DI / FOTO" si leggeva nell'ordine sbagliato)
+        k_big = par.index(big)
+        if k_big < len(par) - 1:
+            resto = par[k_big + 1:]; par = par[:k_big + 1]
+            if coda and len(resto) + len(coda[0]) <= 6 and coda[0] and not e_numero(coda[0][0]) and not re.search(r"[.?!]$", resto[-1]["testo"].strip()):
+                coda[0] = resto + coda[0]  # le parole rimaste si attaccano al blocco dopo, mai da sole
+            else:
+                coda.insert(0, resto)
         B.append({"parole": [{"w": pulisci(w["testo"]) if w is not big else re.sub(r"[.,;:!]+$", "", w["testo"].strip()).lower(),
                               "a": w["t0"], "b": w["t1"], "big": w is big} for w in par]})
     return B
@@ -136,6 +149,10 @@ def testo_img(s, size, colore=None):
     if colore:
         m = Image.new("L", (w, h), 0); ImageDraw.Draw(m).text((12 - l, 12 - t), s, font=f, fill=255)
         im = gradiente(w, h, *GRAD[colore]).convert("RGBA"); im.putalpha(m)
+        # contorno blu notte sotto la parola colorata: sulla maglia chiara si leggeva poco (revisore, 4 dic 2026)
+        bordo = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        ImageDraw.Draw(bordo).text((12 - l, 12 - t), s, font=f, fill=(20, 33, 61, 255), stroke_width=max(3, size // 28), stroke_fill=(20, 33, 61, 255))
+        bordo.alpha_composite(im); im = bordo; m = im.getchannel("A")
     else:
         im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         ImageDraw.Draw(im).text((12 - l, 12 - t), s, font=f, fill=BIANCO + (255,), stroke_width=4, stroke_fill=(20, 33, 61, 255))
