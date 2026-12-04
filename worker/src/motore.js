@@ -82,6 +82,14 @@ export async function motoreApi(req, env, url) {
       const cifrato = await crypto.subtle.encrypt({ name: 'AES-CBC', iv: bin(c.iv) }, chiave, img);
       return new Response(cifrato, { headers: { 'content-type': 'application/octet-stream' } });
     }
+    // ALLENAMENTO DEL MONTATORE (4 dic 2026): il piano di un reel, per rimontarlo su GitHub senza toccare il lavoro e senza spendere API
+    if (p.endsWith('/piano')) {
+      const id = Number(new URL(req.url).searchParams.get('id')) || 0;
+      const L = await one(env, 'SELECT id, montaggio FROM lavori WHERE id=?', id);
+      const piano = J(L?.montaggio, {})?.piano;
+      if (!piano) return json({ errore: 'non trovato' }, 404);
+      return json({ id, tipo: 'montaggio', pass: '', piano: await firmaSorgenti(env, new URL(req.url).origin, piano) });
+    }
     // il reel finito (a pezzi da 20 MB nel KV), per controllarlo cifrato dallo studio
     if (p.endsWith('/reel')) {
       const id = Number(new URL(req.url).searchParams.get('id')) || 0;
