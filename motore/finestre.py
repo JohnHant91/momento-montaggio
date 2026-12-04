@@ -176,6 +176,9 @@ def interruttore(on, p=1.0):
     x = 4 + int(42 * (p if on else 0)); d.ellipse((x, 4, x + 46, 50), fill=(255, 255, 255, 255)); return im
 
 
+GANCIO_TESTO = None  # lo imposta formati.py dal copione (testo esatto del gancio)
+
+
 def gancio_testo(parole, massimo=7):
     """Il titolo del gancio = la prima frase detta (fino al punto o al punto di domanda), al massimo 7 parole."""
     out = []
@@ -189,7 +192,8 @@ def gancio_testo(parole, massimo=7):
 
 def gancio_img(testo):
     """TITOLO DEL GANCIO (4 dic 2026, il revisore bocciava tutti i reel: "nel primo secondo non si capisce di cosa parla").
-    Due righe in MAIUSCOLO sulla fronte/capelli (sopra gli occhi), bianco con contorno blu notte, la parola più lunga in arancio."""
+    Due righe in MAIUSCOLO sul petto (sotto il mento, dove sullo sfondo chiaro si legge bene), bianco con contorno blu notte,
+    la parola più lunga in arancio. Il testo viene dal copione (esatto), non da Whisper."""
     parole_t = testo.upper().split()
     if not parole_t:
         return None
@@ -301,6 +305,8 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
                            "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-c:v", "libx264", "-preset", "veryfast", "-crf", "15", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", out_muto], stdin=subprocess.PIPE)
     avvisa("vfx", f"tutorial a finestre: {len(SCN)} scene, {len(brs)} riprese")
     g_txt, g_fine = gancio_testo(parole)
+    if GANCIO_TESTO and len(GANCIO_TESTO.split()) <= 9:
+        g_txt = re.sub(r"[.,;:!]+$", "", GANCIO_TESTO.strip())
     GANCIO = gancio_img(g_txt)
     T_GANCIO = min(3.2, max(2.0, float(g_fine) + 0.4))
     if GANCIO is not None:
@@ -340,6 +346,20 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
             if p_ >= 1: d0.polygon([(xb + 14, yl), (xb - 10, yl - 14), (xb - 10, yl + 14)], fill=VERDE)
             if CTA is not None and t >= cta_w[0]["t0"]:
                 frame.alpha_composite(CTA, ((W - CTA.width) - 70, ZONA_PETTO[1] - 40))
+            r = next((r for r in righe if r["a"] <= t < r["b"]), None)
+            if r:
+                k = max([i for i, w in enumerate(r["parole"]) if w["t0"] <= t] or [0])
+                im = r["imgs"][k]; frame.alpha_composite(im, ((W - im.width) // 2, SUB_Y - 50))
+            ff.stdin.write(frame.convert("RGB").tobytes()); continue
+        if GANCIO is not None and t < T_GANCIO:
+            # GANCIO (primi 2-3 s): titolo grande sul petto, niente altre grafiche, sottotitoli sotto
+            e = t * FPS; q = 1 - (1 - min(1.0, e / 6)) ** 3
+            usc = min(1.0, max(0.0, (T_GANCIO - t) * FPS / 5))
+            s_ = 0.86 + 0.14 * q
+            gi = GANCIO.resize((int(GANCIO.width * s_), int(GANCIO.height * s_)))
+            a_ = min(q, usc)
+            if a_ < 1: gi.putalpha(gi.getchannel("A").point(lambda v: int(v * a_)))
+            frame.alpha_composite(gi, ((W - gi.width) // 2, ZONA_PETTO[1] + 20 + (GANCIO.height - gi.height) // 2))
             r = next((r for r in righe if r["a"] <= t < r["b"]), None)
             if r:
                 k = max([i for i, w in enumerate(r["parole"]) if w["t0"] <= t] or [0])
@@ -413,14 +433,6 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
                 col = (255, 107, 26, int(255 * op))
                 d0.line((xa, yl, xe, yl), fill=col, width=6)
                 if p_ >= 1: d0.polygon([(xb + 14, yl), (xb - 10, yl - 14), (xb - 10, yl + 14)], fill=col)
-        if GANCIO is not None and t < T_GANCIO:
-            e = t * FPS; q = 1 - (1 - min(1.0, e / 6)) ** 3
-            usc = min(1.0, max(0.0, (T_GANCIO - t) * FPS / 5))
-            s_ = 0.86 + 0.14 * q
-            gi = GANCIO.resize((int(GANCIO.width * s_), int(GANCIO.height * s_)))
-            a_ = min(q, usc)
-            if a_ < 1: gi.putalpha(gi.getchannel("A").point(lambda v: int(v * a_)))
-            frame.alpha_composite(gi, ((W - gi.width) // 2, 60 + (GANCIO.height - gi.height) // 2))
         r = next((r for r in righe if r["a"] <= t < r["b"]), None)
         if r:
             k = max([i for i, w in enumerate(r["parole"]) if w["t0"] <= t] or [0])

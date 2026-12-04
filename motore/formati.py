@@ -1169,6 +1169,41 @@ class ParoleDietro(SplitGrafico):
 
 
 
+def allinea_al_copione(parole, copione):
+    """Le parole di Whisper con il testo ESATTO del copione: i tempi restano quelli misurati, il testo diventa quello giusto.
+    Dove Whisper ha sbagliato (parole diverse o spezzate), i tempi del tratto si dividono tra le parole del copione."""
+    import difflib
+    toks = copione.split()
+    if not parole or not toks:
+        return parole, 0
+    nz = lambda x: re.sub(r"[^a-z0-9àèéìòù]", "", x.lower())
+    a = [nz(w["testo"]) for w in parole]; b = [nz(t) for t in toks]
+    sm = difflib.SequenceMatcher(None, a, b, autojunk=False)
+    if sm.ratio() < 0.6:
+        return parole, 0  # copione e parlato troppo diversi: non tocco niente
+    out, cambi = [], 0
+    for op, i1, i2, j1, j2 in sm.get_opcodes():
+        if op == "equal":
+            for k in range(i2 - i1):
+                out.append(dict(parole[i1 + k], testo=toks[j1 + k]))
+        elif op in ("replace", "insert") and j2 > j1:
+            if i2 > i1:
+                t0, t1 = parole[i1]["t0"], parole[i2 - 1]["t1"]
+            else:
+                t0 = out[-1]["t1"] if out else (parole[i1]["t0"] if i1 < len(parole) else parole[-1]["t1"])
+                t1 = parole[i1]["t0"] if i1 < len(parole) else t0 + 0.25 * (j2 - j1)
+                t1 = max(t1, t0 + 0.12 * (j2 - j1))
+            n = j2 - j1; pesi = [max(1, len(toks[j])) for j in range(j1, j2)]; tot = float(sum(pesi)); acc = t0
+            for k, j in enumerate(range(j1, j2)):
+                d = (t1 - t0) * pesi[k] / tot
+                out.append({"testo": toks[j], "t0": acc, "t1": acc + d}); acc += d
+            cambi += max(n, i2 - i1)
+        # "delete": parole sentite da Whisper che nel copione non ci sono -> si tolgono
+        elif op == "delete":
+            cambi += i2 - i1
+    return out, cambi
+
+
 class ParoleCinetiche(TalkingHead):
     FLASH_SUI_TAGLI = False  # niente lampo bianco sui tagli: Johnny non lo vuole (cinetico e classico)
     """STILE APPROVATO N.1 (Johnny, 3 dic 2026): parole cinetiche in maiuscolo sopra di lui a tutto schermo, riprese a tutto
@@ -1205,9 +1240,16 @@ class ParoleCinetiche(TalkingHead):
             if c["titolo"].lower() not in visti:
                 visti.add(c["titolo"].lower()); caps.append(c)
         parole = [{"testo": w["testo"], "t0": w["t0"], "t1": w["t1"]} for w in tutte]
+        if P.get("testo_detto"):  # il copione vero corregge le parole sbagliate di Whisper ("REVI AL COLDRONE" -> "REVEAL COL DRONE")
+            parole, cambi = allinea_al_copione(parole, str(P["testo_detto"]))
+            if cambi:
+                self.avvisa("sottotitoli", f"parole corrette col copione: {cambi}")
+        mod = self.motore_stile()
+        if hasattr(mod, "GANCIO_TESTO"):
+            mod.GANCIO_TESTO = str(P.get("gancio") or "").strip() or None
         muto = os.path.join(self.tmp, "cinetiche.mp4")
         if self.NOME == "parole_cinetiche": self.avvisa("vfx", "stile parole cinetiche: parole in maiuscolo, riprese, icone a tema e clip di riepilogo")
-        rep_c = self.motore_stile().render(video, parole, totale, broll, caps, evid, muto, self.tmp, self.avvisa)
+        rep_c = mod.render(video, parole, totale, broll, caps, evid, muto, self.tmp, self.avvisa)
         for v in rep_c["violazioni"]:
             self.report.append("controllo grafiche: " + v)
         ass = os.path.join(self.tmp, "vuoto.ass")
