@@ -360,10 +360,7 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
             a_ = min(q, usc)
             if a_ < 1: gi.putalpha(gi.getchannel("A").point(lambda v: int(v * a_)))
             frame.alpha_composite(gi, ((W - gi.width) // 2, ZONA_PETTO[1] + 20 + (GANCIO.height - gi.height) // 2))
-            r = next((r for r in righe if r["a"] <= t < r["b"]), None)
-            if r:
-                k = max([i for i, w in enumerate(r["parole"]) if w["t0"] <= t] or [0])
-                im = r["imgs"][k]; frame.alpha_composite(im, ((W - im.width) // 2, SUB_Y - 50))
+            # niente sottotitoli sotto il titolo del gancio: dicono le stesse parole (il revisore lo segnava come testo doppio)
             ff.stdin.write(frame.convert("RGB").tobytes()); continue
         br = in_broll(t)
         sc_ = next((s for s in SCN if s["a"] <= t < s["fine"]), None)

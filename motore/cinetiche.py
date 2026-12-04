@@ -62,8 +62,13 @@ class Volti:
                     self.f = f
         except Exception:
             self.f = None
-        if self.f is None and hasattr(cv2, "CascadeClassifier"):
-            cc = cv2.CascadeClassifier(os.path.join(cv2.data.haarcascades, "haarcascade_frontalface_default.xml"))
+        cc = None
+        if self.f is None and hasattr(cv2, "CascadeClassifier") and hasattr(cv2, "data"):
+            try:
+                cc = cv2.CascadeClassifier(os.path.join(cv2.data.haarcascades, "haarcascade_frontalface_default.xml"))
+            except Exception:
+                cc = None
+        if self.f is None and cc is not None and not cc.empty():
             def f(img):
                 g = cv2.cvtColor(cv2.resize(img, (W // 3, H // 3)), cv2.COLOR_BGR2GRAY)
                 r = cc.detectMultiScale(g, 1.15, 5, minSize=(60, 60))
@@ -102,16 +107,29 @@ def blocchi_da_parole(parole, evid):
             out.append(cur); cur = []
     if cur: out.append(cur)
     B = []
-    for par in out:
+    coda = list(out)
+    while coda:
+        par = coda.pop(0)
         cand = [w for w in par if pulisci(w["testo"]).strip("?") not in VUOTE]
         ev = [w for w in par if pulisci(w["testo"]).strip("?") in evid]
         cta = [w for w in par if re.match(r"(salv|segu|scriv|comment|condivid)", pulisci(w["testo"]))]
         piene = [w for w in cand if len(re.sub(r"[^a-zàèéìòù]", "", pulisci(w["testo"]))) >= 3]
         # la parola grande: evidenziata dal Regista > invito (salvalo, seguimi...) > l'ULTIMA parola piena del blocco
         # (in italiano la parola che conta chiude la frase, e cosi la riga piccola si legge prima, nell'ordine giusto)
-        big = (ev or cta or piene[-1:] or cand[-1:] or par[-1:])[-1]
+        lunghe = [w for w in piene if len(re.sub(r"[^a-zàèéìòù]", "", pulisci(w["testo"]))) >= 5]
+        ultima_piena = [par[-1]] if piene and par[-1] is piene[-1] else []  # la parola che chiude la frase vince
+        big = (ev or cta or ultima_piena or lunghe[-1:] or piene[-1:] or cand[-1:] or par[-1:])[-1]
         if len(par) == 1 and e_numero(par[0]):
             big = par[0]
+        # la parola grande chiude sempre il blocco: se sta in mezzo, il blocco si spezza dopo di lei
+        # (4 dic 2026: "PERCHÉ LE TUE DI / FOTO" si leggeva nell'ordine sbagliato)
+        k_big = par.index(big)
+        if k_big < len(par) - 1:
+            resto = par[k_big + 1:]; par = par[:k_big + 1]
+            if coda and len(resto) + len(coda[0]) <= 6 and coda[0] and not e_numero(coda[0][0]) and not re.search(r"[.?!]$", resto[-1]["testo"].strip()):
+                coda[0] = resto + coda[0]  # le parole rimaste si attaccano al blocco dopo, mai da sole
+            else:
+                coda.insert(0, resto)
         B.append({"parole": [{"w": pulisci(w["testo"]) if w is not big else re.sub(r"[.,;:!]+$", "", w["testo"].strip()).lower(),
                               "a": w["t0"], "b": w["t1"], "big": w is big} for w in par]})
     return B
