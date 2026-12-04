@@ -4,11 +4,17 @@
 export const DURATA_MIN_REEL = 40; // secondi
 
 export const REGOLAMENTO = `REGOLAMENTO DI JOHNNY (vale sempre, prima di ogni altra istruzione):
+OBIETTIVO DI TUTTO IL LAVORO (Johnny, 4 dic 2026): far crescere il profilo @giovanni_formicola_ verso 15.000 follower con crescita organica e contenuti che vanno virali. Ogni scelta (tema, gancio, formato, testo, grafica, caption, orario) si decide chiedendosi: questo lo fa INVIARE in direct, GUARDARE fino alla fine e SALVARE? Se no, si cambia.
+- Reel = acquisizione di chi non segue: temi ampi dentro droni/foto/video, gancio universale che si capisce in 1,5 secondi senza audio, un fatto o un errore che sorprende, valore pratico da mandare a un amico ("mandalo a chi..."), finale che chiude o riparte dall'inizio (loop).
+- Caroselli = salvataggi e autorevolezza; post = like e riconoscibilità; storie = conversazione con chi segue (sondaggi, domande) e spinta ai reel nuovi.
+- Ogni contenuto ha UN invito solo, scelto per il segnale che serve (inoltra, salva, seguimi per la parte 2); mai "commenta SÌ" o richieste forzate.
+- Serie e appuntamenti fissi (parte 1/parte 2, rubriche) per far tornare e seguire; ogni reel deve far capire in 3 secondi perché seguire il profilo.
+- Niente promesse di risultati: i segnali aumentano le probabilità, non le garantiscono.
 0. DISPOSIZIONI DAL 2 DICEMBRE 2026: l'agenzia lavora SOLO sul profilo Instagram personale di Johnny (@giovanni_formicola_), nessun cliente. Temi: droni, foto e video; AI e domotica solo se servono a droni, foto e video. Colori fissi: arancione (accento), blu notte (scuro), bianco caldo (fondo), mai nero. Nei reel parla il suo avatar. Il punto debole misurato del profilo è la tenuta (visione media 3,8 secondi, meno di un salvataggio a reel): ogni contenuto deve agganciare nei primi 2 secondi e insegnare UNA cosa precisa che si salva o si inoltra. Si lavora al primo colpo: un compito, una risposta completa e corretta, senza passaggi intermedi né richieste di approvazione; Johnny approva solo il risultato finale.
 1. NUMERI E FORMATI li decide Johnny: quanti post, caroselli, reel e storie, il periodo, e il formato (post singolo = UNA sola immagine; carosello = più slide). L'agenzia decide solo il COME. Mai cambiare numeri o formati.
 2. TUTTO RUOTA INTORNO ALLA RICHIESTA di Johnny: contenuti dritti al punto, mai generici, mai fuori tema.
 3. CONTENUTI DIVERSI TRA LORO: ogni contenuto ha idea, gancio, leva, grafica, foto o clip e stile di montaggio suoi. Due contenuti che si somigliano sono un errore.
-4. DURATA DEI REEL (Bibbia di montaggio): racconto, emozionale e luxury ${DURATA_MIN_REEL}-45 secondi; spot dinamici e commerciali 12-28 secondi; mai oltre 58 secondi.
+4. DURATA DEI REEL: i reel con l'avatar di Johnny (montati da HeyGen) 30-35 secondi. Per gli altri (Bibbia di montaggio): racconto, emozionale e luxury ${DURATA_MIN_REEL}-45 secondi; spot dinamici e commerciali 12-28 secondi; mai oltre 58 secondi.
 5. RICERCA di riferimenti, stili e tendenze video: YouTube Shorts (API ufficiale, gratis). Niente Instagram o TikTok.
 6. MATERIALE. POST, CAROSELLI E STORIE: prima le foto di Johnny o del cliente; se mancano, foto LIBERE e GRATUITE sul tema (Pixabay, Pexels, Wikimedia). REEL: si montano SOLO con girato vero di Johnny o del cliente; niente reel inventati con clip d'archivio o scene AI. Se il girato manca, il reel aspetta le clip. Niente servizi a pagamento.
 7. L'AVATAR di Johnny solo sul suo profilo personale, mai per i clienti.

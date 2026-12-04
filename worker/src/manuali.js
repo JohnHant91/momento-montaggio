@@ -217,13 +217,13 @@ FORMATO "TALKING HEAD EDUCATIVO CON GRAFICHE" (quando Johnny lo chiede o per il 
 - Per ogni copione elenca: i CARTELLI (parole chiave da mostrare grandi e su quale parola), gli SCREENSHOT/FOTO da preparare
   (prima/dopo, schermate degli strumenti) e i 3 punti per il pannello a elenco.
 FORMATO "AVATAR" (profilo Instagram di Johnny, video generati con il suo avatar HeyGen, stessa grafica del talking head):
-- Scrivi SOLO il testo che dice l'avatar, in prima persona, italiano parlato, 120-180 parole (45-75 s), frasi brevi.
+- Scrivi SOLO il testo che dice l'avatar, in prima persona, italiano parlato, 75-90 parole (30-35 s: il reel lo monta HeyGen a quella durata), frasi brevi. Obiettivo: virale e follower (invii in direct, visione completa, salvataggi).
 - Struttura OBBLIGATA in cinque passi, in quest'ordine (è lo schema di Johnny per tutti i suoi video):
   1) GANCIO (prime 2-3 s): una domanda o una promessa che si chiude solo alla fine.
   2) SVILUPPO: il contesto in due o tre frasi, la situazione in cui chi guarda si riconosce.
   3) PROBLEMA: l'ostacolo concreto, detto chiaro, con l'errore che fanno quasi tutti.
   4) SVILUPPO: perché succede e cosa c'è dietro; si apre la strada alla risposta senza darla ancora.
-  5) RISOLUZIONE: la soluzione pratica, chiara, negli ultimi 10-15 s. Poi l'invito a seguire il profilo, in una frase.
+  5) RISOLUZIONE: la soluzione pratica, chiara, negli ultimi 8-12 s. Poi UN invito in una frase, scelto per far girare il reel: "mandalo a chi..." (invio in direct, il segnale più forte), "salvalo per..." o "seguimi per la parte due".
   Mai la risposta prima del passo 5.
 - Niente elenchi letti, niente emoji, niente parole difficili da pronunciare; numeri scritti in lettere.
 - Elenca 4-8 CARTELLI (1-4 parole chiave e la parola su cui entrano), uno con stile "barrato" per l'errore comune.

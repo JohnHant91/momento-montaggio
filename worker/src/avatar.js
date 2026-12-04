@@ -160,7 +160,7 @@ async function faseVirali(env, cfg, A) {
 }
 
 // ------------------------------------------------------------------ 3. copioni
-const FORMATO_COPIONE = `{"titolo": "...", "angolo": "...", "testo": "tutto il testo detto dall'avatar, 120-180 parole",
+const FORMATO_COPIONE = `{"titolo": "...", "angolo": "...", "testo": "tutto il testo detto dall'avatar, 75-90 parole (30-35 secondi)",
   "gancio": "la prima frase", "soluzione": "la rivelazione finale in una frase",
   "cartelli": [{"testo": "1-4 parole", "sulla_parola": "parola detta su cui entra", "stile": "fascia|barrato", "colore": "blu|rosa"}],
   "caption": "caption Instagram con gancio e CTA", "hashtag": ["5 hashtag"], "fonti": ["url usati"]}`;

@@ -17,6 +17,7 @@ const STILE = `STILE DEL MONTAGGIO (copialo fedelmente, è un reel educativo da 
 3) SOTTOTITOLI: in basso, in carattere monospazio, minuscolo, bianco dentro una pillola blu notte, poche parole per volta sincronizzate col parlato.
 4) Quando dice numeri, passi o valori mostrali grandi a schermo in una pillola arancione.
 5) Chiusura: scena grafica con il riepilogo dei punti e l'invito detto nel testo.
+OBIETTIVO: il reel deve andare virale e far crescere il profilo. Quindi: il primo fotogramma ha già il titolo grande leggibile senza audio (niente intro, niente saluti), il gancio si capisce entro 1,5 secondi, mai più di 2-3 secondi senza un cambio visivo, l'ultima scena chiude netta e si ricollega all'inizio (loop) così chi guarda lo rivede, e l'invito finale detto nel testo compare anche scritto.
 Regole: tutto in ITALIANO, niente testi in inglese, niente loghi, niente watermark, mai il nero come colore principale. Grafiche sempre in tema con quello che si dice.
 TESTO: l'avatar dice una versione di 30-35 secondi (75-85 parole) del testo qui sotto: mantieni il gancio iniziale, i passi/numeri e la chiusura, togli le ripetizioni, NON aggiungere informazioni nuove o numeri inventati. Italiano naturale e parlato.`;
 
