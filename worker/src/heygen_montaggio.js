@@ -5,6 +5,7 @@
 // un reel montato e va in Approvazioni. Niente chiamate a Claude: costa solo crediti HeyGen.
 import { J, log, one, ora, run } from './db.js';
 import { regoleReel } from './regole_reel.js';
+import { REGOLE_SMM } from './regolamento.js';
 
 const API = 'https://api.heygen.com';
 export const usaHeygen = (cfg) => String(cfg.MONTAGGIO_HEYGEN || 'si') !== 'no' && !!cfg.HEYGEN_API_KEY;
@@ -33,7 +34,7 @@ TESTO: l'avatar dice una versione di 30-35 secondi (75-85 parole) del testo qui 
 export function promptHeygen(titolo, testo, regole = []) {
   const extra = (regole || []).map((r) => r.regola).filter(Boolean);
   const droni = /\bdron/i.test(`${titolo} ${testo}`);
-  return `Instagram Reel verticale 9:16 in italiano, con il mio avatar (digital twin) come presentatore. Titolo del reel: "${String(titolo || '').toUpperCase()}".\n\n${STILE}${droni ? '\nNiente smartphone nelle immagini: si parla di droni.' : ''}${extra.length ? '\nREGOLE FISSE DATE DA JOHNNY (valgono per ogni reel):\n- ' + extra.join('\n- ') : ''}\n\nTesto di partenza: "${String(testo || '').slice(0, 6000)}"`;
+  return `Instagram Reel verticale 9:16 in italiano, con il mio avatar (digital twin) come presentatore. Titolo del reel: "${String(titolo || '').toUpperCase()}".\n\n${REGOLE_SMM}\n\n${STILE}${droni ? '\nNiente smartphone nelle immagini: si parla di droni.' : ''}${extra.length ? '\nREGOLE FISSE DATE DA JOHNNY (valgono per ogni reel):\n- ' + extra.join('\n- ') : ''}\n\nTesto di partenza: "${String(testo || '').slice(0, 6000)}"`;
 }
 
 async function hg(cfg, metodo, percorso, corpo) {

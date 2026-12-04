@@ -74,3 +74,16 @@ export function regoleSettore(...testi) {
   const s = SETTORI.filter((x) => x.chiavi.test(t)).slice(0, 2);
   return INSTAGRAM_2026 + (s.length ? '\n' + s.map((x) => `STILI CHE FUNZIONANO NEL SETTORE ${x.nome.toUpperCase()}: ${x.regole}`).join('\n') : '');
 }
+
+
+// REGOLE DELLA SOCIAL MEDIA MANAGER IN OGNI PROMPT (Johnny, 4 dic 2026: "sono cose che sa la social media manager, falle diventare
+// regole di ogni prompt"). Entrano da sole in testa a ogni chiamata dell'agenzia che crea contenuti (servizi.js, conRegole).
+export const REGOLE_SMM = `REGOLE DELLA SOCIAL MEDIA MANAGER PER I REEL (valgono in ogni reel, senza che Johnny le ripeta):
+OBIETTIVO: far crescere @giovanni_formicola_ verso 15.000 follower con contenuti che vengono INVIATI in direct, GUARDATI fino alla fine e SALVATI.
+- GANCIO sempre: nei primi 1,5 secondi, con una promessa, un errore comune, un numero vero o una domanda che si chiude solo alla fine; si capisce senza audio. Mai intro, saluti o loghi all'inizio.
+- RITMO: uno stimolo visivo nuovo ogni 2-3 secondi; sottotitoli sempre accesi; testi grandi, leggibili da telefono, dentro le zone sicure (non nel 15% in alto e nel 20% in basso); mai due scritte sovrapposte.
+- UNA idea per contenuto, detta in modo concreto e pratico, con valore da mandare a un amico; numeri e fatti solo se veri.
+- CHIUSURA: si chiude netto o torna all'inizio (loop); UN solo invito coerente col segnale che serve ("mandalo a chi...", "salvalo per...", "seguimi per la parte 2").
+- CAPTION DEL REEL: prima riga magnetica, testo breve, parole chiave di ricerca naturali (cosa + tema), pochi hashtag mirati.
+- DURATA: 30-35 secondi, 75-90 parole dette.
+- VIETATO: "commenta SÌ" e richieste forzate, promesse ingannevoli, hashtag a caso, filigrane di altre app, contenuti che si somigliano.`;

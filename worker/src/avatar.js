@@ -1,4 +1,6 @@
 import { usaHeygen } from './heygen_montaggio.js';
+import { regoleReel } from './regole_reel.js';
+import { REGOLE_SMM } from './regolamento.js';
 import { stileDaTesto } from './stile_reel.js';
 // REEL CON L'AVATAR DI JOHNNY (profilo Instagram personale).
 // Johnny dà l'argomento, poi gli agenti lavorano in fila:
@@ -172,7 +174,10 @@ Ricava tu dai virali cosa funziona (ganci, strutture, angoli non ancora fatti be
 // Una sola ricerca (Sofia, web e virali) vale per 10 reel: Nora propone 10 idee, sceglie le migliori e scrive il copione solo di
 // quelle; le altre restano in riserva e diventano copioni quando Johnny le sceglie, senza rifare la ricerca.
 async function faseCopioni(env, cfg, A) {
+  const regoleJ = (await regoleReel(env)).map((r) => '- ' + r.regola).join('\n');
   const sistema = `Sei Nora, Idee e copioni di AGENZIA MOMENTO AI. Scrivi i testi che dirà l'AVATAR di Johnny nei reel del suo profilo Instagram.
+${REGOLE_SMM}${regoleJ ? '\nREGOLE FISSE DATE DA JOHNNY PER I REEL:\n' + regoleJ : ''}
+
 ${MANUALE_COPIONI}`;
   const idee = J(A.idee, null);
   const copioni = J(A.copioni, []) || [];
