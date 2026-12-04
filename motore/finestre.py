@@ -190,7 +190,7 @@ def gancio_testo(parole, massimo=7):
     return re.sub(r"[.,;:!]+$", "", t), (parole[len(out) - 1]["t1"] if out else 2.5)
 
 
-def gancio_img(testo):
+def gancio_img(testo, corpo=84):
     """TITOLO DEL GANCIO (4 dic 2026, il revisore bocciava tutti i reel: "nel primo secondo non si capisce di cosa parla").
     Due righe in MAIUSCOLO sul petto (sotto il mento, dove sullo sfondo chiaro si legge bene), bianco con contorno blu notte,
     la parola più lunga in arancio. Il testo viene dal copione (esatto), non da Whisper."""
@@ -200,8 +200,8 @@ def gancio_img(testo):
     chiave = max(parole_t, key=lambda x: len(re.sub(r"[^\wÀ-Ü]", "", x)))
     meta = (len(parole_t) + 1) // 2
     righe = [parole_t[:meta], parole_t[meta:]] if len(parole_t) > 3 else [parole_t]
-    f = _f(84)
-    while max(f.getlength(" ".join(r)) for r in righe) > 980 and f.size > 44:
+    f = _f(corpo)
+    while max(f.getlength(" ".join(r)) for r in righe) > 1000 and f.size > 44:
         f = _f(f.size - 4)
     h = 30 + len(righe) * (f.size + 16)
     im = Image.new("RGBA", (W, h), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
@@ -254,7 +254,7 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
     # dentro ogni tratto la persona si avvicina piano (zoom leggero 0,80 -> 0,85)
     scambi, ultimo = [0.0], 0.0
     for sc in SCN[1:]:
-        if sc["a"] - ultimo >= 4.0 and (T_FIN_GUESS := None) is None:
+        if sc["a"] - ultimo >= 2.5 and (T_FIN_GUESS := None) is None:  # stacco larga/stretta almeno ogni 2,5 s (niente tratti morti)
             scambi.append(sc["a"]); ultimo = sc["a"]
     def disposizione(t):
         k = max(i for i, c in enumerate(scambi) if c <= t)
@@ -307,7 +307,7 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
     g_txt, g_fine = gancio_testo(parole)
     if GANCIO_TESTO and len(GANCIO_TESTO.split()) <= 9:
         g_txt = re.sub(r"[.,;:!]+$", "", GANCIO_TESTO.strip())
-    GANCIO = gancio_img(g_txt)
+    GANCIO = gancio_img(g_txt) if not brs else None  # con le riprese il titolo lo fa l'apertura a tutto schermo (formati.py)
     T_GANCIO = min(3.2, max(2.0, float(g_fine) + 0.4))
     if GANCIO is not None:
         avvisa("vfx", f"titolo del gancio: \"{g_txt.upper()}\" per {T_GANCIO:.1f} s")

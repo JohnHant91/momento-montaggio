@@ -1258,6 +1258,10 @@ class ParoleCinetiche(TalkingHead):
         muto = os.path.join(self.tmp, "cinetiche.mp4")
         if self.NOME == "parole_cinetiche": self.avvisa("vfx", "stile parole cinetiche: parole in maiuscolo, riprese, icone a tema e clip di riepilogo")
         rep_c = mod.render(video, parole, totale, broll, caps, evid, muto, self.tmp, self.avvisa)
+        try:
+            muto = self.apertura(muto, broll, parole, P)
+        except Exception as e:  # l'apertura è un di più: se non riesce il reel resta com'è
+            self.avvisa("vfx", f"apertura col titolo non fatta: {str(e)[:120]}", "warn")
         for v in rep_c["violazioni"]:
             self.report.append("controllo grafiche: " + v)
         ass = os.path.join(self.tmp, "vuoto.ass")
@@ -1275,6 +1279,54 @@ class ParoleCinetiche(TalkingHead):
         return rep
 
 
+def _apertura(self, muto, broll, parole, P):
+    """APERTURA (4 dic 2026, il revisore: "nel primo secondo nessuna immagine forte, non si capisce di cosa parla"):
+    nei primi 2-3 s, a tutto schermo, la ripresa più bella del tema con sopra il TITOLO del reel grande al centro
+    (dal copione: "Titolo" del piano, o la frase del gancio). Poi stacco netto su Johnny. Vale per tutti gli stili avatar."""
+    import finestre as F
+    from PIL import Image, ImageDraw
+    titolo = str(P.get("titolo_reel") or "").strip()
+    if not titolo or len(titolo.split()) > 9:
+        titolo = str(P.get("gancio_testo") or "").strip()
+    if not titolo or len(titolo.split()) > 9:
+        titolo = F.gancio_testo(parole, massimo=9)[0]
+    titolo = re.sub(r"[.,;:!]+$", "", re.sub(r",\s*parte\s+\d+$", "", titolo, flags=re.I)).strip()
+    def durata(f):
+        try:
+            return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f], capture_output=True, text=True, timeout=30).stdout.strip() or 0)
+        except Exception:
+            return 0.0
+    cand = [(durata(b["file"]), b) for b in broll if os.path.exists(b.get("file") or "")]
+    clip = max(cand, key=lambda x: x[0])[1] if cand else None
+    if not titolo or clip is None:
+        return muto
+    fine_frase = next((w["t1"] for w in parole if re.search(r"[.?!]$", w["testo"].strip())), 2.4)
+    T = round(min(3.0, max(1.8, float(fine_frase) + 0.2)), 2)
+    # titolo grande, due righe, centrato; parola più lunga in arancio; ombra morbida per leggerlo su qualsiasi ripresa
+    img = F.gancio_img(titolo, 118)
+    if img is None:
+        return muto
+    tela = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    vel = Image.new("RGBA", (W, H), (0, 0, 0, 0)); dv = ImageDraw.Draw(vel)
+    for y in range(H):  # velatura blu notte al centro, così il titolo si legge sempre
+        a = int(150 * max(0.0, 1 - abs(y - H * 0.45) / (H * 0.32)))
+        dv.line((0, y, W, y), fill=(20, 33, 61, a))
+    tela.alpha_composite(vel)
+    tela.alpha_composite(img, ((W - img.width) // 2, int(H * 0.45 - img.height / 2)))
+    png = os.path.join(self.tmp, "apertura_titolo.png"); tela.save(png)
+    out = os.path.join(self.tmp, "cinetiche_apertura.mp4")
+    fc = (f"[1:v]trim=0:{T},setpts=PTS-STARTPTS,scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={FPS},format=yuv420p[b];"
+          f"[0:v][b]overlay=0:0:eof_action=pass:enable='lt(t,{T})'[v1];"
+          f"[2:v]format=rgba,fade=t=in:st=0:d=0.2:alpha=1[t];"
+          f"[v1][t]overlay=0:0:eof_action=pass:enable='lt(t,{T})'[v]")
+    self.ff(["-i", muto, "-stream_loop", "-1", "-t", f"{T + 0.2:.2f}", "-i", clip["file"], "-loop", "1", "-t", f"{T:.2f}", "-i", png,
+             "-filter_complex", fc, "-map", "[v]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "15", "-pix_fmt", "yuv420p",
+             "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-r", str(FPS), out], "apertura")
+    self.avvisa("vfx", f"apertura: ripresa a tutto schermo con il titolo \"{titolo.upper()}\" per {T} s")
+    return out
+
+
+ParoleCinetiche.apertura = _apertura
 ParoleCinetiche.broll_dietro = SplitGrafico.broll_dietro
 ParoleCinetiche.motore_stile = lambda self: __import__("cinetiche")
 # il volto dell'avatar va lasciato com'e' esce da HeyGen: niente LUT, niente correzione automatica dell'esposizione
