@@ -302,6 +302,23 @@ class TalkingHead(_Base):
         """Trascrive, toglie i silenzi, monta le frasi (con punch zoom) e pulisce la voce: base comune dei formati parlati."""
         t0 = time.time()
         P = self.p
+        # REEL AVATAR (4 dic, lavoro 43 uscito di 26 s su 48): il Regista metteva clip di stock AL POSTO di pezzi del video
+        # avatar, e la voce di quei pezzi spariva. La voce dell'avatar resta SEMPRE intera, dall'inizio alla fine; lo stock
+        # diventa b-roll sopra la voce, nel punto in cui il Regista lo voleva.
+        av = [x for x in P["segmenti"] if re.match(r"avatar_\d+_\d+\.mp4$", str(x.get("nome") or ""))]
+        if av and len({x.get("file") for x in av}) == 1 and (len(av) < len(P["segmenti"]) or len(av) > 1):
+            sopra, attesa, fine_av = [], [], 0.0
+            for x in P["segmenti"]:
+                if x in av:
+                    for p in attesa: sopra.append(dict(p, _da=fine_av, durata=min(float(p.get("durata") or 3), 4.0)))
+                    attesa = []; fine_av = float(x.get("in", 0)) + float(x.get("durata", 0))
+                else:
+                    attesa.append(x)
+            for p in attesa: sopra.append(dict(p, _da=fine_av, durata=min(float(p.get("durata") or 3), 4.0)))
+            P["segmenti"] = [dict(av[0], **{"in": 0, "durata": 9999})]
+            P["taglia_silenzi"] = False
+            if sopra: P["broll"] = list(P.get("broll") or []) + sopra
+            self.avvisa("editor", f"voce dell'avatar intera dall'inizio alla fine; {len(sopra)} riprese di stock messe sopra la voce")
         segmenti = [dict(s, _k=k) for k, s in enumerate(P["segmenti"])]
         for s in segmenti:
             s["_info"] = self.probe(s["file"])
@@ -927,7 +944,10 @@ class SplitGrafico(TalkingHead):
         out, pos = [], 0
         for b in [b for b in (P.get("broll") or []) if b.get("file")][:8]:
             chiave = norm(str(b.get("sulla_parola", "")).split(" ")[0])
-            w = next((w for w in tutte[pos:] if chiave and norm(w["testo"]).startswith(chiave) and w["t0"] > gancio), None)
+            if b.get("_da") is not None:  # stock tolto dal parlato dell'avatar: va sopra la voce dove il Regista lo aveva messo
+                w = next((w for w in tutte[pos:] if w["t0"] >= float(b["_da"]) - 0.2 and w["t0"] > gancio), None)
+            else:
+                w = next((w for w in tutte[pos:] if chiave and norm(w["testo"]).startswith(chiave) and w["t0"] > gancio), None)
             if not w:
                 self.report.append(f"b-roll non inserito: \"{b.get('sulla_parola')}\" non si sente dopo il gancio")
                 continue

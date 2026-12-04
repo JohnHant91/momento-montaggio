@@ -238,7 +238,7 @@ def _render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=
     rep = {"violazioni": [], "icone": [], "riepilogo": None}
     # i tempi di Whisper arrivano come numpy.float32: con Pillow (GaussianBlur) e i confronti danno "truth value of an array"
     totale = float(totale)
-    parole = [dict(w, t0=float(w["t0"]), t1=float(w["t1"])) for w in parole]
+    parole = sorted([dict(w, t0=float(w["t0"]), t1=float(w["t1"])) for w in parole], key=lambda w: w["t0"])  # mai parole fuori ordine
     broll = [dict(x, da=float(x["da"]), a=float(x["a"])) for x in broll]
     B = blocchi_da_parole(parole, evid)
     # GANCIO: nei primi ~3 s il titolo grande (2 righe maiuscole, parola chiave arancio) al posto delle prime parole piccole
