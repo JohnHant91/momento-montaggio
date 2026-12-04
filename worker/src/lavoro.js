@@ -1449,7 +1449,10 @@ async function revisione(env, cfg, L, m) {
     studio: 'STILE STUDIO: sfondo blu a grana, titolo col pallino arancio, finestra scura che scrive il parlato o mostra la ripresa, Johnny nel riquadro sotto.',
   };
   const testoStile = stR ? `\nSTILE DI MONTAGGIO SCELTO DA JOHNNY (giudica SOLO rispetto a questo; se la richiesta o il racconto citano formati diversi, come titoli dietro la testa, IGNORALI): ${DESCR_STILI[stR] || DESCR_STILI.classico}\nIl reel è fatto con l'avatar AI di Johnny: non bocciarlo per il volto o il labiale.\n` : '';
-  const testo = `${testoStile}RICHIESTA DEL CLIENTE: ${String(L.prompt || '').slice(0, 600)}
+  // reel avatar: al revisore solo titolo, gancio e testo detto (il resto del prompt descrive un formato vecchio e lo confondeva)
+  const pr = String(L.prompt || '');
+  const richiestaQA = stR ? ['Titolo', 'Gancio', 'Testo detto'].map((k) => [k, (pr.match(new RegExp('(?:^|\\n|\\. )' + k + ': ([^\\n]*?)(?:\\. Gancio:|\\. Soluzione finale|\\n|$)')) || [])[1]]).filter((x) => x[1]).map((x) => x[0] + ': ' + x[1]).join('\n').slice(0, 900) || pr.slice(0, 600) : pr.slice(0, 600);
+  const testo = `${testoStile}RICHIESTA DEL CLIENTE: ${richiestaQA}
 RACCONTO PREVISTO: ${JSON.stringify(scheda.racconto || scheda.struttura || scheda.idea || '').slice(0, 800)}
 PEZZI MONTATI (clip @ secondo): ${(m.revisore?.tratti || []).map((t) => `${t.nome}@${t.in}s/${t.dur}s`).join(', ')}
 CONTROLLI AUTOMATICI DEL MOTORE: ${JSON.stringify((m.revisore?.problemi || []).slice(0, 10))}

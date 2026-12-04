@@ -1254,7 +1254,7 @@ class ParoleCinetiche(TalkingHead):
                 self.avvisa("sottotitoli", f"parole corrette col copione: {cambi}")
         mod = self.motore_stile()
         if hasattr(mod, "GANCIO_TESTO"):
-            mod.GANCIO_TESTO = str(P.get("gancio_testo") or "").strip() or None
+            mod.GANCIO_TESTO = str(P.get("titolo_reel") or P.get("gancio_testo") or "").strip() or None
         muto = os.path.join(self.tmp, "cinetiche.mp4")
         if self.NOME == "parole_cinetiche": self.avvisa("vfx", "stile parole cinetiche: parole in maiuscolo, riprese, icone a tema e clip di riepilogo")
         rep_c = mod.render(video, parole, totale, broll, caps, evid, muto, self.tmp, self.avvisa)
@@ -1296,8 +1296,9 @@ def _apertura(self, muto, broll, parole, P):
             return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f], capture_output=True, text=True, timeout=30).stdout.strip() or 0)
         except Exception:
             return 0.0
-    cand = [(durata(b["file"]), b) for b in broll if os.path.exists(b.get("file") or "")]
-    clip = max(cand, key=lambda x: x[0])[1] if cand else None
+    # la prima ripresa messa dal Regista sulle parole del tema (è quella più in tema), purché duri almeno 1 s
+    cand = [(durata(b["file"]), b) for b in sorted(broll, key=lambda b: float(b.get("da") or 0)) if os.path.exists(b.get("file") or "")]
+    clip = next((b for d, b in cand if d >= 1.0), None)
     if not titolo or clip is None:
         return muto
     fine_frase = next((w["t1"] for w in parole if re.search(r"[.?!]$", w["testo"].strip())), 2.4)

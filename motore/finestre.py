@@ -310,7 +310,7 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
     avvisa("vfx", f"tutorial a finestre: {len(SCN)} scene, {len(brs)} riprese")
     g_txt, g_fine = gancio_testo(parole)
     if GANCIO_TESTO and len(GANCIO_TESTO.split()) <= 9:
-        g_txt = re.sub(r"[.,;:!]+$", "", GANCIO_TESTO.strip())
+        g_txt = re.sub(r"[.,;:!]+$", "", re.sub(r",\s*parte\s+\d+$", "", GANCIO_TESTO.strip(), flags=re.I))
     GANCIO = gancio_img(g_txt) if not brs else None  # con le riprese il titolo lo fa l'apertura a tutto schermo (formati.py)
     T_GANCIO = min(3.2, max(2.0, float(g_fine) + 0.4))
     if GANCIO is not None:
