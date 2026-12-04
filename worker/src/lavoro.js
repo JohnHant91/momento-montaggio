@@ -1439,19 +1439,29 @@ async function revisione(env, cfg, L, m) {
   if (!img) return { passa: true, voto: null, nota: 'foglio non disponibile' };
   let b = ''; const u = new Uint8Array(img); for (let i = 0; i < u.length; i += 0x8000) b += String.fromCharCode(...u.subarray(i, i + 0x8000));
   const scheda = J(L.scheda, {});
-  const testo = `RICHIESTA DEL CLIENTE: ${String(L.prompt || '').slice(0, 600)}
+  // STILE DEL REEL AVATAR (4 dic 2026): il revisore giudicava i reel con le regole di un formato vecchio ("titolo gigante dietro la
+  // testa") e dava 3-5 a tutti. Ora sa quale stile ha scelto Johnny e giudica solo rispetto a quello.
+  const stR = J(L.stile, null)?.avatar ? (J(L.stile, null)?.montaggio || 'classico') : null;
+  const DESCR_STILI = {
+    classico: 'STILE CLASSICO: Johnny a tutto schermo; titolo del gancio in maiuscolo nei primi 2-3 secondi; riquadri scuri con icone a linee e finestre stile app sul petto quando elenca o spiega i passaggi; riprese in un telefono o in una finestra; sottotitoli in maiuscolo in basso con la parola detta in arancio; stacchi netti tra inquadratura larga e stretta; riepilogo finale con le spunte. NON ci sono titoli dietro la testa né parole giganti.',
+    cinetico: 'STILE CINETICO: Johnny a tutto schermo con parole grandi in maiuscolo che entrano a blocchi sopra/sotto di lui, icone a tema sulle parole chiave, riprese a tutto schermo dove il discorso mostra qualcosa, clip di riepilogo finale.',
+    lista: 'STILE LISTA: titolo in alto con i numeri in arancio, elenco numerato a destra con la voce in corso in arancio, scheda a forma di telefono sul petto con la ripresa della voce.',
+    studio: 'STILE STUDIO: sfondo blu a grana, titolo col pallino arancio, finestra scura che scrive il parlato o mostra la ripresa, Johnny nel riquadro sotto.',
+  };
+  const testoStile = stR ? `\nSTILE DI MONTAGGIO SCELTO DA JOHNNY (giudica SOLO rispetto a questo; se la richiesta o il racconto citano formati diversi, come titoli dietro la testa, IGNORALI): ${DESCR_STILI[stR] || DESCR_STILI.classico}\nIl reel è fatto con l'avatar AI di Johnny: non bocciarlo per il volto o il labiale.\n` : '';
+  const testo = `${testoStile}RICHIESTA DEL CLIENTE: ${String(L.prompt || '').slice(0, 600)}
 RACCONTO PREVISTO: ${JSON.stringify(scheda.racconto || scheda.struttura || scheda.idea || '').slice(0, 800)}
 PEZZI MONTATI (clip @ secondo): ${(m.revisore?.tratti || []).map((t) => `${t.nome}@${t.in}s/${t.dur}s`).join(', ')}
 CONTROLLI AUTOMATICI DEL MOTORE: ${JSON.stringify((m.revisore?.problemi || []).slice(0, 10))}
 
 Controlla, da montatore che confronta il lavoro con i migliori reel di Instagram: 0) GANCIO: nel fotogramma del secondo 0 e del secondo 1 c'è già l'immagine più forte o una scritta che fa capire di cosa parla (chi scorre decide in meno di 2 secondi); niente logo, niente apertura lenta; RITMO: c'è un cambio visivo almeno ogni 2-4 secondi (taglio, cambio di piano, testo che entra): segna come difetto ogni tratto in cui 4 o più fotogrammi di fila sono quasi uguali; SENZA AUDIO: guardando solo le immagini e le scritte si capisce il messaggio; ZONE SICURE: nessuna scritta nel 15% in alto o nel 15% in basso, dove Instagram mette nome e pulsanti; FINALE: chiude sul risultato o su un invito chiaro, non a metà di un gesto. Poi: 1) il prodotto è protagonista e si vede bene; 2) il racconto è lineare e comprensibile (preparazione → trasformazione → prodotto finito → confezione/chiusura); 3) niente pezzi mossi, sfocati, bui, inquadrature di pavimento/soffitto/schiene; 4) niente due pezzi quasi uguali; 5) colore omogeneo fra i pezzi; 6) testi leggibili e non sopra la faccia o il prodotto; 7) il primo secondo aggancia.
-JSON: {"voto": 1-10, "passa": true se voto >= 7 e nessun difetto grave, "difetti": [{"secondo": n, "problema": "...", "gravita": "grave|medio|lieve"}], "correzioni": "istruzioni precise per il Regista per rimontarlo (quali pezzi cambiare e con cosa), vuoto se passa"}`;
+JSON: {"voto": 1-10, "passa": true se voto >= 8 e nessun difetto grave, "difetti": [{"secondo": n, "problema": "...", "gravita": "grave|medio|lieve"}], "correzioni": "istruzioni precise per il Regista per rimontarlo (quali pezzi cambiare e con cosa), vuoto se passa"}`;
   // IL REVISORE È CLAUDE IN ABBONAMENTO (regola di Johnny, 1 dic 2026): la richiesta va in coda al cervello, che si fa mandare il foglio
   // cifrato (workflow "revisione") e lo guarda davvero. Niente più occhio gratuito, che finiva la quota e lasciava passare il reel senza controllo.
   const q = S.zeroSpesa(cfg)
     ? await S.cervello(cfg, 'revisione', SISTEMA_QA, `LAVORO: ${L.id}\nGIRO DI REVISIONE: ${(m.qa_giri || 0) + 1}\n` + testo, [{ cosa: `foglio del reel finito del lavoro ${L.id}, un fotogramma al secondo` }], true)
     : await S.claudeVisione(cfg, cfg.CLAUDE_MODEL, SISTEMA_QA, testo, [{ cosa: 'foglio del reel finito, un fotogramma al secondo', jpeg: btoa(b) }], 6000);
-  return { passa: !!q?.passa && (Number(q.voto) || 0) >= 7, voto: Number(q?.voto) || null, difetti: (q?.difetti || []).slice(0, 8), correzioni: String(q?.correzioni || '').slice(0, 700) };
+  return { passa: !!q?.passa && (Number(q.voto) || 0) >= 8, voto: Number(q?.voto) || null, difetti: (q?.difetti || []).slice(0, 8), correzioni: String(q?.correzioni || '').slice(0, 700) };
 }
 
 async function faseMontaggio(env, cfg, L) {

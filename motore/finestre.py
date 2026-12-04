@@ -176,6 +176,41 @@ def interruttore(on, p=1.0):
     x = 4 + int(42 * (p if on else 0)); d.ellipse((x, 4, x + 46, 50), fill=(255, 255, 255, 255)); return im
 
 
+def gancio_testo(parole, massimo=7):
+    """Il titolo del gancio = la prima frase detta (fino al punto o al punto di domanda), al massimo 7 parole."""
+    out = []
+    for w in parole:
+        out.append(w["testo"].strip())
+        if re.search(r"[.?!]$", w["testo"].strip()) or len(out) >= massimo:
+            break
+    t = " ".join(out).strip()
+    return re.sub(r"[.,;:!]+$", "", t), (parole[len(out) - 1]["t1"] if out else 2.5)
+
+
+def gancio_img(testo):
+    """TITOLO DEL GANCIO (4 dic 2026, il revisore bocciava tutti i reel: "nel primo secondo non si capisce di cosa parla").
+    Due righe in MAIUSCOLO sulla fronte/capelli (sopra gli occhi), bianco con contorno blu notte, la parola più lunga in arancio."""
+    parole_t = testo.upper().split()
+    if not parole_t:
+        return None
+    chiave = max(parole_t, key=lambda x: len(re.sub(r"[^\wÀ-Ü]", "", x)))
+    meta = (len(parole_t) + 1) // 2
+    righe = [parole_t[:meta], parole_t[meta:]] if len(parole_t) > 3 else [parole_t]
+    f = _f(84)
+    while max(f.getlength(" ".join(r)) for r in righe) > 980 and f.size > 44:
+        f = _f(f.size - 4)
+    h = 30 + len(righe) * (f.size + 16)
+    im = Image.new("RGBA", (W, h), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    for k, r in enumerate(righe):
+        larg = sum(f.getlength(p) for p in r) + f.getlength(" ") * (len(r) - 1)
+        x = (W - larg) / 2; y = 15 + k * (f.size + 16) + f.size / 2
+        for p in r:
+            col = VERDE if p == chiave else (255, 255, 255, 255)
+            d.text((x, y), p, font=f, fill=col, anchor="lm", stroke_width=7, stroke_fill=(20, 33, 61, 255))
+            x += f.getlength(p + " ")
+    return im
+
+
 def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=lambda *a: None, titolo=None):
     rep = {"violazioni": [], "riepilogo": None}
     totale = float(totale)
@@ -265,6 +300,11 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
     ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
                            "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-c:v", "libx264", "-preset", "veryfast", "-crf", "15", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", out_muto], stdin=subprocess.PIPE)
     avvisa("vfx", f"tutorial a finestre: {len(SCN)} scene, {len(brs)} riprese")
+    g_txt, g_fine = gancio_testo(parole)
+    GANCIO = gancio_img(g_txt)
+    T_GANCIO = min(3.2, max(2.0, float(g_fine) + 0.4))
+    if GANCIO is not None:
+        avvisa("vfx", f"titolo del gancio: \"{g_txt.upper()}\" per {T_GANCIO:.1f} s")
     prec_win = None
     for n in range(int(totale * FPS)):
         t = n / FPS
@@ -373,6 +413,14 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
                 col = (255, 107, 26, int(255 * op))
                 d0.line((xa, yl, xe, yl), fill=col, width=6)
                 if p_ >= 1: d0.polygon([(xb + 14, yl), (xb - 10, yl - 14), (xb - 10, yl + 14)], fill=col)
+        if GANCIO is not None and t < T_GANCIO:
+            e = t * FPS; q = 1 - (1 - min(1.0, e / 6)) ** 3
+            usc = min(1.0, max(0.0, (T_GANCIO - t) * FPS / 5))
+            s_ = 0.86 + 0.14 * q
+            gi = GANCIO.resize((int(GANCIO.width * s_), int(GANCIO.height * s_)))
+            a_ = min(q, usc)
+            if a_ < 1: gi.putalpha(gi.getchannel("A").point(lambda v: int(v * a_)))
+            frame.alpha_composite(gi, ((W - gi.width) // 2, 60 + (GANCIO.height - gi.height) // 2))
         r = next((r for r in righe if r["a"] <= t < r["b"]), None)
         if r:
             k = max([i for i, w in enumerate(r["parole"]) if w["t0"] <= t] or [0])
