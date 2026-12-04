@@ -313,6 +313,7 @@ class TalkingHead(_Base):
         if muti and len(muti) < len(segmenti):
             segmenti = [s for s in segmenti if s["_info"].get("audio")]
             P["segmenti"] = [x for x in P["segmenti"] if self.probe(x["file"]).get("audio")]
+            for k, s_ in enumerate(segmenti): s_["_k"] = k  # indici rinumerati: le parole puntano al tratto con "seg" (lavori 47/52/65/67: list index out of range)
             self.avvisa("editor", f"{len(muti)} tratti senza voce tolti dal parlato (erano riprese mute)")
         self.avvisa("sottotitoli", f"trascrivo parola per parola {len(segmenti)} tratti di parlato")
         parole = []
