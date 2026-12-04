@@ -196,7 +196,7 @@ def prepara(b):
         size -= 6
     b["big_img"], b["small_img"], b["big_t"] = bimg, simg, big["a"]
     b["small_t"] = (prima or dopo or [big])[0]["a"]
-    b["big_t"] = max(b["small_t"], big["a"] - 0.6)  # 4 dic: la parola grande arriva poco prima di essere detta: mai una riga piccola da sola a lungo
+    b["big_t"] = b["small_t"]  # 4 dic: il blocco entra intero (riga piccola + parola grande): mai una riga piccola da sola
     bw, bh = bimg.width - 40, bimg.height - 40
     y0 = z0 + (hz - (bh + sh)) // 2
     yb, ys = (y0 + sh, y0) if prima else (y0, y0 + bh - 15)

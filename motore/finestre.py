@@ -32,7 +32,9 @@ def tessera_linea(nome, etichetta, check=1.0):
     d.rounded_rectangle((0, 22, T - 1, 22 + T - 1), 26, fill=(30, 33, 40, 240), outline=(70, 76, 90, 255), width=2)
     ic = Image.open(os.path.join(_LIN, nome + ".png")).convert("RGBA").resize((92, 92))
     im.alpha_composite(ic, ((T - 92) // 2, 22 + 34))
-    f = _f(26); s = re.sub(r"^(?:l|un|dell|all|d)'", "", str(etichetta), flags=re.I).strip("?!.,")[:14].capitalize()
+    s = re.sub(r"^(?:l|un|dell|all|d)'", "", str(etichetta), flags=re.I).strip("?!.,")
+    if len(s) > 14: s = s.split()[0]
+    f = _f(26); s = s[:14].capitalize()
     while f.getlength(s) > T - 20 and f.size > 16: f = _f(f.size - 2)
     d.text((T // 2, 22 + T - 34), s, font=f, fill=(230, 232, 238, 255), anchor="mm")
     if check > 0:
@@ -147,7 +149,8 @@ def finestra(w, h, titolo):
 
 
 def pillola_passo(n, nome):
-    f = _f(30); s = nome.upper()[:20]
+    f = _f(30); s = nome.upper()
+    while len(s) > 22 and " " in s: s = s.rsplit(" ", 1)[0]  # si taglia tra le parole, mai a metà
     w = int(f.getlength(s)) + 96
     im = Image.new("RGBA", (w, 52), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
     d.rounded_rectangle((0, 0, w - 1, 51), 26, fill=(18, 20, 28, 230))
@@ -343,6 +346,7 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
             if not nome and (p in K.VUOTE or p in ("l'", "un'")): continue
             nome.append(re.sub(r"^(?:l|un|dell|all)'", "", x["testo"].strip(".,:;!?")))
             if re.search(r"[.,:;!?]$", x["testo"].strip()) or len(nome) >= 3: break
+        while len(nome) > 1 and K.pulisci(nome[-1]) in K.VUOTE: nome.pop()  # "passaggio sopra la" -> "passaggio sopra"
         if nome: PASSI.append({"n": n_, "nome": " ".join(nome), "da": w["t0"]})
     if len(PASSI) >= 2:
         for k, p_ in enumerate(PASSI):

@@ -56,7 +56,7 @@ CATEGORIE = {
         (("miglior", "premio", "top"), "trophy"), (("follower", "crescita", "visual"), "trending-up"), (("instagram",), "brand-instagram"),
         (("youtube",), "brand-youtube"), (("tiktok",), "brand-tiktok"), (("tempo", "minuti", "secondi", "ore"), "clock"),
         (("occhio", "vedere", "guardi", "riguardi", "notare"), "eye"), (("frenano", "frena", "fermati", "fermo"), "hand-stop"),
-        (("partono", "parti", "parte", "decolla"), "rocket"), (("lista", "passi", "passaggi"), "list-check"), (("spiaggia", "mare"), "beach"),
+        (("partono", "parti", "decolla"), "rocket"), (("lista", "elenco"), "list-check"), (("spiaggia", "mare"), "beach"),
         (("professionist",), "star"), (("bellissim", "magia", "wow"), "sparkles"), (("impostaz", "imposta", "settaggi"), "settings"),
         (("ruota", "ruotano", "rotazione"), "rotate-clockwise"), (("ritmo",), "timeline"),
         (("calendario", "giorno", "giorni"), "calendar"), (("casa", "domotica"), "home"), (("intelligenza", "chatgpt"), "robot"),

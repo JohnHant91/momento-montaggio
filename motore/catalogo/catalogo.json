@@ -983,7 +983,6 @@
       "velocità",
       "partono",
       "parti",
-      "parte",
       "decolla"
      ],
      "cinetico": "icone/discorso/rocket_cinetico.jpg",
@@ -1082,8 +1081,7 @@
      "icona": "list-check",
      "parole": [
       "lista",
-      "passi",
-      "passaggi"
+      "elenco"
      ],
      "cinetico": "icone/discorso/list-check_cinetico.jpg",
      "classico": "icone/discorso/list-check_classico.jpg"
