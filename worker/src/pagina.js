@@ -120,6 +120,41 @@ ul{margin:6px 0;padding-left:20px}li{margin:3px 0}
 .cal-g.oggi{border:2px solid var(--teal);background:var(--card)}.cal-g.passato{opacity:.55}.cal-g.su{background:var(--tealbg);border-color:var(--teal)}
 .cal-gt{display:flex;align-items:baseline;gap:6px;margin-bottom:6px}.cal-gt span{font-size:11px;color:var(--mut);text-transform:lowercase}.cal-gt b{font-size:18px}.cal-gt em{font-style:normal;font-size:10.5px;font-weight:700;color:var(--teal2);margin-left:auto}
 .cal-vuoto{color:var(--mut);font-size:12px;text-align:center;padding:18px 4px;opacity:.7}.cal-scegli{position:fixed;left:12px;right:12px;bottom:12px;z-index:50;max-width:520px;margin:auto}
+.pal{--pr:#FF6B1A;--pb:#0F1B3D;--pp:#4A6FA5;--pc:#FBF6EE;--pl:#E8DFD2;margin-top:10px}
+.pal-top{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap;margin:4px 0 14px}
+.pal-mese{font:800 44px/0.95 Inter,system-ui;letter-spacing:-0.04em;color:var(--txt);margin:0}
+.pal-mese small{display:block;font:500 14px/1.4 Inter,system-ui;letter-spacing:0;color:var(--mut);margin-top:6px}
+.pal-nav{display:flex;gap:6px;margin-left:auto}.pal-nav button{width:auto;padding:7px 12px;border-radius:10px;background:var(--card);color:var(--txt);border:1px solid var(--line);font-weight:600}
+.pal-tipi{display:flex;gap:8px;flex-wrap:wrap}
+.pal-tipo{display:flex;align-items:center;gap:8px;padding:7px 12px 7px 9px;border-radius:999px;border:1px solid var(--line);background:var(--card);font:600 13px/1 Inter,system-ui;color:var(--txt);cursor:pointer;width:auto}
+.pal-tipo b{font-variant-numeric:tabular-nums}.pal-tipo.spento{opacity:.4}
+.pal-seg{width:10px;height:10px;border-radius:3px;flex:0 0 10px}
+.s-reel{background:var(--pr)}.s-carosello{background:var(--pb)}.s-post{background:var(--pp)}.s-storie{background:none;border:2.5px solid var(--pr);border-radius:50%;width:11px;height:11px}
+.pal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--pl);border:1px solid var(--pl);border-radius:16px;overflow:hidden}
+.pal-gs{background:var(--pc);padding:8px 10px;font:600 12px/1 Inter,system-ui;color:var(--mut)}
+.pal-g{background:var(--card);min-height:132px;padding:8px 8px 10px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.pal-g.fuori{background:var(--pc)}.pal-g.fuori .pal-n{opacity:.35}.pal-g.passato{background:var(--pc)}.pal-g.passato .pal-r{opacity:.55}
+.pal-g.su{outline:2px solid var(--pr);outline-offset:-2px}
+.pal-n{display:flex;align-items:center;gap:6px;font:700 15px/1 Inter,system-ui;font-variant-numeric:tabular-nums;color:var(--txt);margin-bottom:4px}
+.pal-g.oggi .pal-n b{background:var(--pr);color:#fff;border-radius:8px;padding:3px 6px;margin-left:-3px}
+.pal-r{display:grid;grid-template-columns:auto auto 1fr auto;align-items:center;gap:6px;padding:4px 6px 4px 5px;border-radius:7px;text-decoration:none;color:var(--txt);font:500 12px/1.25 Inter,system-ui;cursor:grab;border-left:3px solid var(--c,var(--pp));background:color-mix(in srgb,var(--c,var(--pp)) 7%,transparent)}
+.pal-r:hover{background:color-mix(in srgb,var(--c,var(--pp)) 15%,transparent)}.pal-r.trascino{opacity:.4}
+.pal-r u{text-decoration:none;color:var(--c,var(--pp));font-size:10px;line-height:1}.pal-r i{font-style:normal;font-variant-numeric:tabular-nums;color:var(--mut);font-size:11px}
+.pal-r span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+.pal-r em{width:7px;height:7px;border-radius:50%;background:#C9C2B6;font-style:normal}
+.pal-r em.ok{background:#22A55B}.pal-r em.att{background:var(--pr)}.pal-r em.er{background:#E5484D}
+.pal-r.t-reel{--c:var(--pr)}.pal-r.t-carosello{--c:var(--pb)}.pal-r.t-post{--c:var(--pp)}
+.pal-r.t-storie{border-left:0;background:none;padding-left:2px;cursor:default;color:var(--mut)}
+.pal-r.t-storie:before{content:"";width:9px;height:9px;border-radius:50%;border:2px solid var(--pr)}
+.pal-r.t-storie{grid-template-columns:auto 1fr}
+.pal-senza{margin:14px 0 0;background:var(--card);border:1px dashed var(--pl);border-radius:14px;padding:10px 12px}
+.pal-senza summary{cursor:pointer;font-weight:600}.pal-senza .pal-lista{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.pal-senza .pal-r{max-width:260px}
+.pal-leg{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--mut)}.pal-leg span{display:flex;align-items:center;gap:6px}.pal-leg em{width:7px;height:7px;border-radius:50%;display:inline-block}
+@media(prefers-color-scheme:dark){.pal{--pc:#101a1a;--pl:#22322F}.pal-r.t-carosello{--c:#7D93C9}}
+@media(max-width:760px){.pal-mese{font-size:34px}.pal-grid{display:block;background:none;border:0}.pal-gs{display:none}
+ .pal-g{min-height:0;border-radius:12px;margin-bottom:8px;border:1px solid var(--pl)}.pal-g.vuoto,.pal-g.fuori{display:none}
+ .pal-n b:after{content:attr(data-gg);font-weight:500;color:var(--mut);margin-left:6px;font-size:13px}.pal-r{font-size:13.5px;padding:7px 8px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 @media(max-width:900px){.cal{grid-template-columns:minmax(0,1fr)}.cal>*{min-width:0}.cal-lato{position:static;max-height:none}.cal-sett{grid-template-columns:repeat(7,minmax(118px,1fr));overflow-x:auto;padding-bottom:6px}}
 .ap-h{display:flex;align-items:center;gap:8px;margin-top:26px}.ap{margin-bottom:12px}.ap-voce{border-top:1px solid var(--line);padding:10px 0}.ap-voce:first-of-type{border-top:0}.ap-voce.consigliata{background:var(--card)bea;border-radius:10px;padding:10px}.ap summary{cursor:pointer}
 .lavorazioni{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin:12px 0}.lz{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;color:inherit;text-decoration:none}.lz .ic{font-size:22px}.lz .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.lz b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lz small{font-size:12px;color:var(--mut)}
@@ -2180,45 +2215,51 @@ async function archivioPagina(cart) {
 const ST_CAL = { approvato: ['approvato', 'pronto'], da_approvare: ['da approvare', 'errore'], programmato: ['programmato', 'in_corso'], pubblicato: ['pubblicato', 'pronto'], in_lavorazione: ['in lavorazione', ''], pausa: ['in pausa', ''], errore: ['errore', 'errore'], da_pubblicare: ['da pubblicare', 'errore'] };
 async function calendarioPagina() {
   const C = await chiama('/api/calendario');
-  const oggi = new Date(C.oggi + 'T12:00:00');
-  const lun = new Date(oggi); lun.setDate(oggi.getDate() - ((oggi.getDay() + 6) % 7));
-  const giorno = (k) => { const d = new Date(lun); d.setDate(lun.getDate() + k); return d; };
-  const iso = (d) => d.toISOString().slice(0, 10);
+  const V = C.voci.map((v) => ({ ...v, k: v.tipo === 'post' ? (v.formato || 'carosello') : v.tipo }));
+  const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
   const GG = ['lun', 'mar', 'mer', 'gio', 'ven', 'sab', 'dom'];
-  const chiave = (v) => v.tipo + ':' + v.rif + ':' + v.n;
-  const V = C.voci;
-  const daMettere = V.filter((v) => !v.data && ['approvato', 'da_approvare'].includes(v.stato));
-  const inLav = V.filter((v) => !v.data && ['in_lavorazione', 'pausa'].includes(v.stato)).slice(0, 12);
-  const mini = (v, piccola) => '<div class="cal-voce' + (piccola ? ' p' : '') + '" draggable="' + (!v.fisso) + '" data-k="' + chiave(v) + '">' +
-    '<a class="cal-img" href="' + v.link + '">' + (v.img ? '<img loading="lazy" src="' + v.img + '">' : '<span>' + (v.tipo === 'reel' ? '🎬' : v.tipo === 'storie' ? '📱' : v.tipo === 'post' ? (v.formato === 'post' ? '🖼️' : '🗂️') : '📝') + '</span>') + '</a>' +
-    '<div class="cal-tx"><b>' + e(v.titolo) + '</b><small>' + (v.cliente ? e(v.cliente) + ' · ' : '') + (v.tipo === 'reel' ? 'reel' : v.tipo === 'storie' ? 'storie' : v.tipo === 'post' ? (v.formato || 'carosello') : 'post') + (v.previsto ? ' · previsto' : '') + (v.ora ? ' · ' + v.ora : '') + '</small>' +
-    (ST_CAL[v.stato] ? '<span class="pill ' + ST_CAL[v.stato][1] + '">' + ST_CAL[v.stato][0] + '</span>' : '') + '</div>' +
-    (v.data && !v.fisso ? '<button class="cal-x" data-k="' + chiave(v) + '" title="Togli dal giorno">×</button>' : '') + '</div>';
-  const settimana = (off, titolo) => '<h2 class="cal-h">' + titolo + '</h2><div class="cal-sett">' + [0, 1, 2, 3, 4, 5, 6].map((k) => {
-    const d = giorno(off + k), q = iso(d), del = V.filter((v) => v.data === q);
-    return '<div class="cal-g' + (q === C.oggi ? ' oggi' : '') + (d < oggi && q !== C.oggi ? ' passato' : '') + '" data-d="' + q + '"><div class="cal-gt"><span>' + GG[k] + '</span><b>' + d.getDate() + '</b>' + (q === C.oggi ? '<em>oggi</em>' : '') + '</div>' +
-      (del.length ? del.map((v) => mini(v, true)).join('') : '<div class="cal-vuoto">libero</div>') + '</div>'; }).join('') + '</div>';
-  $('#app').innerHTML = '<div class="riga"><div style="flex:1"><h1>Cosa esce</h1><p class="mut" style="margin:0">A sinistra i tuoi contenuti, a destra le settimane. Trascina un contenuto sul giorno in cui deve uscire.</p></div><a class="btn sec" href="#/approvazioni">Approvazioni</a></div>' +
-    '<div class="cal"><aside class="cal-lato"><h2 class="cal-h">I tuoi contenuti</h2>' +
-      '<div class="cal-gr">Da mettere in un giorno <span class="pill">' + daMettere.length + '</span></div>' + (daMettere.map((v) => mini(v)).join('') || '<div class="cal-vuoto">Niente di pronto da programmare.</div>') +
-      '<div class="cal-gr">In lavorazione <span class="pill">' + inLav.length + '</span></div>' + (inLav.map((v) => mini(v)).join('') || '<div class="cal-vuoto">Niente in lavorazione.</div>') +
-    '</aside><section class="cal-dx">' + (() => { // tutte le settimane fino all'ultimo contenuto in calendario (max 6)
-      const ultima = V.filter((v) => v.data).map((v) => v.data).sort().pop();
-      const nS = ultima ? Math.min(6, Math.max(2, Math.ceil((new Date(ultima + 'T12:00:00') - lun) / (7 * 864e5)))) : 2;
-      return Array.from({ length: nS }, (_, s) => settimana(7 * s, s === 0 ? 'Questa settimana' : s === 1 ? 'La prossima' : 'Settimana dal ' + giorno(7 * s).getDate() + '/' + (giorno(7 * s).getMonth() + 1))).join(''); })() + '</section></div>' +
-    '<div id="cal_sc" class="cal-scegli" hidden></div>';
-  const metti = async (k, data) => { const [tipo, rif, n] = k.split(':'); try { await chiama('/api/calendario', { method: 'POST', body: { tipo, rif: Number(rif), n: Number(n), data } }); rotta(); } catch (x) { alert(x.message); } };
-  document.querySelectorAll('.cal-voce[draggable="true"]').forEach((el) => { el.ondragstart = (ev) => { ev.dataTransfer.setData('text/plain', el.dataset.k); el.classList.add('trascino'); }; el.ondragend = () => el.classList.remove('trascino'); });
-  document.querySelectorAll('.cal-g').forEach((g) => { g.ondragover = (ev) => { ev.preventDefault(); g.classList.add('su'); }; g.ondragleave = () => g.classList.remove('su');
+  const oggi = new Date(C.oggi + 'T12:00:00');
+  if (!window._palMese) { const prima = V.filter((v) => v.data && v.data >= C.oggi).map((v) => v.data).sort()[0]; window._palMese = (prima || C.oggi).slice(0, 7); }
+  if (!window._palSpenti) window._palSpenti = {};
+  const [an, me] = window._palMese.split('-').map(Number);
+  const primo = new Date(an, me - 1, 1, 12), inizio = new Date(primo); inizio.setDate(1 - ((primo.getDay() + 6) % 7));
+  const nel = V.filter((v) => v.data && v.data.startsWith(window._palMese));
+  const conta = (k) => nel.filter((v) => v.k === k).reduce((a, v) => a + (k === 'storie' ? (Number(String(v.titolo).match(/^\\d+/)?.[0]) || 1) : 1), 0);
+  const TIPI = [['reel', 'Reel'], ['carosello', 'Caroselli'], ['post', 'Post'], ['storie', 'Storie']];
+  const ORD = { reel: 2, carosello: 1, post: 0, storie: 3 };
+  const pallino = (s) => s === 'programmato' || s === 'approvato' || s === 'pubblicato' ? 'ok' : s === 'da_approvare' || s === 'da_pubblicare' ? 'att' : s === 'errore' ? 'er' : '';
+  const titoloPulito = (v) => v.k === 'storie' ? String(v.titolo).replace(/·.*$/, '').trim() : v.titolo;
+  const riga = (v) => '<a class="pal-r t-' + v.k + '" href="' + v.link + '" draggable="' + (!v.fisso) + '" data-k="' + v.tipo + ':' + v.rif + ':' + v.n + '" title="' + e((TIPI.find((t) => t[0] === v.k) || [0, v.k])[1] + ' · ' + v.titolo + (ST_CAL[v.stato] ? ' · ' + ST_CAL[v.stato][0] : '')) + '">' +
+    (v.k === 'storie' ? '' : '<i>' + (v.ora || '—') + '</i><u aria-hidden="true">' + ({ reel: '▶', carosello: '▦', post: '■' }[v.k] || '') + '</u>') + '<span>' + e(titoloPulito(v)) + '</span>' + (v.k === 'storie' ? '' : '<em class="' + pallino(v.stato) + '"></em>') + '</a>';
+  const giorni = Array.from({ length: 42 }, (_, i) => { const d = new Date(inizio); d.setDate(inizio.getDate() + i); return d; });
+  const righe = Math.ceil((((primo.getDay() + 6) % 7) + new Date(an, me, 0).getDate()) / 7);
+  const cella = (d) => { const q = iso(d), fuori = d.getMonth() !== me - 1;
+    const del = V.filter((v) => v.data === q && !window._palSpenti[v.k]).sort((x, y) => String(x.ora || '99').localeCompare(String(y.ora || '99')) || ORD[x.k] - ORD[y.k]);
+    return '<div class="pal-g' + (fuori ? ' fuori' : '') + (q === C.oggi ? ' oggi' : '') + (q < C.oggi ? ' passato' : '') + (del.length ? '' : ' vuoto') + '" data-d="' + q + '">' +
+      '<div class="pal-n"><b data-gg="' + GG[(d.getDay() + 6) % 7] + '">' + d.getDate() + '</b></div>' + del.map(riga).join('') + '</div>'; };
+  const senza = V.filter((v) => !v.data && v.tipo !== 'storie' && ['approvato', 'da_approvare', 'in_lavorazione', 'pausa'].includes(v.stato));
+  $('#app').innerHTML = '<div class="pal">' +
+    '<div class="pal-top"><h1 class="pal-mese">' + MESI[me - 1].charAt(0).toUpperCase() + MESI[me - 1].slice(1) + ' ' + an + '<small>' + (nel.length ? 'Il piano del tuo profilo: trascina un contenuto su un altro giorno per spostarlo.' : 'Nessun contenuto in questo mese.') + '</small></h1>' +
+      '<div class="pal-nav"><button id="pal_p" aria-label="Mese prima">‹</button><button id="pal_o">Oggi</button><button id="pal_s" aria-label="Mese dopo">›</button></div></div>' +
+    '<div class="pal-tipi">' + TIPI.map(([k, n]) => '<button class="pal-tipo' + (window._palSpenti[k] ? ' spento' : '') + '" data-t="' + k + '" aria-pressed="' + !window._palSpenti[k] + '"><span class="pal-seg s-' + k + '"></span>' + n + ' <b>' + conta(k) + '</b></button>').join('') + '</div>' +
+    '<div class="pal-grid" style="margin-top:14px">' + GG.map((g) => '<div class="pal-gs">' + g + '</div>').join('') + giorni.slice(0, righe * 7).map(cella).join('') + '</div>' +
+    '<div class="pal-leg"><span><em style="background:#22A55B"></em>pronto o programmato</span><span><em style="background:#FF6B1A"></em>da approvare</span><span><em style="background:#C9C2B6"></em>in lavorazione</span><span><em style="background:#E5484D"></em>errore</span></div>' +
+    (senza.length ? '<details class="pal-senza"><summary>Senza giorno · ' + senza.length + '</summary><div class="pal-lista">' + senza.map(riga).join('') + '</div></details>' : '') +
+    '</div><div id="cal_sc" class="cal-scegli" hidden></div>';
+  const vai = (dm) => { const d = new Date(an, me - 1 + dm, 1); window._palMese = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); calendarioPagina(); };
+  $('#pal_p').onclick = () => vai(-1); $('#pal_s').onclick = () => vai(1); $('#pal_o').onclick = () => { window._palMese = C.oggi.slice(0, 7); calendarioPagina(); };
+  document.querySelectorAll('.pal-tipo').forEach((b) => b.onclick = () => { window._palSpenti[b.dataset.t] = !window._palSpenti[b.dataset.t]; calendarioPagina(); });
+  const metti = async (k, data) => { const [tipo, rif, n] = k.split(':'); try { await chiama('/api/calendario', { method: 'POST', body: { tipo, rif: Number(rif), n: Number(n), data } }); calendarioPagina(); } catch (x) { alert(x.message); } };
+  document.querySelectorAll('.pal-r[draggable="true"]').forEach((el) => { el.ondragstart = (ev) => { ev.dataTransfer.setData('text/plain', el.dataset.k); el.classList.add('trascino'); }; el.ondragend = () => el.classList.remove('trascino'); });
+  document.querySelectorAll('.pal-g').forEach((g) => { g.ondragover = (ev) => { ev.preventDefault(); g.classList.add('su'); }; g.ondragleave = () => g.classList.remove('su');
     g.ondrop = (ev) => { ev.preventDefault(); g.classList.remove('su'); const k = ev.dataTransfer.getData('text/plain'); if (k) metti(k, g.dataset.d); }; });
-  document.querySelectorAll('.cal-x').forEach((b) => b.onclick = (ev) => { ev.stopPropagation(); metti(b.dataset.k, null); });
-  // dal telefono (niente trascinamento): tocchi il contenuto e scegli il giorno
-  document.querySelectorAll('.cal-lato .cal-voce[draggable="true"] .cal-tx').forEach((t) => t.onclick = () => {
-    const k = t.parentElement.dataset.k, box = $('#cal_sc');
-    box.innerHTML = '<div class="card"><b>In che giorno esce?</b><div class="riga" style="gap:6px;margin-top:10px;flex-wrap:wrap">' + Array.from({ length: 14 }, (_, i) => giorno(i)).filter((d) => d >= new Date(C.oggi + 'T00:00:00')).map((d) => '<button class="chip" data-d="' + iso(d) + '">' + GG[(d.getDay() + 6) % 7] + ' ' + d.getDate() + '</button>').join('') + '</div><button class="sec" id="cal_no" style="width:auto;margin-top:10px">Annulla</button></div>';
-    box.hidden = false; box.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    box.querySelectorAll('[data-d]').forEach((b) => b.onclick = () => metti(k, b.dataset.d)); $('#cal_no').onclick = () => { box.hidden = true; };
-  });
+  // dal telefono: tieni premuto un contenuto per scegliere il giorno
+  document.querySelectorAll('.pal-r[draggable="true"]').forEach((el) => { let t; el.addEventListener('touchstart', () => { t = setTimeout(() => {
+    const box = $('#cal_sc'), base = new Date(C.oggi + 'T12:00:00');
+    box.innerHTML = '<div class="card"><b>In che giorno esce?</b><div class="riga" style="gap:6px;margin-top:10px;flex-wrap:wrap">' + Array.from({ length: 31 }, (_, i) => { const d = new Date(base); d.setDate(base.getDate() + i); return d; }).map((d) => '<button class="sec" style="width:auto" data-d="' + iso(d) + '">' + GG[(d.getDay() + 6) % 7] + ' ' + d.getDate() + '</button>').join('') + '</div><div style="margin-top:10px"><button class="sec" id="cal_no" style="width:auto">Annulla</button></div></div>';
+    box.hidden = false; box.querySelectorAll('[data-d]').forEach((b) => b.onclick = () => metti(el.dataset.k, b.dataset.d)); $('#cal_no').onclick = () => { box.hidden = true; }; }, 550); }, { passive: true });
+    el.addEventListener('touchend', () => clearTimeout(t)); el.addEventListener('touchmove', () => clearTimeout(t), { passive: true }); });
 }
 
 async function clientiPagina() {
