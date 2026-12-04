@@ -22,28 +22,7 @@ VERDE = (255, 107, 26, 255)   # accento: arancio del profilo (prima verde come i
 FIN_BG, FIN_BORDO = (28, 31, 38, 240), (70, 76, 90, 255)
 TITOLO_GRAD = ((236, 64, 160), (255, 107, 26))
 _LIN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "linee")
-LINEE = [
-    (("drone", "voli", "volo", "vola", "decoll"), "drone"), (("turist", "foto", "fotocam"), "camera"), (("video", "riprese", "ripresa", "reel"), "video"),
-    (("film", "cinema"), "movie"), (("errore", "sbagli"), "x"), (("problema",), "alert-triangle"), (("nervos", "scatt", "strapp", "fretta"), "activity"),
-    (("stick", "comand", "radiocom"), "device-gamepad-2"), (("partono", "parti", "corre"), "rocket"), (("frenano", "fren", "ferm"), "hand-stop"),
-    (("ruotano", "ruot", "gira"), "rotate-clockwise"), (("salgono", "sali", "alto"), "arrow-up"), (("basso", "zenital"), "arrow-down"),
-    (("occhio", "vedere", "guardi", "riguardi"), "eye"), (("montaggio", "ritmo"), "timeline"), (("professionist",), "star"),
-    (("scelgono", "lista", "passi"), "list-check"), (("rivelaz", "paesagg", "luogo", "posti", "dettaglio"), "mountain"), (("spiaggia", "mare"), "beach"),
-    (("d'oro", "oro", "alba"), "sunrise"), (("tramont",), "sunset"), (("lento", "costante", "piano"), "wave-sine"), (("salva",), "bookmark"),
-    (("direct", "scrivi", "messagg"), "send"), (("idea", "trucco", "segreto"), "bulb"), (("tempo", "second", "minut"), "clock"),
-    (("soldi", "prezzo", "costa"), "currency-euro"), (("telefono", "smartphone", "app"), "device-mobile"), (("casa", "domotica"), "home"),
-    (("ai", "intelligenza", "chatgpt", "claude"), "robot"), (("giusto", "funziona", "perfett"), "check"), (("bellissim", "magia"), "sparkles"),
-    (("crescita", "follower", "visual"), "trending-up"), (("instagram",), "brand-instagram"), (("youtube",), "brand-youtube"), (("tiktok",), "brand-tiktok"),
-    (("impost",), "settings"),
-]
-
-
-def linea_per(parola):
-    p = parola.lower().strip("?!.,")
-    for radici, nome in LINEE:
-        if any(p == r or (len(r) >= 4 and p.startswith(r)) for r in radici):
-            return nome
-    return None
+from iconetema import linea_per, tema_da_parole  # icone a tema (4 dic): una sola mappa per classico e cinetico
 
 
 def tessera_linea(nome, etichetta, check=1.0):
@@ -71,19 +50,63 @@ def chip(testo):
     return im
 
 
-def telefono(fr_bgr, w=300):
-    """Telefono che registra (come 'Yap about anything'): la ripresa dentro, REC in alto, pulsante rosso in basso."""
-    h = int(w * 2.05)
-    im = Image.new("RGBA", (w, h), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
-    d.rounded_rectangle((0, 0, w - 1, h - 1), 42, fill=(20, 22, 28, 255), outline=(90, 96, 110, 255), width=4)
-    sw, sh = w - 24, h - 24
-    ph, pw = fr_bgr.shape[:2]; cw = int(ph * sw / sh)
-    x0 = max(0, (pw - cw) // 2)
-    scr = Image.fromarray(cv2.cvtColor(cv2.resize(fr_bgr[:, x0:x0 + cw], (sw, sh), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2RGB)).convert("RGBA")
-    mk = Image.new("L", (sw, sh), 0); ImageDraw.Draw(mk).rounded_rectangle((0, 0, sw - 1, sh - 1), 32, fill=255); scr.putalpha(mk)
-    im.alpha_composite(scr, (12, 12))
-    d.rounded_rectangle((28, 30, 92, 56), 8, fill=(20, 22, 28, 200)); d.ellipse((36, 38, 46, 48), fill=(255, 60, 60, 255)); d.text((52, 43), "REC", font=_f(18), fill=(255, 255, 255, 255), anchor="lm")
-    d.ellipse((w // 2 - 26, h - 80, w // 2 + 26, h - 28), outline=(255, 255, 255, 255), width=4); d.ellipse((w // 2 - 16, h - 70, w // 2 + 16, h - 38), fill=(255, 60, 60, 255))
+def _schermo(fr_bgr, sw, sh, raggio=14):
+    ph, pw = fr_bgr.shape[:2]
+    if pw / ph > sw / sh: cw = int(ph * sw / sh); x0 = (pw - cw) // 2; crop = fr_bgr[:, x0:x0 + cw]
+    else: ch = int(pw * sh / sw); y0 = (ph - ch) // 2; crop = fr_bgr[y0:y0 + ch]
+    scr = Image.fromarray(cv2.cvtColor(cv2.resize(crop, (sw, sh), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2RGB)).convert("RGBA")
+    mk = Image.new("L", (sw, sh), 0); ImageDraw.Draw(mk).rounded_rectangle((0, 0, sw - 1, sh - 1), raggio, fill=255); scr.putalpha(mk)
+    return scr
+
+
+def _rec(d, x, y, t):
+    if int(t * 2) % 2 == 0: d.ellipse((x, y, x + 14, y + 14), fill=(255, 60, 60, 255))
+    d.text((x + 22, y + 7), "REC", font=_f(18), fill=(255, 255, 255, 255), anchor="lm")
+
+
+def cornice(fr_bgr, tema, t=0.0, alto=360):
+    """La ripresa dentro l'oggetto dell'argomento (Johnny, 4 dic: 'se parliamo di droni non posso vedere uno smartphone').
+    drone -> radiocomando con lo schermo e i due stick; foto -> retro della fotocamera con griglia e messa a fuoco; video -> monitor con REC e timecode."""
+    BL, BO, AR_ = (20, 33, 61, 255), (74, 111, 165, 255), (255, 107, 26, 255)
+    if tema == "drone":
+        w = int(alto * 2.0); im = Image.new("RGBA", (w, alto), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+        for ax in (int(w * 0.12), int(w * 0.88)):  # antenne
+            d.rounded_rectangle((ax - 9, 0, ax + 9, 70), 9, fill=BL, outline=BO, width=2)
+        d.rounded_rectangle((0, 50, w - 1, alto - 1), 70, fill=BL, outline=BO, width=3)
+        sw, sh = int(w * 0.52), int(w * 0.52 * 9 / 16); sx, sy = (w - sw) // 2, 72
+        d.rounded_rectangle((sx - 8, sy - 8, sx + sw + 8, sy + sh + 8), 18, fill=(10, 14, 26, 255))
+        im.alpha_composite(_schermo(fr_bgr, sw, sh), (sx, sy)); d = ImageDraw.Draw(im)
+        _rec(d, sx + 14, sy + 12, t)
+        for cx in (int(w * 0.13), int(w * 0.87)):  # stick
+            cy = int(alto * 0.62)
+            d.ellipse((cx - 52, cy - 52, cx + 52, cy + 52), fill=(12, 18, 34, 255), outline=BO, width=3)
+            d.ellipse((cx - 22, cy - 22, cx + 22, cy + 22), fill=AR_)
+        return im
+    if tema == "foto":
+        w = int(alto * 1.75); im = Image.new("RGBA", (w, alto), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+        d.rounded_rectangle((0, 0, w - 1, alto - 1), 40, fill=BL, outline=BO, width=3)
+        sh = alto - 70; sw = int(sh * 3 / 2); sx, sy = 34, 35
+        im.alpha_composite(_schermo(fr_bgr, sw, sh, 10), (sx, sy)); d = ImageDraw.Draw(im)
+        for k in (1, 2):  # regola dei terzi
+            d.line((sx + sw * k // 3, sy, sx + sw * k // 3, sy + sh), fill=(255, 255, 255, 110), width=2)
+            d.line((sx, sy + sh * k // 3, sx + sw, sy + sh * k // 3), fill=(255, 255, 255, 110), width=2)
+        cx, cy, q = sx + sw // 2, sy + sh // 2, 34  # riquadro di messa a fuoco
+        for dx, dy in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
+            d.line((cx + dx * q, cy + dy * q, cx + dx * (q - 14), cy + dy * q), fill=AR_, width=4)
+            d.line((cx + dx * q, cy + dy * q, cx + dx * q, cy + dy * (q - 14)), fill=AR_, width=4)
+        bx = sx + sw + (w - sx - sw) // 2
+        d.ellipse((bx - 34, alto // 2 - 34, bx + 34, alto // 2 + 34), outline=BO, width=4); d.ellipse((bx - 12, alto // 2 - 12, bx + 12, alto // 2 + 12), fill=BO)
+        for by in (60, alto - 60): d.rounded_rectangle((bx - 26, by - 12, bx + 26, by + 12), 10, fill=(12, 18, 34, 255), outline=BO, width=2)
+        return im
+    # video: monitor da set
+    w = int(alto * 1.78) + 20; im = Image.new("RGBA", (w, alto), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    d.rounded_rectangle((0, 0, w - 1, alto - 1), 22, fill=BL, outline=BO, width=3)
+    sw, sh = w - 36, alto - 70; im.alpha_composite(_schermo(fr_bgr, sw, sh, 8), (18, 18)); d = ImageDraw.Draw(im)
+    m = 26; d.rectangle((18 + m, 18 + m, 18 + sw - m, 18 + sh - m), outline=(255, 255, 255, 90), width=2)  # area di sicurezza
+    _rec(d, 58, 56, t)
+    tc = f"00:00:{int(t) % 60:02d}:{int(t * 25) % 25:02d}"
+    d.text((w // 2, alto - 26), tc, font=_f(22), fill=(240, 242, 246, 255), anchor="mm")
+    d.ellipse((w - 60, alto - 38, w - 36, alto - 14), fill=AR_)
     return im
 
 
@@ -221,6 +244,7 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
     parole = [dict(w, t0=float(w["t0"]), t1=float(w["t1"])) for w in parole]
     brs = [dict(x, da=float(x["da"]), a=float(x["a"])) for x in broll]
     SCN = R.scene_da_parole(parole, totale)
+    TEMA = tema_da_parole(parole, (titolo or "") + " " + (GANCIO_TESTO or ""))  # drone / foto / video: decide la cornice delle riprese e l'etichetta delle finestre
     for sc in SCN:  # ricostruisco le tessere con le icone a linea (niente emoji)
         tess, visti = [], set()
         for w in sc["parole"]:
@@ -382,15 +406,15 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
             ok2, bf = bcap[br["file"]].read()
             if ok2 and not br.get("n"):
                 if bf.shape[1] != W: bf = cv2.resize(bf, (W, H))
-                ph_ = telefono(bf, 170)
+                ph_ = cornice(bf, TEMA, t - br["da"])
                 e = (t - br["da"]) * FPS; q = 1 - (1 - min(1.0, e / 8)) ** 3
                 ph_.putalpha(ph_.getchannel("A").point(lambda v: int(v * q)))
-                frame.alpha_composite(ph_, ((W - ph_.width) // 2, ZONA[1] - 20 + int(30 * (1 - q))))
+                frame.alpha_composite(ph_, ((W - ph_.width) // 2, (ZONA[1] + ZONA[3]) // 2 - ph_.height // 2 + int(30 * (1 - q))))
                 ok2 = False
             if ok2:
                 if bf.shape[1] != W: bf = cv2.resize(bf, (W, H))
                 hh = int(W * fh / fw); yy = (H - hh) // 2
-                win = finestra(fw, fh + 50, (br.get("titolo") or "Ripresa") + " · drone")
+                win = finestra(fw, fh + 50, (br.get("titolo") or "Ripresa") + " · " + {"drone": "drone", "foto": "foto", "video": "video"}[TEMA])
                 clip = Image.fromarray(cv2.cvtColor(cv2.resize(bf[yy:yy + hh], (fw - 16, fh - 8), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2RGB)).convert("RGBA")
                 mk = Image.new("L", clip.size, 0); ImageDraw.Draw(mk).rounded_rectangle((0, 0, clip.width - 1, clip.height - 1), 14, fill=255); clip.putalpha(mk)
                 win.alpha_composite(clip, (8, 50))

@@ -11,6 +11,7 @@ import cv2
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 from icone import icona_per, AR, BI
+from iconetema import linea_per as linea_tema, badge
 
 W, H, FPS = 1080, 1920, 30
 QUI = os.path.dirname(os.path.abspath(__file__))
@@ -315,7 +316,9 @@ def _render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=
     for b in B:
         b["icona"] = None
         big = next(p for p in b["parole"] if p["big"])
-        tema, f = icona_per(big["w"])
+        tema = linea_tema(big["w"])  # icona a linea specifica per la parola (4 dic: varie e in tema)
+        f = (lambda n=tema: badge(n)) if tema else None
+        if not f: tema, f = icona_per(big["w"])
         if not f or tema in usati or big["a"] - ultima < 3.5: continue
         ic = f(); n0, n1 = int(big["a"] * FPS), min(int(b["fine"] * FPS) + 1, N)
         xb, yb = b["xy_big"][0] + 20, b["xy_big"][1] + 20

@@ -1,0 +1,1309 @@
+{
+ "versione": 1,
+ "nota": "Generato da crea_catalogo.py: ogni elemento è disegnato dalle stesse funzioni del montaggio.",
+ "colori": {
+  "arancio": "#FF6B1A",
+  "blu_notte": "#14213D",
+  "bianco_caldo": "#FBF6EE"
+ },
+ "tipologie": {
+  "drone": {
+   "nome": "Droni",
+   "icone": [
+    {
+     "icona": "drone",
+     "parole": [
+      "drone",
+      "droni",
+      "dji",
+      "quadricott"
+     ],
+     "cinetico": "icone/drone/drone_cinetico.jpg",
+     "classico": "icone/drone/drone_classico.jpg"
+    },
+    {
+     "icona": "plane",
+     "parole": [
+      "decoll",
+      "atterr"
+     ],
+     "cinetico": "icone/drone/plane_cinetico.jpg",
+     "classico": "icone/drone/plane_classico.jpg"
+    },
+    {
+     "icona": "rotate-360",
+     "parole": [
+      "elica",
+      "eliche",
+      "orbita",
+      "orbitale",
+      "giro"
+     ],
+     "cinetico": "icone/drone/rotate-360_cinetico.jpg",
+     "classico": "icone/drone/rotate-360_classico.jpg"
+    },
+    {
+     "icona": "battery",
+     "parole": [
+      "batteri",
+      "autonomia"
+     ],
+     "cinetico": "icone/drone/battery_cinetico.jpg",
+     "classico": "icone/drone/battery_classico.jpg"
+    },
+    {
+     "icona": "battery-charging",
+     "parole": [
+      "carica",
+      "ricarica",
+      "caricabatt"
+     ],
+     "cinetico": "icone/drone/battery-charging_cinetico.jpg",
+     "classico": "icone/drone/battery-charging_classico.jpg"
+    },
+    {
+     "icona": "wind",
+     "parole": [
+      "vento",
+      "raffic"
+     ],
+     "cinetico": "icone/drone/wind_cinetico.jpg",
+     "classico": "icone/drone/wind_classico.jpg"
+    },
+    {
+     "icona": "snowflake",
+     "parole": [
+      "freddo",
+      "inverno",
+      "gelo",
+      "neve"
+     ],
+     "cinetico": "icone/drone/snowflake_cinetico.jpg",
+     "classico": "icone/drone/snowflake_classico.jpg"
+    },
+    {
+     "icona": "temperature",
+     "parole": [
+      "temperatur",
+      "gradi"
+     ],
+     "cinetico": "icone/drone/temperature_cinetico.jpg",
+     "classico": "icone/drone/temperature_classico.jpg"
+    },
+    {
+     "icona": "satellite",
+     "parole": [
+      "gps",
+      "satellit"
+     ],
+     "cinetico": "icone/drone/satellite_cinetico.jpg",
+     "classico": "icone/drone/satellite_classico.jpg"
+    },
+    {
+     "icona": "map-pin",
+     "parole": [
+      "mappa",
+      "zona",
+      "zone",
+      "spazio aereo"
+     ],
+     "cinetico": "icone/drone/map-pin_cinetico.jpg",
+     "classico": "icone/drone/map-pin_classico.jpg"
+    },
+    {
+     "icona": "route",
+     "parole": [
+      "inseguim",
+      "segue",
+      "insegui"
+     ],
+     "cinetico": "icone/drone/route_cinetico.jpg",
+     "classico": "icone/drone/route_classico.jpg"
+    },
+    {
+     "icona": "license",
+     "parole": [
+      "patentin",
+      "attestat",
+      "licenz",
+      "easa",
+      "enac",
+      "d-flight",
+      "registr",
+      "legge",
+      "norma",
+      "regole",
+      "regola"
+     ],
+     "cinetico": "icone/drone/license_cinetico.jpg",
+     "classico": "icone/drone/license_classico.jpg"
+    },
+    {
+     "icona": "shield-check",
+     "parole": [
+      "assicuraz"
+     ],
+     "cinetico": "icone/drone/shield-check_cinetico.jpg",
+     "classico": "icone/drone/shield-check_classico.jpg"
+    },
+    {
+     "icona": "scale",
+     "parole": [
+      "grammi",
+      "peso",
+      "pesa",
+      "250"
+     ],
+     "cinetico": "icone/drone/scale_cinetico.jpg",
+     "classico": "icone/drone/scale_classico.jpg"
+    },
+    {
+     "icona": "device-gamepad-2",
+     "parole": [
+      "radiocom",
+      "stick",
+      "controller",
+      "comandi"
+     ],
+     "cinetico": "icone/drone/device-gamepad-2_cinetico.jpg",
+     "classico": "icone/drone/device-gamepad-2_classico.jpg"
+    },
+    {
+     "icona": "antenna",
+     "parole": [
+      "antenna",
+      "segnale"
+     ],
+     "cinetico": "icone/drone/antenna_cinetico.jpg",
+     "classico": "icone/drone/antenna_classico.jpg"
+    },
+    {
+     "icona": "cloud-rain",
+     "parole": [
+      "pioggia",
+      "piove"
+     ],
+     "cinetico": "icone/drone/cloud-rain_cinetico.jpg",
+     "classico": "icone/drone/cloud-rain_classico.jpg"
+    },
+    {
+     "icona": "cloud",
+     "parole": [
+      "nuvol",
+      "meteo",
+      "cielo"
+     ],
+     "cinetico": "icone/drone/cloud_cinetico.jpg",
+     "classico": "icone/drone/cloud_classico.jpg"
+    },
+    {
+     "icona": "arrow-up",
+     "parole": [
+      "quota",
+      "altezza",
+      "metri",
+      "salgono",
+      "salire",
+      "sali",
+      "alto"
+     ],
+     "cinetico": "icone/drone/arrow-up_cinetico.jpg",
+     "classico": "icone/drone/arrow-up_classico.jpg"
+    },
+    {
+     "icona": "arrow-down",
+     "parole": [
+      "zenital",
+      "basso",
+      "top-down"
+     ],
+     "cinetico": "icone/drone/arrow-down_cinetico.jpg",
+     "classico": "icone/drone/arrow-down_classico.jpg"
+    },
+    {
+     "icona": "mountain",
+     "parole": [
+      "reveal",
+      "rivelaz"
+     ],
+     "cinetico": "icone/drone/mountain_cinetico.jpg",
+     "classico": "icone/drone/mountain_classico.jpg"
+    }
+   ],
+   "tavola": "icone/drone/_tavola.jpg",
+   "cornice": {
+    "file": "cornici/drone.jpg",
+    "uso": "reel sui droni: la ripresa nello schermo del radiocomando",
+    "animazione": "motion/cornice_drone.mp4"
+   }
+  },
+  "foto": {
+   "nome": "Fotografia",
+   "icone": [
+    {
+     "icona": "camera",
+     "parole": [
+      "fotocamer",
+      "reflex",
+      "mirrorless",
+      "foto",
+      "fotograf",
+      "scatt",
+      "scatto",
+      "scatti"
+     ],
+     "cinetico": "icone/foto/camera_cinetico.jpg",
+     "classico": "icone/foto/camera_classico.jpg"
+    },
+    {
+     "icona": "aperture",
+     "parole": [
+      "obiettiv",
+      "lente",
+      "lenti",
+      "focale",
+      "grandangol",
+      "teleobiett",
+      "diaframm",
+      "apertura"
+     ],
+     "cinetico": "icone/foto/aperture_cinetico.jpg",
+     "classico": "icone/foto/aperture_classico.jpg"
+    },
+    {
+     "icona": "focus-centered",
+     "parole": [
+      "fuoco",
+      "nitid",
+      "messa"
+     ],
+     "cinetico": "icone/foto/focus-centered_cinetico.jpg",
+     "classico": "icone/foto/focus-centered_classico.jpg"
+    },
+    {
+     "icona": "blur",
+     "parole": [
+      "sfocat",
+      "sfocatura",
+      "bokeh",
+      "sfondo"
+     ],
+     "cinetico": "icone/foto/blur_cinetico.jpg",
+     "classico": "icone/foto/blur_classico.jpg"
+    },
+    {
+     "icona": "adjustments-horizontal",
+     "parole": [
+      "iso",
+      "rumore",
+      "grana"
+     ],
+     "cinetico": "icone/foto/adjustments-horizontal_cinetico.jpg",
+     "classico": "icone/foto/adjustments-horizontal_classico.jpg"
+    },
+    {
+     "icona": "clock",
+     "parole": [
+      "otturat",
+      "shutter",
+      "esposiz",
+      "sessantesimo",
+      "centoventesimo"
+     ],
+     "cinetico": "icone/foto/clock_cinetico.jpg",
+     "classico": "icone/foto/clock_classico.jpg"
+    },
+    {
+     "icona": "moon-stars",
+     "parole": [
+      "notte",
+      "notturn",
+      "stelle",
+      "buio"
+     ],
+     "cinetico": "icone/foto/moon-stars_cinetico.jpg",
+     "classico": "icone/foto/moon-stars_classico.jpg"
+    },
+    {
+     "icona": "moon",
+     "parole": [
+      "luna"
+     ],
+     "cinetico": "icone/foto/moon_cinetico.jpg",
+     "classico": "icone/foto/moon_classico.jpg"
+    },
+    {
+     "icona": "bolt",
+     "parole": [
+      "flash"
+     ],
+     "cinetico": "icone/foto/bolt_cinetico.jpg",
+     "classico": "icone/foto/bolt_classico.jpg"
+    },
+    {
+     "icona": "palette",
+     "parole": [
+      "bilanciam",
+      "bianco",
+      "tonalit",
+      "caldo"
+     ],
+     "cinetico": "icone/foto/palette_cinetico.jpg",
+     "classico": "icone/foto/palette_classico.jpg"
+    },
+    {
+     "icona": "contrast",
+     "parole": [
+      "contrasto"
+     ],
+     "cinetico": "icone/foto/contrast_cinetico.jpg",
+     "classico": "icone/foto/contrast_classico.jpg"
+    },
+    {
+     "icona": "color-filter",
+     "parole": [
+      "filtro",
+      "filtri",
+      "nd"
+     ],
+     "cinetico": "icone/foto/color-filter_cinetico.jpg",
+     "classico": "icone/foto/color-filter_classico.jpg"
+    },
+    {
+     "icona": "frame",
+     "parole": [
+      "composiz",
+      "terzi",
+      "inquadratur",
+      "inquadra"
+     ],
+     "cinetico": "icone/foto/frame_cinetico.jpg",
+     "classico": "icone/foto/frame_classico.jpg"
+    },
+    {
+     "icona": "aspect-ratio",
+     "parole": [
+      "verticale",
+      "orizzontal",
+      "formato",
+      "proporz"
+     ],
+     "cinetico": "icone/foto/aspect-ratio_cinetico.jpg",
+     "classico": "icone/foto/aspect-ratio_classico.jpg"
+    },
+    {
+     "icona": "photo-edit",
+     "parole": [
+      "raw",
+      "ritocc",
+      "lightroom",
+      "photoshop",
+      "editing"
+     ],
+     "cinetico": "icone/foto/photo-edit_cinetico.jpg",
+     "classico": "icone/foto/photo-edit_classico.jpg"
+    },
+    {
+     "icona": "zoom-in",
+     "parole": [
+      "zoom"
+     ],
+     "cinetico": "icone/foto/zoom-in_cinetico.jpg",
+     "classico": "icone/foto/zoom-in_classico.jpg"
+    },
+    {
+     "icona": "device-sd-card",
+     "parole": [
+      "scheda",
+      "schede",
+      "memoria",
+      "sd"
+     ],
+     "cinetico": "icone/foto/device-sd-card_cinetico.jpg",
+     "classico": "icone/foto/device-sd-card_classico.jpg"
+    },
+    {
+     "icona": "cloud-upload",
+     "parole": [
+      "backup",
+      "cloud"
+     ],
+     "cinetico": "icone/foto/cloud-upload_cinetico.jpg",
+     "classico": "icone/foto/cloud-upload_classico.jpg"
+    },
+    {
+     "icona": "database",
+     "parole": [
+      "disco",
+      "archivio",
+      "hard"
+     ],
+     "cinetico": "icone/foto/database_cinetico.jpg",
+     "classico": "icone/foto/database_classico.jpg"
+    },
+    {
+     "icona": "copy",
+     "parole": [
+      "copia",
+      "copie",
+      "3-2-1"
+     ],
+     "cinetico": "icone/foto/copy_cinetico.jpg",
+     "classico": "icone/foto/copy_classico.jpg"
+    },
+    {
+     "icona": "user",
+     "parole": [
+      "ritratt",
+      "persona",
+      "persone",
+      "volto",
+      "volti"
+     ],
+     "cinetico": "icone/foto/user_cinetico.jpg",
+     "classico": "icone/foto/user_classico.jpg"
+    },
+    {
+     "icona": "mountain",
+     "parole": [
+      "paesagg",
+      "montagn",
+      "panoram"
+     ],
+     "cinetico": "icone/foto/mountain_cinetico.jpg",
+     "classico": "icone/foto/mountain_classico.jpg"
+    },
+    {
+     "icona": "christmas-tree",
+     "parole": [
+      "natale",
+      "albero"
+     ],
+     "cinetico": "icone/foto/christmas-tree_cinetico.jpg",
+     "classico": "icone/foto/christmas-tree_classico.jpg"
+    },
+    {
+     "icona": "gift",
+     "parole": [
+      "regal"
+     ],
+     "cinetico": "icone/foto/gift_cinetico.jpg",
+     "classico": "icone/foto/gift_classico.jpg"
+    },
+    {
+     "icona": "sparkles",
+     "parole": [
+      "capodanno",
+      "fuochi",
+      "botti"
+     ],
+     "cinetico": "icone/foto/sparkles_cinetico.jpg",
+     "classico": "icone/foto/sparkles_classico.jpg"
+    },
+    {
+     "icona": "lamp",
+     "parole": [
+      "lampad",
+      "lucine",
+      "luci"
+     ],
+     "cinetico": "icone/foto/lamp_cinetico.jpg",
+     "classico": "icone/foto/lamp_classico.jpg"
+    },
+    {
+     "icona": "wave-square",
+     "parole": [
+      "sfarfall",
+      "flicker"
+     ],
+     "cinetico": "icone/foto/wave-square_cinetico.jpg",
+     "classico": "icone/foto/wave-square_classico.jpg"
+    },
+    {
+     "icona": "sun",
+     "parole": [
+      "sole",
+      "luce",
+      "luminos",
+      "controluce"
+     ],
+     "cinetico": "icone/foto/sun_cinetico.jpg",
+     "classico": "icone/foto/sun_classico.jpg"
+    },
+    {
+     "icona": "sunrise",
+     "parole": [
+      "alba",
+      "d'oro",
+      "oro"
+     ],
+     "cinetico": "icone/foto/sunrise_cinetico.jpg",
+     "classico": "icone/foto/sunrise_classico.jpg"
+    },
+    {
+     "icona": "sunset",
+     "parole": [
+      "tramont"
+     ],
+     "cinetico": "icone/foto/sunset_cinetico.jpg",
+     "classico": "icone/foto/sunset_classico.jpg"
+    }
+   ],
+   "tavola": "icone/foto/_tavola.jpg",
+   "cornice": {
+    "file": "cornici/foto.jpg",
+    "uso": "reel di fotografia: retro della fotocamera con griglia dei terzi e messa a fuoco",
+    "animazione": "motion/cornice_foto.mp4"
+   }
+  },
+  "video": {
+   "nome": "Video e montaggio",
+   "icone": [
+    {
+     "icona": "movie",
+     "parole": [
+      "film",
+      "cinema",
+      "cinematic",
+      "cinematografic"
+     ],
+     "cinetico": "icone/video/movie_cinetico.jpg",
+     "classico": "icone/video/movie_classico.jpg"
+    },
+    {
+     "icona": "video",
+     "parole": [
+      "video",
+      "riprese",
+      "ripresa",
+      "reel",
+      "girare",
+      "girato"
+     ],
+     "cinetico": "icone/video/video_cinetico.jpg",
+     "classico": "icone/video/video_classico.jpg"
+    },
+    {
+     "icona": "cut",
+     "parole": [
+      "montaggio",
+      "tagli",
+      "taglio",
+      "montare",
+      "monta"
+     ],
+     "cinetico": "icone/video/cut_cinetico.jpg",
+     "classico": "icone/video/cut_classico.jpg"
+    },
+    {
+     "icona": "timeline",
+     "parole": [
+      "timeline"
+     ],
+     "cinetico": "icone/video/timeline_cinetico.jpg",
+     "classico": "icone/video/timeline_classico.jpg"
+    },
+    {
+     "icona": "microphone",
+     "parole": [
+      "audio",
+      "voce",
+      "microfon"
+     ],
+     "cinetico": "icone/video/microphone_cinetico.jpg",
+     "classico": "icone/video/microphone_classico.jpg"
+    },
+    {
+     "icona": "music",
+     "parole": [
+      "musica",
+      "canzone",
+      "brano"
+     ],
+     "cinetico": "icone/video/music_cinetico.jpg",
+     "classico": "icone/video/music_classico.jpg"
+    },
+    {
+     "icona": "headphones",
+     "parole": [
+      "cuffie"
+     ],
+     "cinetico": "icone/video/headphones_cinetico.jpg",
+     "classico": "icone/video/headphones_classico.jpg"
+    },
+    {
+     "icona": "volume",
+     "parole": [
+      "volume"
+     ],
+     "cinetico": "icone/video/volume_cinetico.jpg",
+     "classico": "icone/video/volume_classico.jpg"
+    },
+    {
+     "icona": "arrows-move",
+     "parole": [
+      "stabilizz",
+      "gimbal"
+     ],
+     "cinetico": "icone/video/arrows-move_cinetico.jpg",
+     "classico": "icone/video/arrows-move_classico.jpg"
+    },
+    {
+     "icona": "activity",
+     "parole": [
+      "mosso",
+      "trema",
+      "tremol",
+      "nervos",
+      "strapp"
+     ],
+     "cinetico": "icone/video/activity_cinetico.jpg",
+     "classico": "icone/video/activity_classico.jpg"
+    },
+    {
+     "icona": "hourglass",
+     "parole": [
+      "rallenty",
+      "slow"
+     ],
+     "cinetico": "icone/video/hourglass_cinetico.jpg",
+     "classico": "icone/video/hourglass_classico.jpg"
+    },
+    {
+     "icona": "clock-hour-4",
+     "parole": [
+      "timelapse",
+      "time-lapse",
+      "hyperlapse"
+     ],
+     "cinetico": "icone/video/clock-hour-4_cinetico.jpg",
+     "classico": "icone/video/clock-hour-4_classico.jpg"
+    },
+    {
+     "icona": "slideshow",
+     "parole": [
+      "fps",
+      "fotogramm"
+     ],
+     "cinetico": "icone/video/slideshow_cinetico.jpg",
+     "classico": "icone/video/slideshow_classico.jpg"
+    },
+    {
+     "icona": "frame",
+     "parole": [
+      "4k",
+      "risoluz"
+     ],
+     "cinetico": "icone/video/frame_cinetico.jpg",
+     "classico": "icone/video/frame_classico.jpg"
+    },
+    {
+     "icona": "player-record",
+     "parole": [
+      "registra",
+      "rec"
+     ],
+     "cinetico": "icone/video/player-record_cinetico.jpg",
+     "classico": "icone/video/player-record_classico.jpg"
+    },
+    {
+     "icona": "repeat",
+     "parole": [
+      "loop",
+      "ripet"
+     ],
+     "cinetico": "icone/video/repeat_cinetico.jpg",
+     "classico": "icone/video/repeat_classico.jpg"
+    },
+    {
+     "icona": "arrows-maximize",
+     "parole": [
+      "transiz"
+     ],
+     "cinetico": "icone/video/arrows-maximize_cinetico.jpg",
+     "classico": "icone/video/arrows-maximize_classico.jpg"
+    },
+    {
+     "icona": "palette",
+     "parole": [
+      "grading",
+      "lut",
+      "colore",
+      "colori"
+     ],
+     "cinetico": "icone/video/palette_cinetico.jpg",
+     "classico": "icone/video/palette_classico.jpg"
+    },
+    {
+     "icona": "device-laptop",
+     "parole": [
+      "computer",
+      "pc",
+      "laptop",
+      "portatile"
+     ],
+     "cinetico": "icone/video/device-laptop_cinetico.jpg",
+     "classico": "icone/video/device-laptop_classico.jpg"
+    },
+    {
+     "icona": "device-mobile",
+     "parole": [
+      "telefono",
+      "smartphone",
+      "iphone",
+      "cellulare"
+     ],
+     "cinetico": "icone/video/device-mobile_cinetico.jpg",
+     "classico": "icone/video/device-mobile_classico.jpg"
+    },
+    {
+     "icona": "device-tv",
+     "parole": [
+      "tv",
+      "televis",
+      "schermo",
+      "monitor"
+     ],
+     "cinetico": "icone/video/device-tv_cinetico.jpg",
+     "classico": "icone/video/device-tv_classico.jpg"
+    }
+   ],
+   "tavola": "icone/video/_tavola.jpg",
+   "cornice": {
+    "file": "cornici/video.jpg",
+    "uso": "reel di video e montaggio: monitor da set con REC e timecode",
+    "animazione": "motion/cornice_video.mp4"
+   }
+  },
+  "attrezzatura": {
+   "nome": "Attrezzatura e acquisti",
+   "icone": [
+    {
+     "icona": "shopping-cart",
+     "parole": [
+      "compra",
+      "comprare",
+      "acquist",
+      "carrello"
+     ],
+     "cinetico": "icone/attrezzatura/shopping-cart_cinetico.jpg",
+     "classico": "icone/attrezzatura/shopping-cart_classico.jpg"
+    },
+    {
+     "icona": "coin",
+     "parole": [
+      "prezzo",
+      "euro",
+      "costo",
+      "costa",
+      "budget",
+      "soldi",
+      "spendere"
+     ],
+     "cinetico": "icone/attrezzatura/coin_cinetico.jpg",
+     "classico": "icone/attrezzatura/coin_classico.jpg"
+    },
+    {
+     "icona": "package",
+     "parole": [
+      "accessori",
+      "kit",
+      "zaino",
+      "borsa",
+      "custodia"
+     ],
+     "cinetico": "icone/attrezzatura/package_cinetico.jpg",
+     "classico": "icone/attrezzatura/package_classico.jpg"
+    },
+    {
+     "icona": "tools",
+     "parole": [
+      "attrezzat",
+      "strumenti"
+     ],
+     "cinetico": "icone/attrezzatura/tools_cinetico.jpg",
+     "classico": "icone/attrezzatura/tools_classico.jpg"
+    },
+    {
+     "icona": "camera-plus",
+     "parole": [
+      "treppied",
+      "cavallett"
+     ],
+     "cinetico": "icone/attrezzatura/camera-plus_cinetico.jpg",
+     "classico": "icone/attrezzatura/camera-plus_classico.jpg"
+    }
+   ],
+   "tavola": "icone/attrezzatura/_tavola.jpg"
+  },
+  "discorso": {
+   "nome": "Discorso e social",
+   "icone": [
+    {
+     "icona": "x",
+     "parole": [
+      "errore",
+      "errori",
+      "sbagli",
+      "sbagliato"
+     ],
+     "cinetico": "icone/discorso/x_cinetico.jpg",
+     "classico": "icone/discorso/x_classico.jpg"
+    },
+    {
+     "icona": "alert-triangle",
+     "parole": [
+      "problema",
+      "attenzione",
+      "rischi",
+      "rischio"
+     ],
+     "cinetico": "icone/discorso/alert-triangle_cinetico.jpg",
+     "classico": "icone/discorso/alert-triangle_classico.jpg"
+    },
+    {
+     "icona": "bulb",
+     "parole": [
+      "consiglio",
+      "trucco",
+      "idea",
+      "segreto"
+     ],
+     "cinetico": "icone/discorso/bulb_cinetico.jpg",
+     "classico": "icone/discorso/bulb_classico.jpg"
+    },
+    {
+     "icona": "bookmark",
+     "parole": [
+      "salva",
+      "salvalo",
+      "salvatelo"
+     ],
+     "cinetico": "icone/discorso/bookmark_cinetico.jpg",
+     "classico": "icone/discorso/bookmark_classico.jpg"
+    },
+    {
+     "icona": "send",
+     "parole": [
+      "condividi",
+      "manda",
+      "mandalo",
+      "invia"
+     ],
+     "cinetico": "icone/discorso/send_cinetico.jpg",
+     "classico": "icone/discorso/send_classico.jpg"
+    },
+    {
+     "icona": "message-circle",
+     "parole": [
+      "commenta",
+      "scrivi",
+      "scrivimi",
+      "direct",
+      "messagg"
+     ],
+     "cinetico": "icone/discorso/message-circle_cinetico.jpg",
+     "classico": "icone/discorso/message-circle_classico.jpg"
+    },
+    {
+     "icona": "check",
+     "parole": [
+      "giusto",
+      "funziona",
+      "perfett",
+      "corretto"
+     ],
+     "cinetico": "icone/discorso/check_cinetico.jpg",
+     "classico": "icone/discorso/check_classico.jpg"
+    },
+    {
+     "icona": "ban",
+     "parole": [
+      "vietato",
+      "proibit"
+     ],
+     "cinetico": "icone/discorso/ban_cinetico.jpg",
+     "classico": "icone/discorso/ban_classico.jpg"
+    },
+    {
+     "icona": "shield",
+     "parole": [
+      "sicur",
+      "sicurezza"
+     ],
+     "cinetico": "icone/discorso/shield_cinetico.jpg",
+     "classico": "icone/discorso/shield_classico.jpg"
+    },
+    {
+     "icona": "rocket",
+     "parole": [
+      "veloce",
+      "rapido",
+      "subito",
+      "partono",
+      "parti",
+      "parte",
+      "decolla"
+     ],
+     "cinetico": "icone/discorso/rocket_cinetico.jpg",
+     "classico": "icone/discorso/rocket_classico.jpg"
+    },
+    {
+     "icona": "wave-sine",
+     "parole": [
+      "lento",
+      "lentamente",
+      "costante",
+      "fluido"
+     ],
+     "cinetico": "icone/discorso/wave-sine_cinetico.jpg",
+     "classico": "icone/discorso/wave-sine_classico.jpg"
+    },
+    {
+     "icona": "trophy",
+     "parole": [
+      "miglior",
+      "premio",
+      "top"
+     ],
+     "cinetico": "icone/discorso/trophy_cinetico.jpg",
+     "classico": "icone/discorso/trophy_classico.jpg"
+    },
+    {
+     "icona": "trending-up",
+     "parole": [
+      "follower",
+      "crescita",
+      "visual"
+     ],
+     "cinetico": "icone/discorso/trending-up_cinetico.jpg",
+     "classico": "icone/discorso/trending-up_classico.jpg"
+    },
+    {
+     "icona": "brand-instagram",
+     "parole": [
+      "instagram"
+     ],
+     "cinetico": "icone/discorso/brand-instagram_cinetico.jpg",
+     "classico": "icone/discorso/brand-instagram_classico.jpg"
+    },
+    {
+     "icona": "brand-youtube",
+     "parole": [
+      "youtube"
+     ],
+     "cinetico": "icone/discorso/brand-youtube_cinetico.jpg",
+     "classico": "icone/discorso/brand-youtube_classico.jpg"
+    },
+    {
+     "icona": "brand-tiktok",
+     "parole": [
+      "tiktok"
+     ],
+     "cinetico": "icone/discorso/brand-tiktok_cinetico.jpg",
+     "classico": "icone/discorso/brand-tiktok_classico.jpg"
+    },
+    {
+     "icona": "help",
+     "parole": [
+      "domanda",
+      "domande",
+      "perché"
+     ],
+     "cinetico": "icone/discorso/help_cinetico.jpg",
+     "classico": "icone/discorso/help_classico.jpg"
+    },
+    {
+     "icona": "clock",
+     "parole": [
+      "tempo",
+      "minuti",
+      "secondi",
+      "ore"
+     ],
+     "cinetico": "icone/discorso/clock_cinetico.jpg",
+     "classico": "icone/discorso/clock_classico.jpg"
+    },
+    {
+     "icona": "eye",
+     "parole": [
+      "occhio",
+      "vedere",
+      "guardi",
+      "riguardi",
+      "notare"
+     ],
+     "cinetico": "icone/discorso/eye_cinetico.jpg",
+     "classico": "icone/discorso/eye_classico.jpg"
+    },
+    {
+     "icona": "hand-stop",
+     "parole": [
+      "frenano",
+      "frena",
+      "fermati",
+      "fermo"
+     ],
+     "cinetico": "icone/discorso/hand-stop_cinetico.jpg",
+     "classico": "icone/discorso/hand-stop_classico.jpg"
+    },
+    {
+     "icona": "list-check",
+     "parole": [
+      "lista",
+      "passi",
+      "passaggi"
+     ],
+     "cinetico": "icone/discorso/list-check_cinetico.jpg",
+     "classico": "icone/discorso/list-check_classico.jpg"
+    },
+    {
+     "icona": "beach",
+     "parole": [
+      "spiaggia",
+      "mare"
+     ],
+     "cinetico": "icone/discorso/beach_cinetico.jpg",
+     "classico": "icone/discorso/beach_classico.jpg"
+    },
+    {
+     "icona": "star",
+     "parole": [
+      "professionist"
+     ],
+     "cinetico": "icone/discorso/star_cinetico.jpg",
+     "classico": "icone/discorso/star_classico.jpg"
+    },
+    {
+     "icona": "sparkles",
+     "parole": [
+      "bellissim",
+      "magia",
+      "wow"
+     ],
+     "cinetico": "icone/discorso/sparkles_cinetico.jpg",
+     "classico": "icone/discorso/sparkles_classico.jpg"
+    },
+    {
+     "icona": "settings",
+     "parole": [
+      "impostaz",
+      "imposta",
+      "settaggi"
+     ],
+     "cinetico": "icone/discorso/settings_cinetico.jpg",
+     "classico": "icone/discorso/settings_classico.jpg"
+    },
+    {
+     "icona": "rotate-clockwise",
+     "parole": [
+      "ruota",
+      "ruotano",
+      "rotazione"
+     ],
+     "cinetico": "icone/discorso/rotate-clockwise_cinetico.jpg",
+     "classico": "icone/discorso/rotate-clockwise_classico.jpg"
+    },
+    {
+     "icona": "timeline",
+     "parole": [
+      "ritmo"
+     ],
+     "cinetico": "icone/discorso/timeline_cinetico.jpg",
+     "classico": "icone/discorso/timeline_classico.jpg"
+    },
+    {
+     "icona": "calendar",
+     "parole": [
+      "calendario",
+      "giorno",
+      "giorni"
+     ],
+     "cinetico": "icone/discorso/calendar_cinetico.jpg",
+     "classico": "icone/discorso/calendar_classico.jpg"
+    },
+    {
+     "icona": "home",
+     "parole": [
+      "casa",
+      "domotica"
+     ],
+     "cinetico": "icone/discorso/home_cinetico.jpg",
+     "classico": "icone/discorso/home_classico.jpg"
+    },
+    {
+     "icona": "robot",
+     "parole": [
+      "intelligenza",
+      "chatgpt"
+     ],
+     "cinetico": "icone/discorso/robot_cinetico.jpg",
+     "classico": "icone/discorso/robot_classico.jpg"
+    }
+   ],
+   "tavola": "icone/discorso/_tavola.jpg"
+  }
+ },
+ "stili": {
+  "classico": {
+   "elementi": [
+    {
+     "nome": "Titolo del gancio",
+     "uso": "primi secondi, sul petto: due righe maiuscole, la parola lunga in arancio",
+     "file": "grafiche/gancio.jpg"
+    },
+    {
+     "nome": "Titolo a sfumatura",
+     "uso": "titolo di sezione",
+     "file": "grafiche/titolo.jpg"
+    },
+    {
+     "nome": "Finestra",
+     "uso": "contenitore delle riprese numerate e delle liste",
+     "file": "grafiche/finestra.jpg"
+    },
+    {
+     "nome": "Pillola del passo",
+     "uso": "etichetta 01/02/03 sopra la ripresa di ogni passaggio",
+     "file": "grafiche/pillola_passo.jpg"
+    },
+    {
+     "nome": "Tessera numero",
+     "uso": "elenco numerato (\"3 mosse\"): le tessere si accendono una alla volta",
+     "file": "grafiche/tessera_numero.jpg"
+    },
+    {
+     "nome": "Interruttore",
+     "uso": "frasi all'imperativo (\"imposta...\", \"usa...\"): si accende",
+     "file": "grafiche/interruttore.jpg"
+    },
+    {
+     "nome": "Chip",
+     "uso": "etichetta breve",
+     "file": "grafiche/chip.jpg"
+    },
+    {
+     "nome": "Badge cinetico",
+     "uso": "stile cinetico: icona accanto alla parola grande",
+     "file": "grafiche/badge.jpg"
+    }
+   ],
+   "motion": [
+    {
+     "nome": "Ingresso tessera con spunta",
+     "file": "motion/tessera.mp4"
+    },
+    {
+     "nome": "Ingresso titolo del gancio",
+     "file": "motion/gancio.mp4"
+    },
+    {
+     "nome": "Elenco numerato",
+     "file": "motion/elenco.mp4"
+    }
+   ]
+  },
+  "cinetico": {
+   "motion": [
+    {
+     "nome": "Comparsa del badge a tema",
+     "file": "motion/badge.mp4"
+    }
+   ],
+   "illustrazioni": [
+    {
+     "nome": "drone",
+     "file": "illustrazioni/drone.jpg"
+    },
+    {
+     "nome": "zigzag",
+     "file": "illustrazioni/zigzag.jpg"
+    },
+    {
+     "nome": "freccia_su",
+     "file": "illustrazioni/freccia_su.jpg"
+    },
+    {
+     "nome": "ciak",
+     "file": "illustrazioni/ciak.jpg"
+    },
+    {
+     "nome": "rivelazione",
+     "file": "illustrazioni/rivelazione.jpg"
+    },
+    {
+     "nome": "zenitale",
+     "file": "illustrazioni/zenitale.jpg"
+    },
+    {
+     "nome": "sole",
+     "file": "illustrazioni/sole.jpg"
+    },
+    {
+     "nome": "segnalibro",
+     "file": "illustrazioni/segnalibro.jpg"
+    },
+    {
+     "nome": "aeroplanino",
+     "file": "illustrazioni/aeroplanino.jpg"
+    },
+    {
+     "nome": "fotocamera",
+     "file": "illustrazioni/fotocamera.jpg"
+    },
+    {
+     "nome": "play",
+     "file": "illustrazioni/play.jpg"
+    },
+    {
+     "nome": "croce",
+     "file": "illustrazioni/croce.jpg"
+    },
+    {
+     "nome": "orologio",
+     "file": "illustrazioni/orologio.jpg"
+    },
+    {
+     "nome": "spunta",
+     "file": "illustrazioni/spunta.jpg"
+    },
+    {
+     "nome": "occhio",
+     "file": "illustrazioni/occhio.jpg"
+    },
+    {
+     "nome": "radiocomando",
+     "file": "illustrazioni/radiocomando.jpg"
+    },
+    {
+     "nome": "stop",
+     "file": "illustrazioni/stop.jpg"
+    },
+    {
+     "nome": "ruota",
+     "file": "illustrazioni/ruota.jpg"
+    },
+    {
+     "nome": "timeline",
+     "file": "illustrazioni/timeline.jpg"
+    },
+    {
+     "nome": "lista",
+     "file": "illustrazioni/lista.jpg"
+    },
+    {
+     "nome": "stella",
+     "file": "illustrazioni/stella.jpg"
+    },
+    {
+     "nome": "onda",
+     "file": "illustrazioni/onda.jpg"
+    },
+    {
+     "nome": "spiaggia",
+     "file": "illustrazioni/spiaggia.jpg"
+    }
+   ]
+  }
+ }
+}
