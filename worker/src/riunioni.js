@@ -10,6 +10,8 @@ import { SQUADRA, DELEGABILI, agId, cliente, eseguiPiano, HA_CLIP } from './agen
 import { GENERI } from './stili.js';
 import { nuovoPianoAvatar, richiestaProfilo, claudeWeb } from './avatar.js';
 import { STILI_REEL, stileDaTesto } from './stile_reel.js';
+import { eRegolaReel, nuovaRegolaReel } from './regole_reel.js';
+import { usaHeygen } from './heygen_montaggio.js';
 import { chi } from './consumi.js';
 import { nuovaSeriePost } from './post.js';
 
@@ -77,8 +79,19 @@ export async function chiediDirettrice(env, testo, clienteId) {
       return chiediDirettrice(env, `${attesa.testo}\n[STILE REEL: ${scelto}]`, attesa.cliente_id || clienteId);
     }
   }
+  // REGOLA SUI REEL ("gancio a tutti i reel", "d'ora in poi..."): diventa regola fissa per HeyGen + modifica dei reel già fatti
+  if (eRegolaReel(testo)) {
+    const cfgR = await configurazione(env);
+    if (usaHeygen(cfgR)) {
+      await run(env, 'INSERT INTO chat (canale, ruolo, testo, quando) VALUES (?,?,?,?)', 'capo', 'user', testo, ora());
+      const x = await nuovaRegolaReel(env, chi(cfgR, { area: 'riunioni', agente: 'capo' }), testo);
+      const risposta = `Fatto: è una regola fissa per tutti i reel.\n\nRegola: ${x.regola.regola}\n\n${x.aggiornati ? `I ${x.aggiornati} reel già fatti e non ancora programmati li aggiorna HeyGen da solo con questa modifica (costa crediti HeyGen).` : 'Vale dai prossimi reel.'}`;
+      await run(env, 'INSERT INTO chat (canale, ruolo, testo, quando) VALUES (?,?,?,?)', 'capo', 'assistant', risposta, ora());
+      return { risposta, incarichi: [] };
+    }
+  }
   const profSenzaArg = (() => { const x = richiestaProfilo(testo); return x && !x.argomento; })(); // prima Alba chiede l'argomento
-  if (/\breel\b/i.test(testo) && !stileDaTesto(testo) && !/DECIDE L.AGENZIA/i.test(testo) && !profSenzaArg) {
+  if (/\breel\b/i.test(testo) && !stileDaTesto(testo) && !/DECIDE L.AGENZIA/i.test(testo) && !profSenzaArg && !usaHeygen(await configurazione(env))) {
     await run(env, 'INSERT INTO chat (canale, ruolo, testo, quando) VALUES (?,?,?,?)', 'capo', 'user', testo, ora());
     await run(env, "INSERT INTO impostazioni (chiave, valore) VALUES ('REEL_ATTESA_STILE', ?) ON CONFLICT(chiave) DO UPDATE SET valore=excluded.valore", JSON.stringify({ testo, cliente_id: clienteId || null, quando: ora() }));
     await run(env, 'INSERT INTO chat (canale, ruolo, testo, quando) VALUES (?,?,?,?)', 'capo', 'assistant', DOMANDA_STILE, ora());

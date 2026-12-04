@@ -4,6 +4,7 @@
 // e bianco caldo, parole cinetiche, sottotitoli in pillola), coi colori del profilo. Il video finito entra nell'app come
 // un reel montato e va in Approvazioni. Niente chiamate a Claude: costa solo crediti HeyGen.
 import { J, log, one, ora, run } from './db.js';
+import { regoleReel } from './regole_reel.js';
 
 const API = 'https://api.heygen.com';
 export const usaHeygen = (cfg) => String(cfg.MONTAGGIO_HEYGEN || 'si') !== 'no' && !!cfg.HEYGEN_API_KEY;
@@ -29,9 +30,10 @@ REGOLE FISSE DI QUALITÀ (Johnny, 4 dic 2026, dopo i primi reel):
 Regole: tutto in ITALIANO, niente testi in inglese, niente loghi, niente watermark, mai il nero come colore principale. Grafiche sempre in tema con quello che si dice.
 TESTO: l'avatar dice una versione di 30-35 secondi (75-85 parole) del testo qui sotto: mantieni il gancio iniziale, i passi/numeri e la chiusura, togli le ripetizioni, NON aggiungere informazioni nuove o numeri inventati. Italiano naturale e parlato.`;
 
-export function promptHeygen(titolo, testo) {
+export function promptHeygen(titolo, testo, regole = []) {
+  const extra = (regole || []).map((r) => r.regola).filter(Boolean);
   const droni = /\bdron/i.test(`${titolo} ${testo}`);
-  return `Instagram Reel verticale 9:16 in italiano, con il mio avatar (digital twin) come presentatore. Titolo del reel: "${String(titolo || '').toUpperCase()}".\n\n${STILE}${droni ? '\nNiente smartphone nelle immagini: si parla di droni.' : ''}\n\nTesto di partenza: "${String(testo || '').slice(0, 6000)}"`;
+  return `Instagram Reel verticale 9:16 in italiano, con il mio avatar (digital twin) come presentatore. Titolo del reel: "${String(titolo || '').toUpperCase()}".\n\n${STILE}${droni ? '\nNiente smartphone nelle immagini: si parla di droni.' : ''}${extra.length ? '\nREGOLE FISSE DATE DA JOHNNY (valgono per ogni reel):\n- ' + extra.join('\n- ') : ''}\n\nTesto di partenza: "${String(testo || '').slice(0, 6000)}"`;
 }
 
 async function hg(cfg, metodo, percorso, corpo) {
@@ -53,7 +55,9 @@ const senzaCrediti = (e) => /402|credit|insufficient/i.test(String(e?.message ||
 export async function faseHeygen(env, cfg, L) {
   try { return await _faseHeygen(env, cfg, L); } catch (e) {
     if (!senzaCrediti(e)) throw e;
-    const m = J(L.montaggio, null) || {}; m.heygen = {}; m.stato = 'heygen';
+    const m = J(L.montaggio, null) || {};
+    if (!m.heygen?.video_url) m.heygen = {}; // reel non ancora fatto: si riparte; reel da modificare: si tiene e si modifica dopo il rinnovo
+    m.stato = 'heygen';
     const quando = rinnovo(cfg);
     await run(env, 'UPDATE lavori SET montaggio=?, blocco_fino=?, aggiornato=? WHERE id=?', JSON.stringify(m), quando, ora(), L.id);
     await log(env, L.id, 'editor', `⏸️ crediti HeyGen finiti: il reel riparte da solo il ${quando.slice(0, 10)} col rinnovo del piano`, 'warn');
@@ -70,7 +74,7 @@ async function _faseHeygen(env, cfg, L) {
     const titolo = (pr.match(/Titolo: (.*?)\. Gancio:/) || pr.match(/Titolo: ([^\n]*)/) || [])[1] || '';
     const testo = (pr.match(/Testo detto: ([^\n]*)/) || [])[1] || '';
     if (!testo) throw new Error('reel HeyGen senza "Testo detto" nel prompt');
-    const d = await hg(cfg, 'POST', '/v3/video-agents', { prompt: promptHeygen(titolo, testo), mode: 'generate', avatar_id: cfg.HEYGEN_AVATAR || undefined, voice_id: cfg.HEYGEN_VOCE || undefined, orientation: 'portrait' });
+    const d = await hg(cfg, 'POST', '/v3/video-agents', { prompt: promptHeygen(titolo, testo, await regoleReel(env)), mode: 'generate', avatar_id: cfg.HEYGEN_AVATAR || undefined, voice_id: cfg.HEYGEN_VOCE || undefined, orientation: 'portrait' });
     m.heygen = { session: d.session_id, video_id: d.video_id || null, creato: ora() };
     m.stato = 'heygen';
     await salva();
@@ -87,6 +91,15 @@ async function _faseHeygen(env, cfg, L) {
     if (v.status !== 'completed' || !v.video_url) { m.heygen = h; await salva(); return false; }
     Object.assign(h, { video_url: v.video_url, thumbnail_url: v.thumbnail_url || null, durata: v.duration || null });
     m.heygen = h;
+  }
+  // MODIFICHE CHIESTE DA JOHNNY (regole nuove): prima di importare si manda il prompt di modifica alla stessa sessione HeyGen
+  if (h.modifiche?.length) {
+    const d = await hg(cfg, 'POST', `/v3/video-agents/${h.session}`, { message: h.modifiche.join('\n\n') });
+    Object.assign(h, { video_id: d.video_id || null, video_url: null, thumbnail_url: null, modifiche: [], modificato: ora() });
+    m.heygen = h; m.stato = 'heygen';
+    await salva();
+    await log(env, L.id, 'editor', '✏️ modifiche mandate a HeyGen: il reel si aggiorna da solo');
+    return false;
   }
   // il video finito entra nell'archivio dei reel (a pezzi da 20 MB, come quelli del montatore)
   const r = await fetch(h.video_url);
