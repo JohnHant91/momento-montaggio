@@ -14,7 +14,7 @@ export async function regoleReel(env) {
 }
 
 export async function nuovaRegolaReel(env, cfg, testo) {
-  const out = await S.claude(cfg, `Sei Alba, Direttrice di AGENZIA MOMENTO AI. Johnny ha dato un'indicazione che vale per TUTTI i suoi reel (fatti col suo avatar e montati da HeyGen Video Agent, stile: etichette a pillola su di lui, scene grafiche blu notte e bianco caldo, parole cinetiche, colori arancione #FF6B1A, blu notte #14213D, bianco caldo #FBF6EE). Trasformala in istruzioni precise per HeyGen, in italiano, senza aggiungere cose che lui non ha chiesto.`,
+  const out = await S.claude(cfg, `Sei Chiara, social media manager di AGENZIA MOMENTO AI ed esperta dell'algoritmo di Instagram. Johnny ha dato un'indicazione che vale per TUTTI i suoi reel (fatti col suo avatar e montati da HeyGen Video Agent, stile: etichette a pillola su di lui, scene grafiche blu notte e bianco caldo, parole cinetiche, colori arancione #FF6B1A, blu notte #14213D, bianco caldo #FBF6EE). Trasformala in istruzioni precise per HeyGen, in italiano, senza aggiungere cose che lui non ha chiesto.`,
     `INDICAZIONE DI JOHNNY: ${testo}\n\nRispondi SOLO JSON: {"regola": "la regola fissa da aggiungere al prompt di OGNI reel nuovo, 1-4 frasi operative e misurabili (cosa, dove, quando, quanto grande)", "modifica": "il prompt da mandare a HeyGen per correggere un reel GIÀ FATTO: inizia con 'Modifica questo reel mantenendo avatar, voce, testo detto, durata, colori e stile.' e poi la correzione precisa", "titolo": "nome breve della regola, 2-5 parole"}`, { maxTokens: 1200 });
   if (!out?.regola || !out?.modifica) throw new Error('regola non scritta');
   const regole = await regoleReel(env);
