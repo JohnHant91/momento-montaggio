@@ -308,7 +308,14 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
             righe.append({"a": cur[0]["t0"], "b": (nxt["t0"] if nxt and nxt["t0"] - cur[-1]["t1"] < 0.3 else cur[-1]["t1"] + 0.2),
                           "parole": list(cur), "imgs": [sottotitolo_parole(cur, k) for k in range(len(cur))]}); cur = []
     in_broll = lambda t: next((x for x in brs if x["da"] <= t < x["a"]), None)
-    caps = [c for c in capitoli if c.get("file") and c.get("titolo")][:4]
+    caps = [c for c in capitoli if c.get("titolo")][:4]
+    if len(caps) < 2:  # 4 dic: il riepilogo con le spunte c'è sempre (il revisore lo chiedeva): senza mosse numerate, i concetti delle icone mostrate
+        viste_r = []
+        for s_ in SCN:
+            for x in s_.get("tessere", []):
+                if x.get("nome") and x["nome"] not in ("bookmark", "send", "message-circle", "x", "alert-triangle", "help") and x["nome"] not in [v[0] for v in viste_r]: viste_r.append((x["nome"], x["lab"]))
+        if len(viste_r) >= 2:
+            caps = [{"titolo": lab.strip("?!.,").capitalize(), "_icona": nome} for nome, lab in viste_r[-3:]]
     T_FIN, fin = None, None
     if len(caps) >= 2:
         B = K.blocchi_da_parole(parole, evid)
@@ -320,7 +327,7 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
         RIEP_T = chip((f"Le {K.NUMERI.get(m.group(1), m.group(1))} {m.group(2)}." if m else "Riepilogo.").capitalize())
         RIEP = []
         for c in caps:
-            nome = next((linea_per(w) for w in str(c["titolo"]).lower().replace("'", "' ").split() if linea_per(w)), "check")
+            nome = c.get("_icona") or next((linea_per(w) for w in str(c["titolo"]).lower().replace("'", "' ").split() if linea_per(w)), "check")
             RIEP.append((nome, str(c["titolo"])))
         cta_w = [w for w in parole if w["t0"] >= T_FIN and re.match(r"(salv|segu|scriv|comment)", K.pulisci(w["testo"]))]
         CTA = chip(cta_w[0]["testo"].strip(",.").capitalize() + ".") if cta_w else None
@@ -357,7 +364,7 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
         if T_FIN and t >= T_FIN: lay, prog = "sopra", 0.0
         # tre inquadrature a rotazione: larga, stretta al centro, stretta di lato (destra/sinistra alternate), stacco netto
         # inquadrature dello stile salvato: larga (1,00) e stretta (1,12), stacco netto, leggero avvicinamento dentro il tratto
-        z = (1.0 if lay == "sopra" else 1.12) + 0.03 * prog
+        z = (1.0 if lay == "sopra" else 1.2) + 0.03 * prog
         lato = 0
         if z > 1.001:
             cw_, ch_ = int(W / z), int(H / z)
