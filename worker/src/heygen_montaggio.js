@@ -18,6 +18,14 @@ const STILE = `STILE DEL MONTAGGIO (copialo fedelmente, è un reel educativo da 
 4) Quando dice numeri, passi o valori mostrali grandi a schermo in una pillola arancione.
 5) Chiusura: scena grafica con il riepilogo dei punti e l'invito detto nel testo.
 OBIETTIVO: il reel deve andare virale e far crescere il profilo. Quindi: il primo fotogramma ha già il titolo grande leggibile senza audio (niente intro, niente saluti), il gancio si capisce entro 1,5 secondi, mai più di 2-3 secondi senza un cambio visivo, l'ultima scena chiude netta e si ricollega all'inizio (loop) così chi guarda lo rivede, e l'invito finale detto nel testo compare anche scritto.
+REGOLE FISSE DI QUALITÀ (Johnny, 4 dic 2026, dopo i primi reel):
+- SOTTOTITOLI SEMPRE ACCESI dall'inizio alla fine, anche sopra le scene grafiche: pillola blu notte con testo bianco leggibile da telefono, 2-4 parole per volta, posizionati tra il 68% e l'80% dell'altezza (mai nel 20% in basso).
+- TITOLO DEL GANCIO GRANDE dal primo fotogramma: 2 righe in maiuscolo che occupano circa i due terzi della larghezza, leggibili subito.
+- ZONE SICURE di Instagram: nessuna scritta nel 15% in alto, nel 20% in basso e a meno del 8% dai bordi laterali; nessuna scritta tagliata dal bordo.
+- MAI due scritte sovrapposte, mai testo doppio o "fantasma" dietro un altro testo.
+- Ogni scena grafica ILLUSTRA la frase detta in quel momento (schema, icona, numero, oggetto): niente forme astratte o scene vuote senza significato.
+- Testi a schermo mai più piccoli di quelli dei sottotitoli.
+- Ultima scena: riepilogo dei punti + invito scritto grande, e chiusura che si ricollega al titolo iniziale (loop).
 Regole: tutto in ITALIANO, niente testi in inglese, niente loghi, niente watermark, mai il nero come colore principale. Grafiche sempre in tema con quello che si dice.
 TESTO: l'avatar dice una versione di 30-35 secondi (75-85 parole) del testo qui sotto: mantieni il gancio iniziale, i passi/numeri e la chiusura, togli le ripetizioni, NON aggiungere informazioni nuove o numeri inventati. Italiano naturale e parlato.`;
 
@@ -104,3 +112,14 @@ async function _faseHeygen(env, cfg, L) {
   await log(env, L.id, 'editor', `✅ reel montato da HeyGen (${h.durata ? Math.round(h.durata) + ' s, ' : ''}${Math.round(b.length / 1048576)} MB): è in Approvazioni`);
   return true;
 }
+
+// MODIFICHE STANDARD (Johnny, 4 dic 2026): il prompt da mandare a una sessione HeyGen per correggere un reel già fatto,
+// con le stesse regole fisse che ora valgono per tutti i reel nuovi
+export const MODIFICHE_STANDARD = `Modifica questo reel mantenendo avatar, voce, testo detto, durata, colori e stile. Applica queste correzioni:
+1) Aggiungi i SOTTOTITOLI per tutta la durata, anche sopra le scene grafiche: pillola blu notte #14213D, testo bianco leggibile da telefono, 2-4 parole per volta sincronizzate col parlato, tra il 68% e l'80% dell'altezza.
+2) Rendi il TITOLO del gancio grande dal primo fotogramma: 2 righe in maiuscolo, circa due terzi della larghezza, pillola arancione #FF6B1A.
+3) Sposta dentro le zone sicure ogni scritta che sta nel 15% in alto, nel 20% in basso o troppo vicina ai bordi laterali; nessuna scritta tagliata.
+4) Elimina le scritte sovrapposte o doppie ("fantasma").
+5) Sostituisci le scene grafiche astratte o vuote con uno schema, un'icona o un numero che illustri la frase detta in quel momento.
+6) Ingrandisci le scritte più piccole dei sottotitoli.
+7) Nell'ultima scena: riepilogo dei punti e invito scritto grande, che richiami il titolo iniziale.`;
