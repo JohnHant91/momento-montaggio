@@ -12,6 +12,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 from icone import icona_per, AR, BI
 from iconetema import linea_per as linea_tema, badge
+_linea_tema = linea_tema
 
 W, H, FPS = 1080, 1920, 30
 GANCIO_TESTO = None  # lo imposta formati.py: titolo del gancio a tutta pagina nei primi ~3 s (4 dic)
@@ -120,7 +121,9 @@ def blocchi_da_parole(parole, evid):
         # (in italiano la parola che conta chiude la frase, e cosi la riga piccola si legge prima, nell'ordine giusto)
         lunghe = [w for w in piene if len(re.sub(r"[^a-zàèéìòù]", "", pulisci(w["testo"]))) >= 5]
         ultima_piena = [par[-1]] if piene and par[-1] is piene[-1] else []  # la parola che chiude la frase vince
-        big = (ev or cta or ultima_piena or lunghe[-1:] or piene[-1:] or cand[-1:] or par[-1:])[-1]
+        # 4 dic: dopo evidenziate e inviti, la parola che ha un'icona a tema (drone, obiettivo, batteria...) batte le parole vuote ("VUOLE", "SEMPRE")
+        a_tema = [w for w in piene if _linea_tema(pulisci(w["testo"]).strip("?!"))]
+        big = (ev or cta or a_tema[-1:] or ultima_piena or lunghe[-1:] or piene[-1:] or cand[-1:] or par[-1:])[-1]
         if len(par) == 1 and e_numero(par[0]):
             big = par[0]
         # la parola grande chiude sempre il blocco: se sta in mezzo, il blocco si spezza dopo di lei
@@ -233,9 +236,9 @@ def _render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=
     B = blocchi_da_parole(parole, evid)
     # GANCIO: nei primi ~3 s il titolo grande (2 righe maiuscole, parola chiave arancio) al posto delle prime parole piccole
     GI, T_G = None, 0.0
-    if GANCIO_TESTO and len(GANCIO_TESTO.split()) <= 9:
+    if GANCIO_TESTO:
         import finestre as _F
-        GI = _F.gancio_img(re.sub(r"[.,;:!]+$", "", GANCIO_TESTO.strip()), 92)
+        GI = _F.gancio_img(_F.titolo_corto(GANCIO_TESTO), 112)  # grande: il revisore lo voleva più grosso nel cinetico
         fine_g = next((w["t1"] for w in parole if re.search(r"[.?!]$", w["testo"].strip())), 2.6)
         T_G = min(3.6, max(3.0, float(fine_g) + 0.3))
         B = [b for b in B if b["parole"][0]["a"] >= T_G - 0.05] or B
@@ -272,6 +275,7 @@ def _render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=
         if T_FIN and b["a"] >= T_FIN: break
         if b["a"] - last >= 3.0:
             cut_t.append(b["a"]); inq.append("stretta" if inq[-1] == "larga" else "larga"); last = b["a"]
+    rep["stacchi"] = [round(x, 1) for x in cut_t[1:]]
     volti = Volti()
     # primo passaggio: volto per fotogramma (inquadratura larga) -> centro per la stretta
     cap0 = cv2.VideoCapture(video); N = int(totale * FPS); V0 = []

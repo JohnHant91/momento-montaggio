@@ -213,6 +213,18 @@ def gancio_testo(parole, massimo=7):
     return re.sub(r"[.,;:!]+$", "", t), (parole[len(out) - 1]["t1"] if out else 2.5)
 
 
+def titolo_corto(testo, massimo=8):
+    """Titolo del reel per il gancio: se è lungo si taglia su una pausa naturale (\"Time-lapse o hyperlapse col drone per il primo
+    tramonto del 2027\" -> \"Time-lapse o hyperlapse col drone\"), mai a metà di un concetto, mai su una preposizione."""
+    t = re.sub(r"[.,;:!]+$", "", re.sub(r",\s*parte\s+\d+$", "", str(testo or "").strip(), flags=re.I))
+    w = t.split()
+    if len(w) <= massimo: return t
+    for k in range(min(massimo, len(w) - 1), 2, -1):
+        if re.search(r"[:?,]$", w[k - 1]) or w[k].lower() in ("per", "nel", "nella", "con", "quando", "che", "senza", "in", "dal", "dalla", "a", "al", "alla"):
+            return re.sub(r"[:,]$", "", " ".join(w[:k]))
+    return " ".join(w[:massimo])
+
+
 def gancio_img(testo, corpo=84):
     """TITOLO DEL GANCIO (4 dic 2026, il revisore bocciava tutti i reel: "nel primo secondo non si capisce di cosa parla").
     Due righe in MAIUSCOLO sul petto (sotto il mento, dove sullo sfondo chiaro si legge bene), bianco con contorno blu notte,
@@ -290,6 +302,7 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
         pausa = re.search(r"[.?!,;:]$", prima["testo"].strip()) or w["t0"] - prima["t1"] > 0.15
         if (w["t0"] - ultimo >= 3.2 and pausa) or w["t0"] - ultimo >= 4.0:
             scambi.append(w["t0"]); ultimo = w["t0"]
+    rep["stacchi"] = [round(x, 1) for x in scambi[1:]]
     def disposizione(t):
         k = max(i for i, c in enumerate(scambi) if c <= t)
         fine = scambi[k + 1] if k + 1 < len(scambi) else totale
@@ -346,8 +359,8 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
                            "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-c:v", "libx264", "-preset", "veryfast", "-crf", "15", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", out_muto], stdin=subprocess.PIPE)
     avvisa("vfx", f"tutorial a finestre: {len(SCN)} scene, {len(brs)} riprese")
     g_txt, g_fine = gancio_testo(parole)
-    if GANCIO_TESTO and len(GANCIO_TESTO.split()) <= 9:
-        g_txt = re.sub(r"[.,;:!]+$", "", re.sub(r",\s*parte\s+\d+$", "", GANCIO_TESTO.strip(), flags=re.I))
+    if GANCIO_TESTO:
+        g_txt = titolo_corto(GANCIO_TESTO)
     GANCIO = gancio_img(g_txt)  # titolo del gancio sul petto nei primi 2-3 s (stesso carattere dei sottotitoli)
     T_GANCIO = min(3.6, max(3.0, float(g_fine) + 0.4))  # il revisore: il titolo del gancio deve restare almeno 3 s
     if GANCIO is not None:
