@@ -178,6 +178,34 @@
      "classico": "icone/drone/antenna_classico.jpg"
     },
     {
+     "icona": "microphone",
+     "parole": [
+      "microfon",
+      "audio",
+      "voce"
+     ],
+     "cinetico": "icone/drone/microphone_cinetico.jpg",
+     "classico": "icone/drone/microphone_classico.jpg"
+    },
+    {
+     "icona": "camera-plus",
+     "parole": [
+      "supporto",
+      "treppied",
+      "cavallett"
+     ],
+     "cinetico": "icone/drone/camera-plus_cinetico.jpg",
+     "classico": "icone/drone/camera-plus_classico.jpg"
+    },
+    {
+     "icona": "package",
+     "parole": [
+      "kit"
+     ],
+     "cinetico": "icone/drone/package_cinetico.jpg",
+     "classico": "icone/drone/package_classico.jpg"
+    },
+    {
      "icona": "cloud-rain",
      "parole": [
       "pioggia",
@@ -906,17 +934,6 @@
      "classico": "icone/discorso/message-circle_classico.jpg"
     },
     {
-     "icona": "check",
-     "parole": [
-      "giusto",
-      "funziona",
-      "perfett",
-      "corretto"
-     ],
-     "cinetico": "icone/discorso/check_cinetico.jpg",
-     "classico": "icone/discorso/check_classico.jpg"
-    },
-    {
      "icona": "ban",
      "parole": [
       "vietato",
@@ -939,7 +956,7 @@
      "parole": [
       "veloce",
       "rapido",
-      "subito",
+      "velocità",
       "partono",
       "parti",
       "parte",

@@ -16,7 +16,7 @@ CATEGORIE = {
         (("mappa", "zona", "zone", "spazio aereo"), "map-pin"), (("orbita", "orbitale", "giro"), "rotate-360"), (("inseguim", "segue", "insegui"), "route"),
         (("patentin", "attestat", "licenz", "easa", "enac", "d-flight", "registr", "legge", "norma", "regole", "regola"), "license"),
         (("assicuraz",), "shield-check"), (("grammi", "peso", "pesa", "250"), "scale"), (("radiocom", "stick", "controller", "comandi"), "device-gamepad-2"),
-        (("antenna", "segnale"), "antenna"), (("pioggia", "piove"), "cloud-rain"), (("nuvol", "meteo", "cielo"), "cloud"),
+        (("antenna", "segnale"), "antenna"), (("microfon", "audio", "voce"), "microphone"), (("supporto", "treppied", "cavallett"), "camera-plus"), (("kit",), "package"), (("pioggia", "piove"), "cloud-rain"), (("nuvol", "meteo", "cielo"), "cloud"),
         (("quota", "altezza", "metri", "salgono", "salire", "sali", "alto"), "arrow-up"), (("zenital", "basso", "top-down"), "arrow-down"),
         (("reveal", "rivelaz"), "mountain"),
     ],
@@ -51,8 +51,8 @@ CATEGORIE = {
     "discorso": [
         (("errore", "errori", "sbagli", "sbagliato"), "x"), (("problema", "attenzione", "rischi", "rischio"), "alert-triangle"),
         (("consiglio", "trucco", "idea", "segreto"), "bulb"), (("salva", "salvalo", "salvatelo"), "bookmark"), (("condividi", "manda", "mandalo", "invia"), "send"),
-        (("commenta", "scrivi", "scrivimi", "direct", "messagg"), "message-circle"), (("giusto", "funziona", "perfett", "corretto"), "check"),
-        (("vietato", "proibit"), "ban"), (("sicur", "sicurezza"), "shield"), (("veloce", "rapido", "subito"), "rocket"), (("lento", "lentamente", "costante", "fluido"), "wave-sine"),
+        (("commenta", "scrivi", "scrivimi", "direct", "messagg"), "message-circle"),
+        (("vietato", "proibit"), "ban"), (("sicur", "sicurezza"), "shield"), (("veloce", "rapido", "velocità"), "rocket"), (("lento", "lentamente", "costante", "fluido"), "wave-sine"),
         (("miglior", "premio", "top"), "trophy"), (("follower", "crescita", "visual"), "trending-up"), (("instagram",), "brand-instagram"),
         (("youtube",), "brand-youtube"), (("tiktok",), "brand-tiktok"), (("domanda", "domande", "perché"), "help"), (("tempo", "minuti", "secondi", "ore"), "clock"),
         (("occhio", "vedere", "guardi", "riguardi", "notare"), "eye"), (("frenano", "frena", "fermati", "fermo"), "hand-stop"),
@@ -68,6 +68,7 @@ _VUOTE = {"il", "lo", "la", "i", "gli", "le", "un", "una", "di", "a", "da", "in"
 
 def linea_per(parola):
     p = re.sub(r"[^\wàèéìòù'\-]", "", str(parola).lower())
+    p = re.sub(r"^(?:l|un|dell|all|dall|nell|sull|d|c|quest|quell)'", "", p)  # l'orbita, l'audio, dell'obiettivo
     if not p or p in _VUOTE:
         return None
     for radici, nome in MAPPA:

@@ -168,6 +168,14 @@ def tessera_numero(n, check=1.0):
     return im
 
 
+def _att(riga, k):
+    """parola evidenziata: l'ultima parola VERA già detta (mai "A", "IL", "UNA" in arancio); -1 = nessuna"""
+    for j in range(k, -1, -1):
+        p = K.pulisci(riga[j]["testo"]).strip("?!")
+        if p not in K.VUOTE and len(re.sub(r"[^a-zàèéìòù0-9]", "", p)) >= 3: return j
+    return -1
+
+
 def sottotitolo_parole(parole_riga, attiva):
     """Riga in maiuscolo: parola che sta dicendo dentro il riquadro arancio #FF6B1A, le altre bianche con contorno blu notte."""
     f = _f(50); gap = 18
@@ -319,9 +327,34 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
         cur.append(w); nxt = parole[i + 1] if i + 1 < len(parole) else None
         if len(cur) >= 4 or re.search(r"[.?!,]$", w["testo"]) or not nxt or nxt["t0"] - w["t1"] > 0.3:
             righe.append({"a": cur[0]["t0"], "b": (nxt["t0"] if nxt and nxt["t0"] - cur[-1]["t1"] < 0.3 else cur[-1]["t1"] + 0.2),
-                          "parole": list(cur), "imgs": [sottotitolo_parole(cur, k) for k in range(len(cur))]}); cur = []
+                          "parole": list(cur), "imgs": [sottotitolo_parole(cur, _att(cur, k)) for k in range(len(cur))]}); cur = []
     in_broll = lambda t: next((x for x in brs if x["da"] <= t < x["a"]), None)
+    # PASSI DETTI ("Primo: il reveal. Secondo: l'orbita lenta. Terzo: il dronie"): il nome del passo scritto sul petto (4 dic: il
+    # revisore segnava "i nomi delle tre tecniche non sono scritti da nessuna parte") e lo stesso elenco nel riepilogo
+    ORD = {"primo": 1, "prima": 1, "secondo": 2, "seconda": 2, "terzo": 3, "terza": 3, "quarto": 4, "quarta": 4, "quinto": 5, "quinta": 5, "1": 1, "2": 2, "3": 3, "4": 4, "5": 5}
+    PASSI = []
+    for i, w in enumerate(parole):
+        n_ = ORD.get(K.pulisci(w["testo"]).strip(":,."))
+        inizio_frase = i == 0 or re.search(r"[.!?:]$", parole[i - 1]["testo"].strip())
+        if not n_ or n_ != len(PASSI) + 1 or not (re.search(r"[:,]$", w["testo"].strip()) or inizio_frase): continue
+        nome = []
+        for x in parole[i + 1:i + 6]:
+            p = K.pulisci(x["testo"]).strip(".,:;!?")
+            if not nome and (p in K.VUOTE or p in ("l'", "un'")): continue
+            nome.append(re.sub(r"^(?:l|un|dell|all)'", "", x["testo"].strip(".,:;!?")))
+            if re.search(r"[.,:;!?]$", x["testo"].strip()) or len(nome) >= 3: break
+        if nome: PASSI.append({"n": n_, "nome": " ".join(nome), "da": w["t0"]})
+    if len(PASSI) >= 2:
+        for k, p_ in enumerate(PASSI):
+            fine_p = PASSI[k + 1]["da"] - 0.05 if k + 1 < len(PASSI) else min(totale, p_["da"] + 7.0)
+            p_["a"] = fine_p
+            p_["ic"] = next((linea_per(x) for x in p_["nome"].lower().split() if linea_per(x)), None)
+        rep["passi"] = [p_["nome"] for p_ in PASSI]
+    else:
+        PASSI = []
     caps = [c for c in capitoli if c.get("titolo")][:4]
+    if len(caps) < 2 and PASSI:
+        caps = [{"titolo": p_["nome"].capitalize(), "_icona": p_["ic"] or "check"} for p_ in PASSI][:4]
     if len(caps) < 2:  # 4 dic: il riepilogo con le spunte c'è sempre (il revisore lo chiedeva): senza mosse numerate, i concetti delle icone mostrate
         viste_r = []
         for s_ in SCN:
@@ -336,8 +369,13 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
         T_FIN = (cta - 0.08) if cta else totale - 3.5
         rep["riepilogo"] = round(T_FIN, 2)
         testo = " ".join(w["testo"] for w in parole).lower()
-        m = re.search(r"\b(?:le|i|gli)\s+(due|tre|quattro|cinque|\d)\s+([a-zàèéìòù']+)", testo)
-        RIEP_T = chip((f"Le {K.NUMERI.get(m.group(1), m.group(1))} {m.group(2)}." if m else "Riepilogo.").capitalize())
+        m = None
+        for src_ in (str(GANCIO_TESTO or "") + " " + str(titolo or ""), testo):  # "3 movimenti da film" > "i tre da provare"
+            for m_ in re.finditer(r"\b(due|tre|quattro|cinque|\d)\s+([a-zàèéìòù']+)", src_.lower()):
+                if m_.group(2) not in K.VUOTE and len(m_.group(2)) >= 4: m = m_; break
+            if m: break
+        art = ("I" if m and m.group(2).endswith("i") else "Le") if m else ""
+        RIEP_T = chip(f"{art} {K.NUMERI.get(m.group(1), m.group(1))} {m.group(2)}." if m else "Riepilogo.")
         RIEP = []
         for c in caps:
             nome = c.get("_icona") or next((linea_per(w) for w in str(c["titolo"]).lower().replace("'", "' ").split() if linea_per(w)), "check")
@@ -460,6 +498,17 @@ def render(video, parole, totale, broll, capitoli, evid, out_muto, tmp, avvisa=l
             k = min(1.0, max(0.0, (t - (ip["t_on"] - 0.6)) / 0.6)); k = 1 - (1 - k) ** 3
             cx = int(wx + fw - 60 + 160 * (1 - k)); cy = int(wy + 140 + 180 * (1 - k))
             if t >= ip["t_on"] - 0.8: frame.alpha_composite(CUR, (cx, cy))
+        elif any(p_["da"] <= t < p_["a"] for p_ in PASSI):
+            p_ = next(p_ for p_ in PASSI if p_["da"] <= t < p_["a"])
+            e = (t - p_["da"]) * FPS; q = 1 - (1 - min(1.0, e / 6)) ** 3
+            uscita = min(1.0, (p_["a"] - t) * FPS / 4)
+            cyc = (ZONA[1] + ZONA[3]) // 2 - 30
+            tl = tessera_linea(p_["ic"] or "check", p_["nome"], min(1.0, max(0.0, (e - 6) / 4)))
+            pl = pillola_passo(p_["n"], p_["nome"]); pl = pl.resize((int(pl.width * 1.35), int(pl.height * 1.35)))
+            for im_, y_ in ((tl, cyc - 150), (pl, cyc + 95)):
+                s_ = 0.8 + 0.2 * q; im_ = im_.resize((int(im_.width * s_), int(im_.height * s_)))
+                im_.putalpha(im_.getchannel("A").point(lambda v: int(v * min(q, uscita))))
+                frame.alpha_composite(im_, ((W - im_.width) // 2, int(y_ - im_.height // 2 + 30 * (1 - q))))
         elif sc_ and sc_["tessere"]:
             tot = len(sc_["tessere"]); sp = 230
             x0c = W // 2 - (sp * (tot - 1)) // 2

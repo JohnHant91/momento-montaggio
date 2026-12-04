@@ -25,6 +25,10 @@ ZONE = {"alto": (190, 560), "petto": (900, 1290), "basso": (1130, 1495)}
 VUOTE = set("il lo la i gli le un uno una di a da in con su per tra fra e o ma che non è ed ad al allo alla ai agli alle del dello della dei degli delle "
             "nel nello nella nei negli nelle sul sulla sui sugli sulle col mi ti si ci vi ne se poi più già anche come quando perché quasi tutti "
             "tutto ogni sono hai ha ho c'è l' d' dà fa".split())
+DEBOLI = set("davvero subito già quasi sempre mai poco tanto tanta molto molti ancora proprio anche bene male così solo soltanto "
+             "tutto tutti tutte fare fai fa essere sei vuole vuoi può puoi devi deve serve servono dipendono dipende sembra sembrano "
+             "cosa cose modo volta volte questo questa quello quella questi queste quelli quelle ecco dove qui lì là adesso ora "
+             "prima dopo invece magari tipo niente nulla qualcosa".split())
 NUMERI = {"uno": "1", "due": "2", "tre": "3", "quattro": "4", "cinque": "5", "sei": "6", "sette": "7"}
 
 
@@ -117,6 +121,8 @@ def blocchi_da_parole(parole, evid):
         ev = [w for w in par if pulisci(w["testo"]).strip("?") in evid]
         cta = [w for w in par if re.match(r"(salv|segu|scriv|comment|condivid)", pulisci(w["testo"]))]
         piene = [w for w in cand if len(re.sub(r"[^a-zàèéìòù]", "", pulisci(w["testo"]))) >= 3]
+        forti = [w for w in piene if pulisci(w["testo"]).strip("?!") not in DEBOLI]
+        piene = forti or piene  # 4 dic: "DAVVERO", "SUBITO", "GIÀ" non sono parole da mettere giganti
         # la parola grande: evidenziata dal Regista > invito (salvalo, seguimi...) > l'ULTIMA parola piena del blocco
         # (in italiano la parola che conta chiude la frase, e cosi la riga piccola si legge prima, nell'ordine giusto)
         lunghe = [w for w in piene if len(re.sub(r"[^a-zàèéìòù]", "", pulisci(w["testo"]))) >= 5]
@@ -190,6 +196,7 @@ def prepara(b):
         size -= 6
     b["big_img"], b["small_img"], b["big_t"] = bimg, simg, big["a"]
     b["small_t"] = (prima or dopo or [big])[0]["a"]
+    b["big_t"] = max(b["small_t"], big["a"] - 0.6)  # 4 dic: la parola grande arriva poco prima di essere detta: mai una riga piccola da sola a lungo
     bw, bh = bimg.width - 40, bimg.height - 40
     y0 = z0 + (hz - (bh + sh)) // 2
     yb, ys = (y0 + sh, y0) if prima else (y0, y0 + bh - 15)

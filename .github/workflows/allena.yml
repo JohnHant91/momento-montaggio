@@ -45,7 +45,8 @@ jobs:
         run: |
           cd /tmp/allena && ls -la | awk '{print $5, $9}'
           tar czf /tmp/a.tgz . && openssl rand -out /tmp/k.bin 32
-          mkdir -p /tmp/out && openssl enc -aes-256-cbc -pbkdf2 -in /tmp/a.tgz -out /tmp/out/a.enc -pass file:/tmp/k.bin
+          mkdir -p /tmp/out && openssl enc -aes-256-cbc -pbkdf2 -in /tmp/a.tgz -out /tmp/a.enc -pass file:/tmp/k.bin
+          split -b 45m -d /tmp/a.enc /tmp/out/a.enc.
           openssl pkeyutl -encrypt -pubin -inkey "$GITHUB_WORKSPACE/motore/chiave_studio.pem" -in /tmp/k.bin -out /tmp/out/k.enc
           cd /tmp/out && git init -q && git checkout -q -b allena-out-${{ matrix.gruppo }} && git add . \
           && git -c user.name=motore -c user.email=motore@momento commit -qm "allena" \
