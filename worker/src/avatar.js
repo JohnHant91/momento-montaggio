@@ -1,3 +1,4 @@
+import { usaHeygen } from './heygen_montaggio.js';
 import { stileDaTesto } from './stile_reel.js';
 // REEL CON L'AVATAR DI JOHNNY (profilo Instagram personale).
 // Johnny dà l'argomento, poi gli agenti lavorano in fila:
@@ -220,6 +221,11 @@ Rispondi SOLO JSON:
 async function faseAvatar(env, cfg, A) {
   const video = J(A.video, []) || [];
   const copioni = J(A.copioni, []).filter((c) => c.stato === 'approvato');
+  if (usaHeygen(cfg)) { // 4 dic 2026: avatar e montaggio li fa insieme il Video Agent di HeyGen, nella fase di montaggio del reel
+    const v2 = copioni.map((c) => video.find((x) => x.n === c.n && x.stato === 'fatto') || { n: c.n, stato: 'fatto', url: null, heygen: true });
+    await run(env, "UPDATE avatar_piani SET video=?, fase='montaggio', stato='in_corso', blocco_fino=NULL, aggiornato=? WHERE id=?", JSON.stringify(v2), ora(), A.id);
+    return true;
+  }
   let cambiato = false, inAttesa = false;
   for (const c of copioni) {
     let v = video.find((x) => x.n === c.n);
@@ -254,7 +260,7 @@ async function faseAvatar(env, cfg, A) {
 
 // ------------------------------------------------------------------ 5. montaggio nel comparto Reel
 async function faseMontaggio(env, cfg, A) {
-  const copioni = J(A.copioni, []), video = (J(A.video, []) || []).filter((v) => v.stato === 'fatto' && v.url), lavori = J(A.lavori, []) || [];
+  const copioni = J(A.copioni, []), video = (J(A.video, []) || []).filter((v) => v.stato === 'fatto' && (v.url || v.heygen)), lavori = J(A.lavori, []) || [];
   for (const v of video) {
     if (lavori.some((l) => l.n === v.n)) continue;
     const c = copioni.find((x) => x.n === v.n) || {};
@@ -280,7 +286,7 @@ Testo detto: ${c.testo}${A.cartella ? '\nJohnny ha caricato su pCloud delle clip
 Idee per le grafiche (concetto → parola su cui entra): ${(c.cartelli || []).map((k) => `${k.testo} → ${k.sulla_parola}`).join('; ')}${(String(A.note || '').match(/\[(?:STILE DEL LAVORO|CALENDARIO)[^\]]*\]/g) || []).map((b) => '\n' + b).join('')}`;
     const rifFissi = await riferimentiCliente(env, (await configurazione(env)).IG_CLIENTE_ID); // i reel modello scelti da Johnny per il suo profilo
     const r = await one(env, "INSERT INTO lavori (prompt, link_rif, pcloud, fonte, stile, creato, aggiornato) VALUES (?,?,?,'url',?,?,?) RETURNING id",
-      prompt, JSON.stringify(rifFissi), JSON.stringify([{ nome: `avatar_${A.id}_${v.n}.mp4`, url: v.url, durata: v.durata }, ...(A.cartella ? [{ cartella: A.cartella }] : [])]), JSON.stringify({ genere: formato === 'parole_dietro' ? 'dietro' : 'split', mood: [], avatar: true, montaggio: stileReel }), ora(), ora());
+      prompt, JSON.stringify(rifFissi), JSON.stringify(v.heygen ? [] : [{ nome: `avatar_${A.id}_${v.n}.mp4`, url: v.url, durata: v.durata }, ...(A.cartella ? [{ cartella: A.cartella }] : [])]), JSON.stringify({ genere: formato === 'parole_dietro' ? 'dietro' : 'split', mood: [], avatar: true, montaggio: stileReel, ...(v.heygen ? { heygen: true } : {}) }), ora(), ora());
     lavori.push({ n: v.n, lavoro: r.id });
     await log(env, r.id, 'regia', `🎬 reel ${v.n} "${c.titolo}" (avatar, stile ${stileReel}): parte il montaggio`);
   }

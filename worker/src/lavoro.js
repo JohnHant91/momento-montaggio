@@ -8,6 +8,7 @@ import { testoStileRubato, aggiungiAnalisi, chiaveSettore } from './stili_rubati
 import { libreriaTesto, EFFETTI } from './libreria.js';
 import * as S from './servizi.js';
 import * as A from './archivio.js';
+import * as H from './heygen_montaggio.js';
 import { inviaPush } from './notifiche.js';
 import { PALETTE, descriviPalette, coloriCliente, leggiColori } from './palette.js';
 import { ANIMAZIONI } from './animazioni.js';
@@ -1543,6 +1544,12 @@ async function lavora(env, cfg, L, scadenza) {
     if (!L) return 'cancellato'; // cancellato mentre era in lavorazione: si ferma senza errori
     let finita = true;
     cfg = chi(cfg, { area: 'reel', lavoro_id: L.id, agente: { piano: 'direttore', ricerca: 'scout_yt', riferimenti: 'occhi', clip: 'analista', scheda: 'regista', regia: 'regista', montaggio: 'editor' }[L.fase] || 'regia' });
+    // reel montati da HeyGen (4 dic 2026): niente fasi dell'agenzia, il Video Agent fa tutto e il reel va in Approvazioni
+    if (J(L.stile, null)?.heygen && L.fase !== 'fatto') {
+      if (!(await H.faseHeygen(env, cfg, L))) return 'attesa';
+      await run(env, "UPDATE lavori SET fase='fatto', stato='pronto', tentativi=0, errore=NULL, aggiornato=? WHERE id=?", ora(), L.id);
+      return;
+    }
     if (L.fase === 'piano') await fasePiano(env, cfg, L);
     else if (L.fase === 'ricerca') await faseRicerca(env, cfg, L);
     else if (L.fase === 'riferimenti') finita = await faseRiferimenti(env, cfg, L);

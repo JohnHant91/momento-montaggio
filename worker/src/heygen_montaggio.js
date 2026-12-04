@@ -1,0 +1,86 @@
+// MONTAGGIO CON HEYGEN (Johnny, 4 dic 2026: "il collegamento all'agenzia sul montaggio lo fa HeyGen").
+// I reel con l'avatar di Johnny non passano più da montatore e revisore: il Video Agent di HeyGen fa avatar + montaggio
+// in un colpo solo, nello stile del reel di riferimento scelto da Johnny (etichette a pillola, scene grafiche blu notte
+// e bianco caldo, parole cinetiche, sottotitoli in pillola), coi colori del profilo. Il video finito entra nell'app come
+// un reel montato e va in Approvazioni. Niente chiamate a Claude: costa solo crediti HeyGen.
+import { J, log, one, ora, run } from './db.js';
+
+const API = 'https://api.heygen.com';
+export const usaHeygen = (cfg) => String(cfg.MONTAGGIO_HEYGEN || 'si') !== 'no' && !!cfg.HEYGEN_API_KEY;
+
+const STILE = `STILE DEL MONTAGGIO (copialo fedelmente, è un reel educativo da creator italiano, ~35 secondi, 9:16):
+1) APERTURA (0-4 s): l'avatar a mezzo busto parla in camera; sul petto compaiono, una sotto l'altra, 2-3 etichette a pillola: la prima grande con sfondo ARANCIONE #FF6B1A e testo blu notte in maiuscolo (il titolo del reel), sotto pillole bianco caldo #FBF6EE con bordo blu notte e testo blu notte (sottotitoli brevi del tema).
+2) ALTERNANZA: il video alterna l'avatar (con pillole/etichette che compaiono sopra di lui) a SCENE GRAFICHE A TUTTO SCHERMO in motion graphics:
+   - scene su sfondo BLU NOTTE #14213D con griglia di puntini sottile: titolo a pillola arancione in alto, schede/riquadri con elenchi numerati (pallini arancioni con il numero), icone a linea, schemi semplici che spiegano il concetto;
+   - scene su sfondo BIANCO CALDO #FBF6EE con cerchi colorati pieni (arancione e blu) e PAROLE CINETICHE GIGANTI in maiuscolo arancione con contorno blu notte che entrano a scatto, con una pillola blu notte sotto con la frase chiave.
+   Un cambio visivo ogni 2-3 secondi.
+3) SOTTOTITOLI: in basso, in carattere monospazio, minuscolo, bianco dentro una pillola blu notte, poche parole per volta sincronizzate col parlato.
+4) Quando dice numeri, passi o valori mostrali grandi a schermo in una pillola arancione.
+5) Chiusura: scena grafica con il riepilogo dei punti e l'invito detto nel testo.
+Regole: tutto in ITALIANO, niente testi in inglese, niente loghi, niente watermark, mai il nero come colore principale. Grafiche sempre in tema con quello che si dice.
+TESTO: l'avatar dice una versione di 30-35 secondi (75-85 parole) del testo qui sotto: mantieni il gancio iniziale, i passi/numeri e la chiusura, togli le ripetizioni, NON aggiungere informazioni nuove o numeri inventati. Italiano naturale e parlato.`;
+
+export function promptHeygen(titolo, testo) {
+  const droni = /\bdron/i.test(`${titolo} ${testo}`);
+  return `Instagram Reel verticale 9:16 in italiano, con il mio avatar (digital twin) come presentatore. Titolo del reel: "${String(titolo || '').toUpperCase()}".\n\n${STILE}${droni ? '\nNiente smartphone nelle immagini: si parla di droni.' : ''}\n\nTesto di partenza: "${String(testo || '').slice(0, 6000)}"`;
+}
+
+async function hg(cfg, metodo, percorso, corpo) {
+  const r = await fetch(API + percorso, { method: metodo, headers: { 'x-api-key': cfg.HEYGEN_API_KEY, accept: 'application/json', ...(corpo ? { 'content-type': 'application/json' } : {}) }, body: corpo ? JSON.stringify(corpo) : undefined });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`HeyGen ${r.status}: ${String(d?.error?.message || d?.message || JSON.stringify(d)).slice(0, 200)}`);
+  return d?.data ?? d;
+}
+
+// true = reel pronto (montaggio fatto); false = ancora in lavorazione su HeyGen
+export async function faseHeygen(env, cfg, L) {
+  const m = J(L.montaggio, null) || {};
+  const h = m.heygen || {};
+  const salva = () => run(env, 'UPDATE lavori SET montaggio=?, aggiornato=? WHERE id=?', JSON.stringify(m), ora(), L.id);
+  if (!h.session) {
+    const pr = String(L.prompt || '');
+    const titolo = (pr.match(/Titolo: (.*?)\. Gancio:/) || pr.match(/Titolo: ([^\n]*)/) || [])[1] || '';
+    const testo = (pr.match(/Testo detto: ([^\n]*)/) || [])[1] || '';
+    if (!testo) throw new Error('reel HeyGen senza "Testo detto" nel prompt');
+    const d = await hg(cfg, 'POST', '/v3/video-agents', { prompt: promptHeygen(titolo, testo), mode: 'generate', avatar_id: cfg.HEYGEN_AVATAR || undefined, voice_id: cfg.HEYGEN_VOCE || undefined, orientation: 'portrait' });
+    m.heygen = { session: d.session_id, video_id: d.video_id || null, creato: ora() };
+    m.stato = 'heygen';
+    await salva();
+    await log(env, L.id, 'editor', `🎬 montaggio affidato a HeyGen (Video Agent): "${titolo}"`);
+    return false;
+  }
+  if (!h.video_url) {
+    const s = await hg(cfg, 'GET', `/v3/video-agents/${h.session}`);
+    if (s.status === 'failed') throw new Error(`HeyGen: generazione fallita${s.error ? ' (' + String(s.error?.message || s.error).slice(0, 150) + ')' : ''}`);
+    h.video_id = s.video_id || h.video_id;
+    if (!h.video_id) return false;
+    const v = await hg(cfg, 'GET', `/v3/videos/${h.video_id}`);
+    if (v.status === 'failed') throw new Error(`HeyGen: video fallito${v.failure_message ? ' (' + String(v.failure_message).slice(0, 150) + ')' : ''}`);
+    if (v.status !== 'completed' || !v.video_url) { m.heygen = h; await salva(); return false; }
+    Object.assign(h, { video_url: v.video_url, thumbnail_url: v.thumbnail_url || null, durata: v.duration || null });
+    m.heygen = h;
+  }
+  // il video finito entra nell'archivio dei reel (a pezzi da 20 MB, come quelli del montatore)
+  const r = await fetch(h.video_url);
+  if (!r.ok) throw new Error(`download del video HeyGen: ${r.status}`);
+  const b = new Uint8Array(await r.arrayBuffer());
+  const P = 20 * 1024 * 1024, parti = Math.max(1, Math.ceil(b.length / P)), chiave = `lavoro-${L.id}/reel.mp4`;
+  for (let k = 0; k < parti; k++) {
+    await env.VIDEO.put(k ? `${chiave}#${k}` : chiave, b.slice(k * P, (k + 1) * P), { metadata: k ? { tipo: 'video/mp4' } : { tipo: 'video/mp4', parti, totale: b.length, parte_mb: 20 } });
+  }
+  let anteprima = null;
+  if (h.thumbnail_url) {
+    const t = await fetch(h.thumbnail_url).catch(() => null);
+    if (t?.ok) {
+      const img = await t.arrayBuffer();
+      await env.VIDEO.put(`lavoro-${L.id}/anteprima.jpg`, img, { metadata: { tipo: 'image/jpeg' } });
+      await env.VIDEO.put(`lavoro-${L.id}/copertina.jpg`, img, { metadata: { tipo: 'image/jpeg' } });
+      anteprima = true;
+    }
+  }
+  Object.assign(m, { stato: 'fatto', salta_qa: true, qa: undefined, video: chiave, anteprima: anteprima ? `lavoro-${L.id}/anteprima.jpg` : null, copertina: anteprima ? `lavoro-${L.id}/copertina.jpg` : null,
+    versione: (m.versione || 0) + 1, finito: ora(), revisore: { durata: h.durata, mb: Math.round(b.length / 1048576), formato: 'heygen' } });
+  await salva();
+  await log(env, L.id, 'editor', `✅ reel montato da HeyGen (${h.durata ? Math.round(h.durata) + ' s, ' : ''}${Math.round(b.length / 1048576)} MB): è in Approvazioni`);
+  return true;
+}
