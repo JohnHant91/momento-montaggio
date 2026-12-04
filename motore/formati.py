@@ -553,7 +553,7 @@ class TalkingHead(_Base):
 
     def fine_gancio(self, righe):
         g = self.p.get("gancio") or {}
-        n = int(g.get("righe") or 0)
+        n = int(g.get("righe") or 0) if isinstance(g, dict) else 0
         if not n:  # di base: la prima frase (fino al primo punto o ~2,6 s, max 6 parole)
             parole, n = 0, 0
             for r in righe:
@@ -1254,7 +1254,7 @@ class ParoleCinetiche(TalkingHead):
                 self.avvisa("sottotitoli", f"parole corrette col copione: {cambi}")
         mod = self.motore_stile()
         if hasattr(mod, "GANCIO_TESTO"):
-            mod.GANCIO_TESTO = str(P.get("gancio") or "").strip() or None
+            mod.GANCIO_TESTO = str(P.get("gancio_testo") or "").strip() or None
         muto = os.path.join(self.tmp, "cinetiche.mp4")
         if self.NOME == "parole_cinetiche": self.avvisa("vfx", "stile parole cinetiche: parole in maiuscolo, riprese, icone a tema e clip di riepilogo")
         rep_c = mod.render(video, parole, totale, broll, caps, evid, muto, self.tmp, self.avvisa)

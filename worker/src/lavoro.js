@@ -1219,7 +1219,7 @@ almeno metà dei pezzi da clip diverse o da momenti diversi delle stesse clip (l
   }
   const piano = {
     ...p, formato: motore, titoli, riserve, evita: evita.length ? evita : undefined, look_reel: lookReel, font_reel: fontReel, pannello, cartelli, schede, grafiche, palette, font_split, tracker, adesivi,
-    ...(avatar ? { taglia_silenzi: false, multicam: p.multicam !== false, stile_reel: J(L.stile, null)?.montaggio || 'classico', testo_detto: (String(L.prompt || '').match(/Testo detto: ([^\n]+)/) || [])[1] || undefined, gancio: (String(L.prompt || '').match(/Gancio: ([^\n]*?)\. Soluzione finale/) || [])[1] || undefined } : {}),
+    ...(avatar ? { taglia_silenzi: false, multicam: p.multicam !== false, stile_reel: J(L.stile, null)?.montaggio || 'classico', testo_detto: (String(L.prompt || '').match(/Testo detto: ([^\n]+)/) || [])[1] || undefined, gancio_testo: (String(L.prompt || '').match(/Gancio: ([^\n]*?)\. Soluzione finale/) || [])[1] || undefined } : {}),
     ...(formato === 'split_grafico' ? { riquadro: avatar || p.riquadro === 'box' ? 'box' : 'pieno' } : {}),
     logo: prima?.logo || (logoArch ? { archivio: logoArch } : null),
     stabilizza_tutto: !!(indicazioni?.stabilizza_tutto || prima?.piano?.stabilizza_tutto || p.stabilizza_tutto || R?.camera === 'morbida'),
