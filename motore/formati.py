@@ -315,6 +315,7 @@ class TalkingHead(_Base):
                 else:
                     attesa.append(x)
             for p in attesa: sopra.append(dict(p, _da=fine_av, durata=min(float(p.get("durata") or 3), 4.0)))
+            visti_f = set(); sopra = [p for p in sopra if not (p.get("file") in visti_f or visti_f.add(p.get("file")))]  # ogni ripresa una volta sola
             P["segmenti"] = [dict(av[0], **{"in": 0, "durata": 9999})]
             P["taglia_silenzi"] = False
             if sopra: P["broll"] = list(P.get("broll") or []) + sopra
@@ -945,7 +946,7 @@ class SplitGrafico(TalkingHead):
         for b in [b for b in (P.get("broll") or []) if b.get("file")][:8]:
             chiave = norm(str(b.get("sulla_parola", "")).split(" ")[0])
             if b.get("_da") is not None:  # stock tolto dal parlato dell'avatar: va sopra la voce dove il Regista lo aveva messo
-                w = next((w for w in tutte[pos:] if w["t0"] >= float(b["_da"]) - 0.2 and w["t0"] > gancio), None)
+                w = next((w for w in tutte[pos:] if w["t0"] >= max(float(b["_da"]) - 0.2, 3.7) and w["t0"] > gancio), None)  # mai sotto il titolo del gancio
             else:
                 w = next((w for w in tutte[pos:] if chiave and norm(w["testo"]).startswith(chiave) and w["t0"] > gancio), None)
             if not w:

@@ -87,6 +87,8 @@ def tema_da_parole(parole, titolo=""):
         if n in ("drone", "plane", "device-gamepad-2", "license", "battery", "wind", "satellite", "scale"): conta["drone"] += 2  # chi parla di droni parla anche di riprese: il drone vince
         elif n in ("camera", "aperture", "focus-centered", "blur", "adjustments-horizontal", "photo-edit", "device-sd-card", "moon-stars"): conta["foto"] += 1
         elif n in ("video", "movie", "cut", "microphone", "music", "arrows-move", "slideshow", "player-record", "timeline"): conta["video"] += 1
+    if conta["drone"] and not any("dron" in str(w.get("testo", w) if isinstance(w, dict) else w).lower() for w in parole):
+        conta["drone"] = 0  # radiocomando solo se si dice davvero "drone" (lavoro 44: regola dei 180 gradi, era uscito il radiocomando)
     return max(conta, key=lambda k: (conta[k], k == "video"))
 
 
