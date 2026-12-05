@@ -290,8 +290,9 @@ Titolo: ${c.titolo}. Gancio: ${c.gancio}. Soluzione finale: ${c.soluzione}.
 Testo detto: ${c.testo}${A.cartella ? '\nJohnny ha caricato su pCloud delle clip SUE da usare (b-roll, foto, schermate): usale nei punti giusti del discorso, il parlato resta quello dell\'avatar.' : ''}
 Idee per le grafiche (concetto → parola su cui entra): ${(c.cartelli || []).map((k) => `${k.testo} → ${k.sulla_parola}`).join('; ')}${(String(A.note || '').match(/\[(?:STILE DEL LAVORO|CALENDARIO)[^\]]*\]/g) || []).map((b) => '\n' + b).join('')}`;
     const rifFissi = await riferimentiCliente(env, (await configurazione(env)).IG_CLIENTE_ID); // i reel modello scelti da Johnny per il suo profilo
-    const r = await one(env, "INSERT INTO lavori (prompt, link_rif, pcloud, fonte, stile, creato, aggiornato) VALUES (?,?,?,'url',?,?,?) RETURNING id",
-      prompt, JSON.stringify(rifFissi), JSON.stringify(v.heygen ? [] : [{ nome: `avatar_${A.id}_${v.n}.mp4`, url: v.url, durata: v.durata }, ...(A.cartella ? [{ cartella: A.cartella }] : [])]), JSON.stringify({ genere: formato === 'parole_dietro' ? 'dietro' : 'split', mood: [], avatar: true, montaggio: stileReel, ...(v.heygen ? { heygen: true } : {}) }), ora(), ora());
+    const r = await one(env, "INSERT INTO lavori (prompt, link_rif, pcloud, fonte, stile, piano, creato, aggiornato) VALUES (?,?,?,'url',?,?,?,?) RETURNING id",
+      prompt, JSON.stringify(rifFissi), JSON.stringify(v.heygen ? [] : [{ nome: `avatar_${A.id}_${v.n}.mp4`, url: v.url, durata: v.durata }, ...(A.cartella ? [{ cartella: A.cartella }] : [])]), JSON.stringify({ genere: formato === 'parole_dietro' ? 'dietro' : 'split', mood: [], avatar: true, montaggio: stileReel, ...(v.heygen ? { heygen: true } : {}) }),
+      JSON.stringify(v.heygen ? { caption: c.caption || '', hashtag: [...new Set((c.hashtag || []).map((h) => '#' + String(h).replace(/^#/, '').toLowerCase()))].slice(0, 5) } : null), ora(), ora()); // caption e hashtag di Nora: senza, il reel HeyGen uscirebbe muto
     lavori.push({ n: v.n, lavoro: r.id });
     await log(env, r.id, 'regia', `🎬 reel ${v.n} "${c.titolo}" (avatar, stile ${stileReel}): parte il montaggio`);
   }

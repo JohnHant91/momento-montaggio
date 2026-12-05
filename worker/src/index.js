@@ -361,7 +361,13 @@ async function api(req, env, url) {
       const quando = d.subito ? new Date().toISOString() : d.quando && !isNaN(new Date(d.quando)) && new Date(d.quando) > new Date() ? new Date(d.quando).toISOString() : null;
       if (!quando) return json({ errore: 'scegli una data futura' }, 400);
       const piano = J(L.piano, {}) || {}, origine = new URL(req.url).origin;
-      const caption = String(d.caption ?? [piano.caption || '', (piano.hashtag || []).map((x) => '#' + String(x).replace(/^#/, '')).join(' ')].filter(Boolean).join('\n\n')).slice(0, 2200);
+      if (avatar && !piano.caption) { // rete di sicurezza: caption e hashtag dal copione di Nora, mai un reel senza
+        for (const P of (await env.DB.prepare("SELECT lavori, copioni FROM avatar_piani WHERE lavori LIKE ?").bind(`%"lavoro":${L.id}}%`).all()).results || []) {
+          const n = (J(P.lavori, []) || []).find((x) => x.lavoro === L.id)?.n, c = (J(P.copioni, []) || []).find((x) => x.n === n);
+          if (c?.caption) { piano.caption = c.caption; piano.hashtag = c.hashtag || []; }
+        }
+      }
+      const caption = String(d.caption ?? [piano.caption || '', [...new Set((piano.hashtag || []).map((x) => '#' + String(x).replace(/^#/, '').toLowerCase()))].join(' ')].filter(Boolean).join('\n\n')).slice(0, 2200);
       const link = async (f) => `${origine}/pubblico/${L.id}/${f}?f=${await firmaPubblica(env, L.id, f)}`;
       try {
         const it = await instagram(env, 'POST', '/coda', { type: 'reel', media_url: await link('reel.mp4'), cover_url: J(L.montaggio, {})?.copertina ? await link('copertina.jpg') : undefined, caption, ai_generated: avatar, publish_at: quando, ...conto });
