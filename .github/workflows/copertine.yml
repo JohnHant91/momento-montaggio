@@ -12,7 +12,7 @@ on:
 
 permissions:
   id-token: write
-  contents: read
+  contents: write
 
 concurrency:
   group: copertine
@@ -28,7 +28,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: motore
+          sparse-checkout: |
+            motore
       - name: C'è da fare?
         id: c
         run: python3 motore/copertine_heygen.py --conta
@@ -50,3 +51,14 @@ jobs:
       - name: Copertine
         if: steps.c.outputs.da_fare == 'si'
         run: python motore/copertine_heygen.py
+      - name: Copia cifrata per il controllo dallo studio (repo pubblico: senza la chiave privata è illeggibile)
+        if: steps.c.outputs.da_fare == 'si'
+        run: |
+          ls /tmp/cop/*.jpg >/dev/null 2>&1 || exit 0
+          mkdir -p /tmp/out && tar -C /tmp/cop -cf /tmp/cop.tar $(cd /tmp/cop && ls *.jpg)
+          openssl rand -out /tmp/k.bin 32
+          openssl enc -aes-256-cbc -pbkdf2 -in /tmp/cop.tar -out /tmp/out/cop.enc -pass file:/tmp/k.bin
+          openssl pkeyutl -encrypt -pubin -inkey "$GITHUB_WORKSPACE/motore/chiave_studio.pem" -in /tmp/k.bin -out /tmp/out/k.enc
+          cd /tmp/out && git init -q && git checkout -q -b copertine-out && git add . \
+          && git -c user.name=motore -c user.email=motore@momento commit -qm "copertine" \
+          && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" copertine-out
