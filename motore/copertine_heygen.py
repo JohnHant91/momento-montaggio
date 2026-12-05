@@ -58,21 +58,22 @@ def miglior_viso(video):
     viso = cv2.CascadeClassifier(cascata) if os.path.exists(cascata) else None
     d = durata(video)
     migliore, voto = None, -1.0
-    t = 0.6
+    t, quando = 0.5, None
     while t < max(1.0, d - 1.5):  # la chiusura (riepilogo/loop) non va in copertina
         im = fotogramma(video, t)
-        t += 0.8
+        t += 0.5
         if im is None:
             continue
-        g = cv2.cvtColor(np.array(im), cv2.COLOR_RGB2GRAY)
+        g = cv2.equalizeHist(cv2.cvtColor(np.array(im), cv2.COLOR_RGB2GRAY))
         nitido = cv2.Laplacian(g, cv2.CV_64F).var()
-        area = 0
+        v = min(nitido, 400) / 4000  # senza viso conta solo la nitidezza (massimo 0.1)
         if viso is not None:
-            vv = viso.detectMultiScale(g, scaleFactor=1.1, minNeighbors=6, minSize=(140, 140))
-            area = max((w * h for (x, y, w, h) in vv), default=0)
-        v = (area / (W * H)) * 1000 + min(nitido, 400) / 400  # prima il viso, poi la nitidezza
+            for (x, y, w, h) in viso.detectMultiScale(g, scaleFactor=1.05, minNeighbors=5, minSize=(90, 90)):
+                centro = 1 - abs((x + w / 2) - W / 2) / (W / 2)  # viso al centro = Johnny in camera, non in un riquadro
+                v = max(v, (w * h / (W * H)) * 100 * (0.5 + centro) + min(nitido, 400) / 4000)
         if v > voto:
-            migliore, voto = im, v
+            migliore, voto, quando = im, v, t - 0.5
+    print(f"  fotogramma scelto a {quando}s, punteggio {voto:.2f}")
     return migliore
 
 
@@ -91,6 +92,7 @@ def main():
             v = f"/tmp/cop/{i}.mp4"
             scarica_reel(i, v)
             base = miglior_viso(v) or fotogramma(v, 1.0)
+            base.save(f"/tmp/cop/{i}_base.jpg", quality=80)
             dest = f"/tmp/cop/{i}.jpg"
             copertina_moderna(v, 1.0, L.get("testo") or "", dest, evidenzia=L.get("chiave") or None,
                               accento=ACCENTO, secondario=BLU, scuro=(20, 33, 61), base=base)

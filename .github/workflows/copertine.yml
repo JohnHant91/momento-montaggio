@@ -42,7 +42,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.u2net
-          key: rembg-isnet-v1
+          key: rembg-human-v1
       - name: Strumenti
         if: steps.c.outputs.da_fare == 'si'
         run: |
@@ -50,6 +50,8 @@ jobs:
           pip install -q numpy pillow opencv-python-headless "rembg[cpu]"
       - name: Copertine
         if: steps.c.outputs.da_fare == 'si'
+        env:
+          REMBG_MODELLO: u2net_human_seg  # solo la persona: niente pillole e schede del montaggio HeyGen attaccate al ritaglio
         run: python motore/copertine_heygen.py
       - name: Copia cifrata per il controllo dallo studio
         if: steps.c.outputs.da_fare == 'si'
