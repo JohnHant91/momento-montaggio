@@ -51,7 +51,7 @@ jobs:
       - name: Copertine
         if: steps.c.outputs.da_fare == 'si'
         run: python motore/copertine_heygen.py
-      - name: Copia cifrata per il controllo dallo studio (repo pubblico: senza la chiave privata è illeggibile)
+      - name: Copia cifrata per il controllo dallo studio
         if: steps.c.outputs.da_fare == 'si'
         run: |
           ls /tmp/cop/*.jpg >/dev/null 2>&1 || exit 0
