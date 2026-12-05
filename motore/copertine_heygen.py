@@ -54,8 +54,15 @@ def miglior_viso(video):
     """Il fotogramma con Johnny in camera: viso grande, frontale, nitido. Le scene a tutto schermo senza di lui si scartano."""
     import cv2
     import numpy as np
-    cascata = os.path.join(cv2.data.haarcascades, "haarcascade_frontalface_default.xml")
-    viso = cv2.CascadeClassifier(cascata) if os.path.exists(cascata) else None
+    cascata = os.path.join(getattr(cv2, "data", None) and cv2.data.haarcascades or "", "haarcascade_frontalface_default.xml")
+    if not os.path.exists(cascata):  # alcune build di opencv non hanno i modelli: lo prendo dal repo ufficiale
+        cascata = "/tmp/haar_viso.xml"
+        if not os.path.exists(cascata):
+            urllib.request.urlretrieve("https://raw.githubusercontent.com/opencv/opencv/4.x/data/haarcascades/haarcascade_frontalface_default.xml", cascata)
+    viso = cv2.CascadeClassifier(cascata)
+    if viso.empty():
+        viso = None
+    print("  riconoscimento viso:", "ok" if viso is not None else "NON disponibile")
     d = durata(video)
     migliore, voto = None, -1.0
     t, quando = 0.5, None
@@ -68,9 +75,12 @@ def miglior_viso(video):
         nitido = cv2.Laplacian(g, cv2.CV_64F).var()
         v = min(nitido, 400) / 4000  # senza viso conta solo la nitidezza (massimo 0.1)
         if viso is not None:
+            hsv = cv2.cvtColor(np.array(im), cv2.COLOR_RGB2HSV)
+            # le pillole arancioni del montaggio sopra Johnny: in copertina doppierebbero il titolo, meglio un fotogramma pulito
+            arancio = float(((hsv[..., 0] >= 5) & (hsv[..., 0] <= 18) & (hsv[..., 1] > 170) & (hsv[..., 2] > 170)).mean())
             for (x, y, w, h) in viso.detectMultiScale(g, scaleFactor=1.05, minNeighbors=5, minSize=(90, 90)):
                 centro = 1 - abs((x + w / 2) - W / 2) / (W / 2)  # viso al centro = Johnny in camera, non in un riquadro
-                v = max(v, (w * h / (W * H)) * 100 * (0.5 + centro) + min(nitido, 400) / 4000)
+                v = max(v, (w * h / (W * H)) * 100 * (0.5 + centro) * (1 - min(0.9, arancio * 8)) + min(nitido, 400) / 4000)
         if v > voto:
             migliore, voto, quando = im, v, t - 0.5
     print(f"  fotogramma scelto a {quando}s, punteggio {voto:.2f}")
