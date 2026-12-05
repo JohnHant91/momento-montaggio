@@ -59,30 +59,45 @@ def miglior_viso(video):
         cascata = "/tmp/haar_viso.xml"
         if not os.path.exists(cascata):
             urllib.request.urlretrieve("https://raw.githubusercontent.com/opencv/opencv/4.x/data/haarcascades/haarcascade_frontalface_default.xml", cascata)
-    viso = cv2.CascadeClassifier(cascata)
-    if viso.empty():
+    viso = cv2.CascadeClassifier(cascata) if hasattr(cv2, "CascadeClassifier") else None
+    if viso is not None and viso.empty():
         viso = None
-    print("  riconoscimento viso:", "ok" if viso is not None else "NON disponibile")
+    persona = None
+    if viso is None:  # senza Haar: la sagoma della persona (rembg, solo persone) su un'immagine piccola
+        try:
+            from rembg import new_session, remove
+            sess = new_session("u2net_human_seg")
+            persona = lambda im: np.array(remove(im.resize((270, 480)), session=sess, only_mask=True).convert("L"))
+        except Exception as e:
+            print("  rembg non disponibile:", str(e)[:100])
+    print("  riconoscimento:", "viso" if viso is not None else "sagoma" if persona else "solo nitidezza")
     d = durata(video)
     migliore, voto = None, -1.0
-    t, quando = 0.5, None
+    t, quando, passo = 0.5, None, (1.0 if viso is None else 0.5)
     while t < max(1.0, d - 1.5):  # la chiusura (riepilogo/loop) non va in copertina
         im = fotogramma(video, t)
-        t += 0.5
+        t += passo
         if im is None:
             continue
         g = cv2.equalizeHist(cv2.cvtColor(np.array(im), cv2.COLOR_RGB2GRAY))
         nitido = cv2.Laplacian(g, cv2.CV_64F).var()
         v = min(nitido, 400) / 4000  # senza viso conta solo la nitidezza (massimo 0.1)
+        hsv = cv2.cvtColor(np.array(im), cv2.COLOR_RGB2HSV)
+        # le pillole arancioni del montaggio sopra Johnny: in copertina doppierebbero il titolo, meglio un fotogramma pulito
+        arancio = float(((hsv[..., 0] >= 5) & (hsv[..., 0] <= 18) & (hsv[..., 1] > 170) & (hsv[..., 2] > 170)).mean())
+        if persona is not None:
+            m = persona(im) > 128
+            area = float(m.mean())
+            if 0.12 < area < 0.85:  # Johnny in camera (le scene grafiche non hanno persone)
+                xs = np.where(m.any(axis=0))[0]
+                centro = 1 - abs((xs.min() + xs.max()) / 2 - 135) / 135
+                v = max(v, area * (0.5 + centro) * (1 - min(0.9, arancio * 8)) + min(nitido, 400) / 4000)
         if viso is not None:
-            hsv = cv2.cvtColor(np.array(im), cv2.COLOR_RGB2HSV)
-            # le pillole arancioni del montaggio sopra Johnny: in copertina doppierebbero il titolo, meglio un fotogramma pulito
-            arancio = float(((hsv[..., 0] >= 5) & (hsv[..., 0] <= 18) & (hsv[..., 1] > 170) & (hsv[..., 2] > 170)).mean())
             for (x, y, w, h) in viso.detectMultiScale(g, scaleFactor=1.05, minNeighbors=5, minSize=(90, 90)):
                 centro = 1 - abs((x + w / 2) - W / 2) / (W / 2)  # viso al centro = Johnny in camera, non in un riquadro
                 v = max(v, (w * h / (W * H)) * 100 * (0.5 + centro) * (1 - min(0.9, arancio * 8)) + min(nitido, 400) / 4000)
         if v > voto:
-            migliore, voto, quando = im, v, t - 0.5
+            migliore, voto, quando = im, v, t - passo
     print(f"  fotogramma scelto a {quando}s, punteggio {voto:.2f}")
     return migliore
 
