@@ -1,0 +1,52 @@
+# Copertine JPEG dei reel HeyGen del profilo di Johnny: le chiede la regia appena un reel è pronto (e un giro ogni ora di riserva).
+# Si presenta con l'identità firmata da GitHub (OIDC): nessuna chiave salvata qui. Nel log solo numeri.
+name: copertine
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 * * * *"
+  push:
+    branches: [main]
+    paths: ["motore/copertine_heygen.py", "motore/copertina.py", ".github/workflows/copertine.yml"]
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: copertine
+  cancel-in-progress: false
+
+env:
+  REGIA: https://momento-reel.gestionalelcl.workers.dev
+
+jobs:
+  copertine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: motore
+      - name: C'è da fare?
+        id: c
+        run: python3 motore/copertine_heygen.py --conta
+      - uses: actions/setup-python@v5
+        if: steps.c.outputs.da_fare == 'si'
+        with:
+          python-version: "3.12"
+      - name: Modello per scontornare (in cache)
+        if: steps.c.outputs.da_fare == 'si'
+        uses: actions/cache@v4
+        with:
+          path: ~/.u2net
+          key: rembg-isnet-v1
+      - name: Strumenti
+        if: steps.c.outputs.da_fare == 'si'
+        run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg > /dev/null)
+          pip install -q numpy pillow opencv-python-headless "rembg[cpu]"
+      - name: Copertine
+        if: steps.c.outputs.da_fare == 'si'
+        run: python motore/copertine_heygen.py

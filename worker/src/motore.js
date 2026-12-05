@@ -8,6 +8,7 @@ import { J, all, log, one, ora, run, configurazione } from './db.js';
 import { analisiClip, analisiRiferimento, chiaveClip, chiaveRif } from './lavoro.js';
 import * as S from './servizi.js';
 import { chi } from './consumi.js';
+import { testoCopertina } from './heygen_montaggio.js';
 
 const REPO = 'johnhant91/momento-montaggio';
 const AUD = 'momento-reel';
@@ -81,6 +82,32 @@ export async function motoreApi(req, env, url) {
       const chiave = await crypto.subtle.importKey('raw', bin(c.k), 'AES-CBC', false, ['encrypt']);
       const cifrato = await crypto.subtle.encrypt({ name: 'AES-CBC', iv: bin(c.iv) }, chiave, img);
       return new Response(cifrato, { headers: { 'content-type': 'application/octet-stream' } });
+    }
+    // COPERTINE DEI REEL HEYGEN (5 dic 2026): quali mancano, e la copertina JPEG fatta da GitHub
+    if (p.endsWith('/copertine-lista')) {
+      const R = await all(env, `SELECT id, prompt, piano FROM lavori WHERE stile LIKE '%"heygen":true%' AND json_extract(montaggio,'$.stato')='fatto'
+        AND COALESCE(json_extract(montaggio,'$.copertina_ok'),0) IN (0,'false') AND COALESCE(json_extract(montaggio,'$.copertina_tentativi'),0) < 3 ORDER BY id LIMIT 30`);
+      return json(R.map((L) => ({ id: L.id, ...testoCopertina(J(L.piano, {}), (String(L.prompt || '').match(/Titolo: (.*?)\. Gancio:/) || [])[1]) })));
+    }
+    if (p.endsWith('/copertina-su')) {
+      const id = Number(new URL(req.url).searchParams.get('id')) || 0;
+      const L = await one(env, 'SELECT id, montaggio FROM lavori WHERE id=?', id);
+      if (!L) return json({ errore: 'non trovato' }, 404);
+      const mo = J(L.montaggio, {}) || {};
+      if (new URL(req.url).searchParams.get('errore')) {
+        mo.copertina_tentativi = (mo.copertina_tentativi || 0) + 1;
+        await run(env, 'UPDATE lavori SET montaggio=? WHERE id=?', JSON.stringify(mo), id);
+        if (mo.copertina_tentativi >= 3) await log(env, id, 'editor', '⚠️ copertina non riuscita dopo 3 tentativi: il reel esce col fotogramma scelto da Instagram', 'warn');
+        return json({ ok: true });
+      }
+      const img = await req.arrayBuffer();
+      const b = new Uint8Array(img.slice(0, 3));
+      if (img.byteLength < 5000 || img.byteLength > 8 * 1048576 || b[0] !== 0xff || b[1] !== 0xd8) return json({ errore: 'serve un JPEG' }, 400);
+      await env.VIDEO.put(`lavoro-${id}/copertina.jpg`, img, { metadata: { tipo: 'image/jpeg' } });
+      Object.assign(mo, { copertina: `lavoro-${id}/copertina.jpg`, copertina_ok: true });
+      await run(env, 'UPDATE lavori SET montaggio=?, aggiornato=? WHERE id=?', JSON.stringify(mo), ora(), id);
+      await log(env, id, 'editor', '🖼️ copertina pronta (titolo + viso, colori del profilo)');
+      return json({ ok: true });
     }
     // ALLENAMENTO DEL MONTATORE (4 dic 2026): il piano di un reel, per rimontarlo su GitHub senza toccare il lavoro e senza spendere API
     if (p.endsWith('/piano')) {

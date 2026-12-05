@@ -116,15 +116,36 @@ async function _faseHeygen(env, cfg, L) {
     if (t?.ok) {
       const img = await t.arrayBuffer();
       await env.VIDEO.put(`lavoro-${L.id}/anteprima.jpg`, img, { metadata: { tipo: 'image/jpeg' } });
-      await env.VIDEO.put(`lavoro-${L.id}/copertina.jpg`, img, { metadata: { tipo: 'image/jpeg' } });
       anteprima = true;
     }
   }
-  Object.assign(m, { stato: 'fatto', salta_qa: true, qa: undefined, video: chiave, anteprima: anteprima ? `lavoro-${L.id}/anteprima.jpg` : null, copertina: anteprima ? `lavoro-${L.id}/copertina.jpg` : null,
+  Object.assign(m, { stato: 'fatto', salta_qa: true, qa: undefined, video: chiave, anteprima: anteprima ? `lavoro-${L.id}/anteprima.jpg` : null, copertina: null, copertina_ok: false, copertina_tentativi: 0, // la copertina vera (JPEG col titolo) la fa GitHub: la miniatura HeyGen è un WebP qualunque
     versione: (m.versione || 0) + 1, finito: ora(), revisore: { durata: h.durata, mb: Math.round(b.length / 1048576), formato: 'heygen' } });
   await salva();
+  await svegliaCopertine(env, cfg).catch(() => {});
   await log(env, L.id, 'editor', `✅ reel montato da HeyGen (${h.durata ? Math.round(h.durata) + ' s, ' : ''}${Math.round(b.length / 1048576)} MB): è in Approvazioni`);
   return true;
+}
+
+// COPERTINE (5 dic 2026): la fa il workflow copertine.yml su GitHub (gratis): fotogramma col viso di Johnny + titolo, palette del profilo, JPEG.
+// Il workflow gira anche da solo ogni ora: questa chiamata serve solo a non aspettare.
+export async function svegliaCopertine(env, cfg) {
+  if (!cfg.GITHUB_TOKEN) return false;
+  const r = await fetch('https://api.github.com/repos/JohnHant91/momento-montaggio/actions/workflows/copertine.yml/dispatches', {
+    method: 'POST', body: JSON.stringify({ ref: 'main' }),
+    headers: { authorization: `Bearer ${cfg.GITHUB_TOKEN}`, accept: 'application/vnd.github+json', 'content-type': 'application/json', 'user-agent': 'momento-reel', 'x-github-api-version': '2022-11-28' },
+  });
+  return r.status === 204;
+}
+
+// testo della copertina: quello scritto da Nora, se no il titolo accorciato (prima dei due punti, massimo 6 parole)
+export function testoCopertina(piano, titolo) {
+  const c = piano?.copertina;
+  if (c?.testo) return { testo: c.testo, chiave: c.chiave || '' };
+  let t = String(titolo || '').split(/[:?]/)[0].trim();
+  const w = t.split(/\s+/);
+  if (w.length > 6) t = w.slice(0, 6).join(' ');
+  return { testo: t, chiave: '' };
 }
 
 // MODIFICHE STANDARD (Johnny, 4 dic 2026): il prompt da mandare a una sessione HeyGen per correggere un reel già fatto,

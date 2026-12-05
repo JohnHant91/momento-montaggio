@@ -165,7 +165,9 @@ async function faseVirali(env, cfg, A) {
 const FORMATO_COPIONE = `{"titolo": "...", "angolo": "...", "testo": "tutto il testo detto dall'avatar, 75-90 parole (30-35 secondi)",
   "gancio": "la prima frase", "soluzione": "la rivelazione finale in una frase",
   "cartelli": [{"testo": "1-4 parole", "sulla_parola": "parola detta su cui entra", "stile": "fascia|barrato", "colore": "blu|rosa"}],
-  "caption": "caption Instagram con gancio e CTA", "hashtag": ["5 hashtag"], "fonti": ["url usati"]}`;
+  "caption": "caption Instagram con gancio e CTA", "hashtag": ["5 hashtag"],
+  "copertina": "testo della copertina del reel: 3-6 parole forti, la promessa o il problema (si legge nella griglia del profilo)", "copertina_chiave": "UNA parola del testo copertina da evidenziare, massimo 10 lettere",
+  "fonti": ["url usati"]}`;
 const contesto = (A) => `ARGOMENTO: ${A.argomento}${A.note ? '\nINDICAZIONI DI JOHNNY: ' + A.note : ''}
 RICERCA DI SOFIA (usa SOLO questi fatti e numeri): ${JSON.stringify(J(A.ricerca, {})).slice(0, 12000)}
 VIDEO VIRALI SULL'ARGOMENTO (titolo, views) E QUELLI GUARDATI DAVVERO (gancio parola per parola, struttura, perché funziona): ${JSON.stringify({ video: (J(A.virali, {}).video || []).map((v) => ({ p: v.piattaforma, titolo: String(v.titolo || '').slice(0, 100), views: v.views })), guardati: J(A.virali, {}).guardati || [], schemi: J(A.virali, {}).ganci_che_funzionano ? { ganci: J(A.virali, {}).ganci_che_funzionano, angoli: J(A.virali, {}).angoli_scoperti } : undefined }).slice(0, 7000)}
@@ -292,7 +294,7 @@ Idee per le grafiche (concetto → parola su cui entra): ${(c.cartelli || []).ma
     const rifFissi = await riferimentiCliente(env, (await configurazione(env)).IG_CLIENTE_ID); // i reel modello scelti da Johnny per il suo profilo
     const r = await one(env, "INSERT INTO lavori (prompt, link_rif, pcloud, fonte, stile, piano, creato, aggiornato) VALUES (?,?,?,'url',?,?,?,?) RETURNING id",
       prompt, JSON.stringify(rifFissi), JSON.stringify(v.heygen ? [] : [{ nome: `avatar_${A.id}_${v.n}.mp4`, url: v.url, durata: v.durata }, ...(A.cartella ? [{ cartella: A.cartella }] : [])]), JSON.stringify({ genere: formato === 'parole_dietro' ? 'dietro' : 'split', mood: [], avatar: true, montaggio: stileReel, ...(v.heygen ? { heygen: true } : {}) }),
-      JSON.stringify(v.heygen ? { caption: c.caption || '', hashtag: [...new Set((c.hashtag || []).map((h) => '#' + String(h).replace(/^#/, '').toLowerCase()))].slice(0, 5) } : null), ora(), ora()); // caption e hashtag di Nora: senza, il reel HeyGen uscirebbe muto
+      JSON.stringify(v.heygen ? { copertina: c.copertina ? { testo: c.copertina, chiave: c.copertina_chiave || '' } : undefined, caption: c.caption || '', hashtag: [...new Set((c.hashtag || []).map((h) => '#' + String(h).replace(/^#/, '').toLowerCase()))].slice(0, 5) } : null), ora(), ora()); // caption e hashtag di Nora: senza, il reel HeyGen uscirebbe muto
     lavori.push({ n: v.n, lavoro: r.id });
     await log(env, r.id, 'regia', `🎬 reel ${v.n} "${c.titolo}" (avatar, stile ${stileReel}): parte il montaggio`);
   }

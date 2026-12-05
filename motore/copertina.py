@@ -100,9 +100,10 @@ def _a_capo(d, parole, f, larg):
     return righe
 
 
-def copertina_moderna(sorgente, secondo, testo, dest, font_dir="/tmp/font_cop", evidenzia=None, accento="#FFD60A", secondario="#12A3A4", immagine=False):
-    base = Image.open(sorgente).convert("RGB") if immagine else _fotogramma(sorgente, secondo)
-    if immagine:
+def copertina_moderna(sorgente, secondo, testo, dest, font_dir="/tmp/font_cop", evidenzia=None, accento="#FFD60A", secondario="#12A3A4", immagine=False, scuro=(12, 12, 12), base=None):
+    if base is None:
+        base = Image.open(sorgente).convert("RGB") if immagine else _fotogramma(sorgente, secondo)
+    if immagine or base.size != (W, H):
         r = max(W / base.width, H / base.height)
         base = base.resize((int(base.width * r + 1), int(base.height * r + 1)), Image.LANCZOS)
         base = base.crop(((base.width - W) // 2, (base.height - H) // 2, (base.width - W) // 2 + W, (base.height - H) // 2 + H))
@@ -180,15 +181,15 @@ def copertina_moderna(sorgente, secondo, testo, dest, font_dir="/tmp/font_cop", 
                     bx = f.getbbox(w)
                     tw, th = bx[2] - bx[0], bx[3] - bx[1]
                     tag = Image.new("RGBA", (tw + pad * 2, th + pad * 2), A + (255,))
-                    ImageDraw.Draw(tag).text((pad - bx[0], pad - bx[1]), w, font=f, fill=(12, 12, 12))
+                    ImageDraw.Draw(tag).text((pad - bx[0], pad - bx[1]), w, font=f, fill=tuple(scuro))
                     tag = tag.rotate(-3, expand=True, resample=Image.BICUBIC)
                     tx, ty = int(x + bx[0] - pad - (tag.width - tw - pad * 2) / 2), int(y + bx[1] - pad - (tag.height - th - pad * 2) / 2)
                     tela.paste((0, 0, 0), (tx + 10, ty + 14), tag.getchannel("A").point(lambda v: int(v * 0.5)).filter(ImageFilter.GaussianBlur(8)))
                     tela.paste(tag, (tx, ty), tag)
                     d = ImageDraw.Draw(tela)
                 else:
-                    d.text((x + 8, y + 10), w, font=f, fill=(0, 0, 0))  # ombra netta
-                    d.text((x, y), w, font=f, fill=(255, 255, 255), stroke_width=max(6, dim // 18), stroke_fill=(0, 0, 0))
+                    d.text((x + 8, y + 10), w, font=f, fill=tuple(scuro))  # ombra netta
+                    d.text((x, y), w, font=f, fill=(255, 255, 255), stroke_width=max(6, dim // 18), stroke_fill=tuple(scuro))
                 x += lw + d.textlength(" ", font=f) * (1.6 if chiave and w.strip(".,!?:") == chiave.strip(".,!?:") else 1)
             y += alt
     # vignetta finale
