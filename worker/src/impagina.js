@@ -41,6 +41,9 @@ export const TEMI = {
   // testo in bastoni, immagine in riquadro con filetto, riga di dettaglio, fonte, firma e numero di pagina in basso
   notizie: ['a schede da notiziario: copertina scura con parola evidenziata, pagine chiare con macchia di colore, titolo serif, immagine in riquadro, fonte e pagina in basso', 'Fraunces', 'Space Grotesk', 1, 'novit|notizi|guida|consigli|tech|ai|droni|foto|video|social'],
   cornice: ['fotografico: foto in cornice bianca tipo stampa, serif morbido', 'Instrument Serif', 'DM Sans', 1.12, 'foto|viaggi|casa|immobil|artigian|natura'],
+  // SCATTO: lo "stile 2" del profilo di Johnny (10 dic 2026): una foto in ogni slide e in ogni storia, titoli condensati MAIUSCOLI,
+  // velo blu notte (mai nero) sotto il titolo, foto in riquadro arrotondato sul bianco caldo. Lo stile 1 resta "notizie"
+  scatto: ['fotografico d\u2019impatto: una foto in ogni slide, titoli condensati maiuscoli, velo scuro del brand, foto in riquadro arrotondato', 'Anton', 'Inter', 1.12, 'drone|droni|fotocamer|riprese'],
 };
 export const descriviTemi = () => Object.entries(TEMI).map(([k, v]) => '- ' + k + ': ' + v[0]).join('\n');
 // il tema di un post: quello scelto dall'agente se non è già stato usato da poco, altrimenti il primo libero adatto allo stile
@@ -315,6 +318,7 @@ body::before,body::after{content:'';position:absolute;pointer-events:none}
 .t-gradiente{background-image:radial-gradient(820px 820px at 100% 0%,rgba(255,255,255,.3),transparent 70%),radial-gradient(900px 900px at 0% 100%,rgba(0,0,0,.24),transparent 70%)}.t-gradiente .col.no{background:rgba(0,0,0,.12)}
 .t-cornice .foto.alta{left:60px;right:60px;top:60px;height:57%;border:16px solid #fff;box-shadow:0 34px 60px -34px rgba(0,0,0,.45)}.t-cornice .foto.piena{inset:40px}.t-cornice .velo{inset:40px}.t-cornice .ritaglio{border-radius:0;border:16px solid #fff;box-shadow:0 34px 60px -34px rgba(0,0,0,.45)}.t-cornice h1,.t-cornice h2{font-weight:400;letter-spacing:-.01em;line-height:1.04}.t-cornice .ed h1{font-weight:400}.t-cornice .ico-box{border-radius:50%}
 .fit{display:flex;flex-direction:column;align-items:flex-start;width:100%}.fit ul,.fit .due{width:100%}.t-lusso .fit{align-items:center}.t-lusso .fit ul{width:auto}
+.t-scatto h1,.t-scatto h2{text-transform:uppercase;line-height:.95;letter-spacing:.005em;font-weight:400}.t-scatto .velo{background:linear-gradient(180deg,transparent 30%,color-mix(in srgb,var(--s) 55%,transparent) 55%,color-mix(in srgb,var(--s) 94%,transparent) 100%)}.t-scatto .foto.alta{left:44px;right:44px;top:44px;height:58%;border-radius:34px;box-shadow:0 30px 60px -30px color-mix(in srgb,var(--s) 60%,transparent)}.t-scatto .barra{height:14px;width:150px;border-radius:7px}.t-scatto .forma{display:none}.t-scatto .capo{color:#fff;text-shadow:0 2px 12px rgba(20,33,61,.7);z-index:3}
 .t-linee .forma,.t-rivista .forma,.t-lusso .forma,.t-griglia .forma,.t-brutal .forma,.t-nastro .forma,.t-cornice .forma,.t-bold .forma{display:none}
 .rc-cards{display:flex;flex-direction:column;gap:22px;margin-top:44px;width:100%}.rc-card{display:flex;gap:26px;align-items:center;background:rgba(255,255,255,.86);color:#2a1a16;border-radius:28px;padding:26px 34px;text-align:left;box-shadow:0 22px 44px -28px rgba(0,0,0,.45);border:1px solid rgba(127,127,127,.22)}
 .rc-card em{flex:0 0 78px;height:78px;border-radius:50%;display:grid;place-items:center}.rc-card small{display:block;font-size:24px;letter-spacing:.18em;text-transform:uppercase;opacity:.62;font-weight:700}.rc-card b{font-size:42px;line-height:1.15;font-weight:700}
@@ -387,8 +391,8 @@ export async function preparaImpaginazione(env, P) {
     const temaStile = (st.temi_lavoro?.length ? st.temi_lavoro[(Math.max(1, Number(x.n) || 1) - 1 + P.id) % st.temi_lavoro.length] : st.tema_lavoro) || (() => { try { return JSON.parse(C?.stile_post || 'null')?.tema || null; } catch (eAtt) { if (/ATTESA_CERVELLO/.test(String(eAtt?.message || eAtt))) throw eAtt; return null; } })(); // lo stile fissato da Johnny con un'immagine d'esempio vince sulla rotazione
     // SOLO il profilo di Johnny ha un modello fisso per i caroselli (1 dic 2026). Per i clienti vale la regola n.1: tutti diversi,
     // a meno che Johnny chieda lo stesso stile (tema del lavoro o tema fisso del post), precisato il 2 dic 2026.
-    const fissoCar = mio && !temaStile && !x.tema_fisso && (x.slide || []).length > 1 && TEMI[cfg.TEMA_CAROSELLI || 'notizie'] ? (cfg.TEMA_CAROSELLI || 'notizie') : null;
-    const tema = fissoCar || scegliTema(temaStile || x.tema, temaStile || x.tema_fisso ? [] : usati, { ...st, nicchia: P.nicchia }, P.id * 5 + Number(x.n || 0) * 3);
+    const fissoCar = mio && x.stile_profilo === 2 ? 'scatto' : mio && !temaStile && !x.tema_fisso && (x.slide || []).length > 1 && TEMI[cfg.TEMA_CAROSELLI || 'notizie'] ? (cfg.TEMA_CAROSELLI || 'notizie') : null; // stile 2 del profilo: foto ovunque
+    const tema = fissoCar === 'scatto' ? 'scatto' : fissoCar || scegliTema(temaStile || x.tema, temaStile || x.tema_fisso ? [] : usati, { ...st, nicchia: P.nicchia }, P.id * 5 + Number(x.n || 0) * 3);
     if (x.tema !== tema || !x.tema_fisso) { x.tema = tema; x.tema_fisso = true; cambiato = true; }
     usati.push(tema);
     const S = (x.slide || []).map((s) => ({ ...s }));
@@ -405,7 +409,7 @@ export async function preparaImpaginazione(env, P) {
     // La grafica sta nella fascia centrale: sopra e sotto resta libero lo spazio che Instagram copre con nome e barra di risposta.
     const Z = (x.storie || []).slice(0, 5), TIPO = ['copertina_titolo', 'testo', 'lista', 'numero', 'citazione', 'cta', 'scheda_info'];
     Z.forEach((s, j) => slide.push({ n: x.n, k: 101 + j, chiave: `post-${P.id}/${x.n}-${101 + j}.png`, alto: 1920, foto: [...(s.foto ? [s.foto].map((nome) => { const f = fotoF.find((z) => z.nome === nome); return f ? { nome, ...(f.percorso ? { archivio: f.percorso } : f.web ? { web: f.web, ...(f.kv ? { kv: true } : {}) } : { fileid: f.fileid }) } : null; }).filter(Boolean) : []), ...(st.ricco?.img ? [{ nome: '__copertina__', copertina: st.ricco.id }] : [])],
-      html: slideHTML({ slide: { ...s, foto: null, altre_foto: [], modello: TIPO.includes(s.modello) ? s.modello : j === Z.length - 1 ? 'cta' : j === 0 ? 'copertina_titolo' : 'testo' }, i: 0, totale: 1, stile: st, logo, profilo, tema, firma, storia: true }) }));
+      html: slideHTML({ slide: tema === 'scatto' && s.foto && s.modello !== 'cta' && j < Z.length - 1 ? { ...s, altre_foto: [], modello: 'copertina_foto' } : { ...s, foto: null, altre_foto: [], modello: TIPO.includes(s.modello) ? s.modello : j === Z.length - 1 ? 'cta' : j === 0 ? 'copertina_titolo' : 'testo' }, i: 0, totale: 1, stile: st, logo, profilo, tema, firma, storia: true }) })); // stile 2: le storie hanno la foto a tutto schermo (la chiusura resta grafica)
   }
   const memo = {};
   for (const x of slide) x.html = await incorporaIcone(x.html, memo);

@@ -224,6 +224,45 @@ async function fotoDalWeb(env, cfg, P) {
   return viste;
 }
 
+// FOTO PER OGNI SLIDE (stile 2 del profilo): per ogni slide e storia senza foto si cerca su Pixabay la sua "cerca_foto"
+// (foto libere per uso commerciale, gratis, nessun cervello a pagamento). Mai la stessa foto due volte nel lavoro.
+// Le foto si salvano nel nostro archivio (i link di Pixabay scadono) e si aggiungono all'elenco del lavoro.
+async function fotoPerSlide(env, cfg, P, contenuti) {
+  const chiave = env.PIXABAY_API_KEY || cfg.PIXABAY_API_KEY;
+  if (!chiave || !contenuti.length) return [];
+  const usate = new Set((J(P.foto, {})?.foto || []).map((f) => f.nome)), nuove = [], cache = {};
+  for (const s of contenuti.flatMap((x) => [...(x.slide || []), ...(x.storie || [])])) if (s.foto) usate.add(s.foto);
+  const cerca = async (q, verticale) => {
+    const k = q + (verticale ? '|v' : '');
+    if (!cache[k]) {
+      const u = 'https://pixabay.com/api/?' + new URLSearchParams({ key: chiave, q: q.slice(0, 90), image_type: 'photo', safesearch: 'true', per_page: '20', min_width: '1080', ...(verticale ? { orientation: 'vertical' } : {}) });
+      let r = await fetch(u); if (r.status === 429) { await new Promise((z) => setTimeout(z, 2500)); r = await fetch(u); }
+      cache[k] = r.ok ? ((await r.json()).hits || []) : [];
+      if (!cache[k].length && q.split(/\s+/).length > 2) cache[k] = await cerca(q.split(/\s+/).slice(0, 2).join(' '), verticale); // troppo preciso: si allarga
+    }
+    return cache[k];
+  };
+  for (const x of contenuti) {
+    const fogli = [...(x.slide || []).map((s, i) => ({ s, v: false, cta: x.slide.length > 1 && i === x.slide.length - 1 })), ...(x.storie || []).map((s, j) => ({ s, v: true, cta: j === (x.storie || []).length - 1 }))];
+    for (const { s, v, cta } of fogli) {
+      if (s.foto || cta) continue; // l'ultima slide e l'ultima storia (la chiamata all'azione) restano grafiche
+      const q = String(s.cerca_foto || x.titolo || '').trim(); if (!q) continue;
+      const h = (await cerca(q, v).catch(() => [])).find((z) => !usate.has('web-pb' + z.id + '.jpg'));
+      if (!h) continue;
+      const nome = 'web-pb' + h.id + '.jpg'; usate.add(nome);
+      try {
+        const b = await fetch(h.largeImageURL); if (!b.ok) continue; const buf = await b.arrayBuffer(); if (buf.byteLength > 8e6) continue;
+        await env.VIDEO.put(`webfoto-${P.id}-${nome}`, buf, { expirationTtl: 120 * 86400, metadata: { tipo: b.headers.get('content-type') || 'image/jpeg' } });
+        nuove.push({ nome, web: h.largeImageURL, kv: true, fonte: h.pageURL, licenza: 'Pixabay', autore: h.user || '', descrizione: q, uso: 'slide', qualita: 7 });
+        s.foto = nome;
+        if (!s.modello || !['cta', 'scheda_info'].includes(s.modello)) s.modello = v ? s.modello : (s === x.slide[0] ? 'copertina_foto' : 'foto_testo');
+      } catch (e) { if (/ATTESA_CERVELLO/.test(String(e?.message || e))) throw e; }
+    }
+  }
+  await log(env, null, 'analista', `📷 post #${P.id}: stile 2, ${nuove.length} foto prese per slide e storie di ${contenuti.length} contenuti`);
+  return nuove;
+}
+
 // FOTO GENERATE CON L'AI (Gemini immagini) quando il cliente non ha caricato foto sue: scene su misura per il lavoro,
 // senza testi né loghi, persone inventate. Salvate nel nostro archivio come le foto dal web. Se l'AI non risponde si va sul web.
 async function fotoAI(env, cfg, P, quante = 6) {
@@ -360,8 +399,8 @@ Rispondi SOLO JSON:
  "post": [{"n": 1, "tipo": "${P.tipo === 'post' ? 'post' : P.tipo === 'carosello' ? 'carosello' : 'carosello | post'}", "titolo": "titolo interno", "obiettivo": "salvataggi | condivisioni | commenti | contatti",
    "tema": "uno dei TEMI GRAFICI",
    "data_proposta": "SOLO se il brief chiede un calendario editoriale o delle date: giorno e ora consigliati, formato 2026-12-03T19:00 (ora italiana), altrimenti null. È una proposta: decide Johnny quando approva",
-   "slide": [{"n": 1, "ruolo": "copertina | contenuto | cta", "modello": "uno dei MODELLI", "titolo": "testo grande", "occhiello": "nei caroselli SEMPRE: etichetta di 1-4 parole sopra il titolo (argomento · data, es. \"Droni · novità\")", "enfasi": "facoltativo; in copertina la parola da evidenziare, copiata identica dal titolo", "testo": "testo piccolo o vuoto (per lista: un punto per riga)", "marchio": "se la slide parla di una piattaforma, app o marca nota (Facebook, Instagram, TikTok, YouTube, DJI, Canva…) scrivi qui il nome: accanto all'etichetta compare il suo logo e in copertina la fila dei loghi", "nota": "nei caroselli: una riga pratica sotto l'immagine (per chi vale, dove, quando); in copertina il periodo o il sottotitolo breve", "fonte": "solo se VERA e verificata nella ricerca: nome della fonte e data; altrimenti ometti", "invito": "solo ultima slide: l'invito breve (es. Salva il post per ritrovarlo.)", "foto": "nome file o null", "altre_foto": ["solo per collage"], "icona": "facoltativa: icona Iconify del set Phosphor per testo, lista e numero (es. ph:coffee-bold, ph:fire-bold, ph:clock-bold, ph:map-pin-bold, ph:heart-bold) — mai emoji"}],
-   "storie": [{"ruolo": "gancio | anteprima | uscito | valore | cta", "modello": "copertina_titolo | testo | lista | numero | citazione | cta | scheda_info", "titolo": "testo grande", "occhiello": "facoltativo", "enfasi": "facoltativo", "testo": "testo piccolo o vuoto"}],
+   "slide": [{"n": 1, "ruolo": "copertina | contenuto | cta", "modello": "uno dei MODELLI", "titolo": "testo grande", "occhiello": "nei caroselli SEMPRE: etichetta di 1-4 parole sopra il titolo (argomento · data, es. \"Droni · novità\")", "enfasi": "facoltativo; in copertina la parola da evidenziare, copiata identica dal titolo", "testo": "testo piccolo o vuoto (per lista: un punto per riga)", "marchio": "se la slide parla di una piattaforma, app o marca nota (Facebook, Instagram, TikTok, YouTube, DJI, Canva…) scrivi qui il nome: accanto all'etichetta compare il suo logo e in copertina la fila dei loghi", "nota": "nei caroselli: una riga pratica sotto l'immagine (per chi vale, dove, quando); in copertina il periodo o il sottotitolo breve", "fonte": "solo se VERA e verificata nella ricerca: nome della fonte e data; altrimenti ometti", "invito": "solo ultima slide: l'invito breve (es. Salva il post per ritrovarlo.)", "foto": "nome file o null", "cerca_foto": "SEMPRE: 2-4 parole in INGLESE per cercare una foto d'archivio che illustra ESATTAMENTE questa slide (oggetto concreto e fotografabile, es. 'drone propeller closeup', 'camera nd filter', 'sunset landscape photographer'); niente marchi, niente persone famose", "altre_foto": ["solo per collage"], "icona": "facoltativa: icona Iconify del set Phosphor per testo, lista e numero (es. ph:coffee-bold, ph:fire-bold, ph:clock-bold, ph:map-pin-bold, ph:heart-bold) — mai emoji"}],
+   "storie": [{"ruolo": "gancio | anteprima | uscito | valore | cta", "modello": "copertina_titolo | testo | lista | numero | citazione | cta | scheda_info", "titolo": "testo grande", "occhiello": "facoltativo", "enfasi": "facoltativo", "testo": "testo piccolo o vuoto", "cerca_foto": "SEMPRE: 2-4 parole in INGLESE per una foto verticale d'archivio adatta a questa storia"}],
    "caption": "caption completa con gancio e CTA", "hashtag": ["8-12 hashtag senza #"], "alt": "testo alternativo"}]}`, { maxTokens: 22000 });
   const senzaStorie = /SENZA STORIE/.test(String(P.brief || '')); // Johnny ha tolto la spunta delle storie per questo lavoro
   const nStorie = calendarioDelLavoro(P.brief)?.storie; // quante storie per contenuto ha chiesto Johnny (se l'ha detto)
@@ -386,6 +425,14 @@ Rispondi SOLO JSON:
   for (const p of out.post || []) if (p.tipo === 'post' && (p.slide || []).length > 1) p.slide = [{ ...p.slide[0], testo: p.slide[0].testo || p.slide[p.slide.length - 1].testo }]; // un post singolo è UNA immagine
   if (!/profilo instagram/i.test(P.cliente || '')) for (const p of out.post || []) for (const s of p.storie || []) for (const k of ['titolo', 'testo']) if (s[k]) s[k] = String(s[k]).replace(/\bnel mio feed\b/gi, 'nel nostro feed').replace(/\bmio profilo\b/gi, 'nostro profilo');
   const post = (out.post || []).slice(0, P.numero).map((p, i) => ({ ...p, ...(senzaStorie ? { storie: [] } : nStorie ? { storie: (p.storie || []).slice(0, nStorie) } : {}), n: i + 1, stato: 'da_approvare' }));
+  // STILE 2 DEL PROFILO DI JOHNNY (10 dic 2026): contenuti con una foto in ogni slide e in ogni storia (tema "scatto").
+  // Impostazione STILE_POST: 'alterna' (di base: uno sì e uno no, così il feed varia), '1' (solo grafico) o '2' (sempre foto)
+  if (/profilo instagram/i.test(P.cliente || '') || String(P.cliente_id || '') === String(cfg.IG_CLIENTE_ID || '-')) {
+    const scelta = String(cfg.STILE_POST || 'alterna');
+    for (const x of post) x.stile_profilo = scelta === '2' ? 2 : scelta === '1' ? 1 : ((P.id + x.n) % 2 ? 2 : 1);
+    const nuove = await fotoPerSlide(env, cfg, P, post.filter((x) => x.stile_profilo === 2)).catch(__att((e) => { log(env, null, 'analista', `📷 post #${P.id}: foto per lo stile 2 non trovate (${String(e?.message || e).slice(0, 120)})`, 'warn'); return []; }));
+    if (nuove.length) { const fo = J(P.foto, {}) || {}; fo.foto = [...(fo.foto || []), ...nuove]; fo.web = true; P.foto = JSON.stringify(fo); await run(env, 'UPDATE post_lavori SET foto=? WHERE id=?', P.foto, P.id); }
+  }
   // Chiara ripassa ogni post prima che arrivi a Johnny
   for (const x of post) x.nota_chiara = await ripassoChiara(env, cfg, C, x.tipo || 'carosello', { titolo: x.titolo, slide: (x.slide || []).map((s) => [s.titolo, s.testo].filter(Boolean).join(' — ')), caption: x.caption });
   if (post.some((x) => x.nota_chiara)) await log(env, null, 'smm', `📣 Chiara ha ripassato ${post.length} contenuti di ${P.cliente}: le sue note sono in Approvazioni`);
