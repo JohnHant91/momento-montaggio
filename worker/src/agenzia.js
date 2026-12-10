@@ -402,6 +402,7 @@ export async function eseguiPiano(env, out, testo, clienteId, origine = '', riun
   }
   // la copertina caricata per QUESTO lavoro: il suo stile va a tutti i contenuti che nascono dalla richiesta
   if (/SENZA STORIE/.test(String(testo)) && out.post && !/SENZA STORIE/.test(String(out.post.brief || ''))) out.post.brief = String(out.post.brief || '') + '\nSENZA STORIE.';
+  { const sg = (String(testo).match(/\[STILE GRAFICO: (1|2|alterna)\]/) || [])[0]; if (sg && out.post && !String(out.post.brief || '').includes(sg)) out.post.brief = String(out.post.brief || '') + '\n' + sg; } // stile 1 o 2 scelto da Johnny nella richiesta
   const stL = stileDelLavoro(testo);
   if (stL) { for (const k of [['reel', 'prompt'], ['post', 'brief'], ['avatar', 'note']]) if (out[k[0]] && !BLOCCO_STILE.test(String(out[k[0]][k[1]] || ''))) out[k[0]][k[1]] = String(out[k[0]][k[1]] || '') + '\n' + stL.blocco; }
   let nReel = 0;

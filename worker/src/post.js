@@ -426,9 +426,9 @@ Rispondi SOLO JSON:
   if (!/profilo instagram/i.test(P.cliente || '')) for (const p of out.post || []) for (const s of p.storie || []) for (const k of ['titolo', 'testo']) if (s[k]) s[k] = String(s[k]).replace(/\bnel mio feed\b/gi, 'nel nostro feed').replace(/\bmio profilo\b/gi, 'nostro profilo');
   const post = (out.post || []).slice(0, P.numero).map((p, i) => ({ ...p, ...(senzaStorie ? { storie: [] } : nStorie ? { storie: (p.storie || []).slice(0, nStorie) } : {}), n: i + 1, stato: 'da_approvare' }));
   // STILE 2 DEL PROFILO DI JOHNNY (10 dic 2026): contenuti con una foto in ogni slide e in ogni storia (tema "scatto").
-  // Impostazione STILE_POST: 'alterna' (di base: uno sì e uno no, così il feed varia), '1' (solo grafico) o '2' (sempre foto)
+  // Si sceglie nella richiesta (menu "Stile grafico"): 1 = schede, 2 = foto, alternati. Senza scelta: stile 1
   if (/profilo instagram/i.test(P.cliente || '') || String(P.cliente_id || '') === String(cfg.IG_CLIENTE_ID || '-')) {
-    const scelta = String(cfg.STILE_POST || 'alterna');
+    const scelta = (String(P.brief || '').match(/\[STILE GRAFICO: (1|2|alterna)\]/) || [])[1] || String(cfg.STILE_POST || '1'); // scelto da Johnny nella richiesta; senza scelta resta lo stile 1
     for (const x of post) x.stile_profilo = scelta === '2' ? 2 : scelta === '1' ? 1 : ((P.id + x.n) % 2 ? 2 : 1);
     const nuove = await fotoPerSlide(env, cfg, P, post.filter((x) => x.stile_profilo === 2)).catch(__att((e) => { log(env, null, 'analista', `📷 post #${P.id}: foto per lo stile 2 non trovate (${String(e?.message || e).slice(0, 120)})`, 'warn'); return []; }));
     if (nuove.length) { const fo = J(P.foto, {}) || {}; fo.foto = [...(fo.foto || []), ...nuove]; fo.web = true; P.foto = JSON.stringify(fo); await run(env, 'UPDATE post_lavori SET foto=? WHERE id=?', P.foto, P.id); }
